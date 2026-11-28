@@ -319,3 +319,101 @@ init_db()
 class JarvisMemory:
     def __init__(self, db_path=fn_db):
         self.db_path = db_path
+
+    def remember_fact(self, key_id: str, fact_text: str):
+        try:
+            conn = sqlite3.connect(self.db_path, check_same_thread=False, timeout=5)
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT OR REPLACE INTO memory (key_id, fact_text, category) VALUES (?, ?, ?)",
+                (key_id, fact_text, "general"),
+            )
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+
+    def get_recent_facts(self, limit: int = 5):
+        try:
+            conn = sqlite3.connect(self.db_path, check_same_thread=False, timeout=5)
+            cursor = conn.cursor()
+            cursor.execute("SELECT fact_text FROM memory ORDER BY rowid DESC LIMIT ?", (limit,))
+            rows = [r[0] for r in cursor.fetchall() if r and r[0]]
+            conn.close()
+            return rows
+        except Exception:
+            return []
+
+    def clear_facts(self):
+        try:
+            conn = sqlite3.connect(self.db_path, check_same_thread=False, timeout=5)
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM memory")
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+
+
+jarvis_mem = JarvisMemory()
+
+
+def agregar_mision(tarea):
+    try:
+        conn = sqlite3.connect(fn_db, check_same_thread=False, timeout=5)
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO misiones (tarea) VALUES (?)", (tarea,))
+        conn.commit()
+        conn.close()
+        registrar_evento(f"Misión añadida: {tarea}")
+    except Exception:
+        pass
+
+
+def obtener_misiones():
+    try:
+        conn = sqlite3.connect(fn_db, check_same_thread=False, timeout=5)
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, tarea, estado FROM misiones ORDER BY id ASC")
+        rows = cursor.fetchall()
+        conn.close()
+        return rows
+    except Exception:
+        return []
+
+
+def limpiar_misiones():
+    try:
+        conn = sqlite3.connect(fn_db, check_same_thread=False, timeout=5)
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM misiones")
+        conn.commit()
+        conn.close()
+        registrar_evento("Misiones purgadas")
+    except Exception:
+        pass
+
+
+@st.cache_data(ttl=300)
+def obtener_indicadores_chile():
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) JARVIS-Dashboard/1.0",
+        "Accept": "application/json",
+    }
+    for _ in range(2):
+        try:
+            resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
+            if resp.status_code == 200:
+                data = resp.json()
+                dolar = data.get("dolar", {}).get("valor")
+                euro = data.get("euro", {}).get("valor")
+                uf = data.get("uf", {}).get("valor")
+                utm = data.get("utm", {}).get("valor")
+                if dolar and euro and uf:
+                    return {
+                        "dolar": float(dolar),
+                        "euro": float(euro),
+                        "uf": float(uf),
+                        "utm": float(utm) if utm else 0.0,
+                        "ok": True,
+                        "respaldo": False,
