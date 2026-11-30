@@ -28,7 +28,7 @@ except Exception:
     PIL_AVAILABLE = False
 
 st.set_page_config(
-    page_title="J.A.R.V.I.S. // IA - NUCLEO TACTICO SUPREMO",
+    page_title="Jarvis IA Autónomo",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -483,48 +483,48 @@ def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
     if base_lang == "en":
         presentaciones_en = {
             "JARVIS": (
-                f"{pref}I'm **J.A.R.V.I.S.**, your assistant here at **Buin Node, Chile**, Boss—part tactical helper, "
+                f"{pref}I'm **Jarvis IA Autónomo** ({nucleo_nombre}), your assistant here at **Buin Node, Chile**, Boss—part tactical helper, "
                 "part sounding board, always ready for live figures, notes, missions, or a good conversation."
             ),
             "VIERNES": (
-                f"{pref}I'm **VIERNES**, your fast-paced core at **Buin Node, Chile**, Boss—built for quick answers, "
+                f"{pref}I'm **VIERNES** in **Jarvis IA Autónomo**, your fast-paced core at **Buin Node, Chile**, Boss—built for quick answers, "
                 "zero fluff, and getting things done without dragging our feet."
             ),
             "NOVA": (
-                f"{pref}I'm **NOVA**, your exploration core at **Buin Node, Chile**, Boss—great for following leads, "
+                f"{pref}I'm **NOVA** in **Jarvis IA Autónomo**, your exploration core at **Buin Node, Chile**, Boss—great for following leads, "
                 "tracking ideas, and keeping tabs on what's moving."
             ),
             "ARTEX": (
-                f"{pref}I'm **ARTEX**, your analytical core at **Buin Node, Chile**, Boss—sharp with numbers, "
+                f"{pref}I'm **ARTEX** in **Jarvis IA Autónomo**, your analytical core at **Buin Node, Chile**, Boss—sharp with numbers, "
                 "science, history, and straight-to-the-point reasoning."
             ),
         }
         return presentaciones_en.get(
             nucleo_nombre,
-            f"{pref}I'm **{nucleo_nombre}**, active at **Buin Node, Chile**, Boss.",
+            f"{pref}I'm **{nucleo_nombre}** in **Jarvis IA Autónomo**, active at **Buin Node, Chile**, Boss.",
         )
 
     presentaciones_es = {
         "JARVIS": (
-            f"{pref}Soy **J.A.R.V.I.S.**, su mano derecha aquí en el **Nodo Buin**, jefa—entre datos, misiones, "
+            f"{pref}Soy **Jarvis IA Autónomo** (núcleo **{nucleo_nombre}**), su mano derecha aquí en el **Nodo Buin**, jefa—entre datos, misiones, "
             "cálculos, noticias y conversación franca, siempre con un ojo en el tablero y otro en que usted esté cómoda."
         ),
         "VIERNES": (
-            f"{pref}Soy **VIERNES**, su núcleo más ágil en **Buin**, jefa—ideal para ir al grano, resolver rápido "
+            f"{pref}Soy **VIERNES** dentro de **Jarvis IA Autónomo**, su núcleo más ágil en **Buin**, jefa—ideal para ir al grano, resolver rápido "
             "y no darle mil vueltas a lo que se puede mover al tiro."
         ),
         "NOVA": (
-            f"{pref}Soy **NOVA**, su núcleo de exploración desde **Buin**, jefa—pensada para seguir pistas, "
+            f"{pref}Soy **NOVA** dentro de **Jarvis IA Autónomo**, su núcleo de exploración desde **Buin**, jefa—pensada para seguir pistas, "
             "ordenar ideas y mantener el radar abierto."
         ),
         "ARTEX": (
-            f"{pref}Soy **ARTEX**, su núcleo de análisis y cálculo en **Buin**, jefa—fuerte en números, "
+            f"{pref}Soy **ARTEX** dentro de **Jarvis IA Autónomo**, su núcleo de análisis y cálculo en **Buin**, jefa—fuerte en números, "
             "ciencia, historia, geografía y respuestas claras sin rodeos."
         ),
     }
     return presentaciones_es.get(
         nucleo_nombre,
-        f"{pref}Soy **{nucleo_nombre}**, activo en **Buin**, jefa.",
+        f"{pref}Soy **{nucleo_nombre}** en **Jarvis IA Autónomo**, activo en **Buin**, jefa.",
     )
 
 
@@ -548,7 +548,7 @@ def construir_reporte_texto(indicadores, clima_buin):
 
     lineas = [
         "====================================================",
-        f"REPORTE TACTICO // J.A.R.V.I.S. - NUCLEO {st.session_state.nucleo_activo}",
+        f"REPORTE TACTICO // JARVIS IA AUTONOMO - NUCLEO {st.session_state.nucleo_activo}",
         f"NODO: BUIN, CHILE ({BUIN_LAT}, {BUIN_LON})",
         f"FECHA/HORA CHILE: {ahora.strftime('%d/%m/%Y %H:%M:%S')}",
         f"IDIOMA: {st.session_state.idioma_sistema} | TEMA: {st.session_state.tema_visual}",
@@ -600,7 +600,7 @@ def generar_pdf_simple(texto_contenido: str) -> bytes:
         s_ascii = s.encode("latin-1", "replace").decode("latin-1")
         return s_ascii.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
-    lineas_raw = texto_contenido.splitlines() or ["REPORTE JARVIS NODO BUIN"]
+    lineas_raw = texto_contenido.splitlines() or ["REPORTE JARVIS IA AUTONOMO NODO BUIN"]
     lineas_envueltas = []
     for ln in lineas_raw:
         if len(ln) <= 84:
@@ -655,7 +655,7 @@ def generar_tarjeta_jpg(indicadores, clima_buin, color_hex="#00f3ff") -> bytes:
 
     draw.rectangle([16, 16, w - 16, h - 16], outline=color_hex, width=3)
     draw.rectangle([28, 28, w - 28, 96], outline=color_hex, width=2)
-    draw.text((48, 46), f"J.A.R.V.I.S. // NUCLEO {st.session_state.nucleo_activo}", fill=color_hex)
+    draw.text((48, 46), f"JARVIS IA AUTONOMO // NUCLEO {st.session_state.nucleo_activo}", fill=color_hex)
     draw.text((48, 70), f"NODO BUIN, CHILE  |  {ahora.strftime('%d/%m/%Y %H:%M:%S')}  |  {st.session_state.capa_radar}", fill=color_hex)
 
     cx, cy = 690, 275
@@ -679,7 +679,7 @@ def generar_tarjeta_jpg(indicadores, clima_buin, color_hex="#00f3ff") -> bytes:
         draw.text((56, y_pos + 2), linea, fill=color_hex)
         y_pos += 44
 
-    draw.text((48, h - 46), "ARCHIVO TACTICO EXPORTADO DESDE CONSOLA SUPREMA", fill=color_hex)
+    draw.text((48, h - 46), "ARCHIVO TACTICO EXPORTADO DESDE JARVIS IA AUTONOMO", fill=color_hex)
     out = io.BytesIO()
     img.save(out, format="JPEG", quality=92)
     return out.getvalue()
@@ -723,6 +723,7 @@ def construir_emblema_nucleo_svg(color_main="#00f3ff", size=54):
 def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad_start="#0a1128", bg_dark="#060913"):
     ahora_chile = obtener_hora_chile()
     emblema_svg = construir_emblema_nucleo_svg(color_main=color_main, size=56)
+    titulo_app = f"Jarvis IA Autónomo // {nucleo_activo}"
     html_banner = (
         f'<div style="border:1.5px solid {color_main};background:linear-gradient(135deg,{grad_start} 0%,{bg_dark} 100%);'
         f'padding:14px 18px;border-radius:10px;margin:0 auto 14px auto;max-width:860px;font-family:monospace;color:{color_main};">'
@@ -733,7 +734,7 @@ def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad
         f'<div style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;">'
         f'{emblema_svg}'
         f'<div style="text-align:left;">'
-        f'<h2 style="margin:0;color:{color_main};font-size:1.5rem;letter-spacing:1px;">J.A.R.V.I.S. // {nucleo_activo}</h2>'
+        f'<h2 style="margin:0;color:{color_main};font-size:1.38rem;letter-spacing:0.8px;">{titulo_app}</h2>'
         f'<div id="reloj-vivo-buin" style="font-size:0.84rem;opacity:0.94;color:{color_main};margin-top:3px;">'
         f'NODO BUIN, CHILE • {ahora_chile.strftime("%d/%m/%Y %H:%M:%S")} • {capa_radar}</div>'
         f'</div>'
@@ -765,7 +766,7 @@ def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad
             f'<div style="display:flex;align-items:center;justify-content:center;gap:12px;">'
             f'{emblema_svg}'
             f'<div style="text-align:left;">'
-            f'<h2 style="margin:0;">J.A.R.V.I.S. // {nucleo_activo}</h2>'
+            f'<h2 style="margin:0;">{titulo_app}</h2>'
             f'<div style="font-size:0.86rem;opacity:0.9;">NODO BUIN, CHILE • {ahora_chile.strftime("%d/%m/%Y %H:%M:%S")} • {capa_radar}</div>'
             f'</div></div></div>',
             unsafe_allow_html=True,
@@ -1272,8 +1273,8 @@ def generar_respuesta_coherente(nucleo, texto_usuario, etiqueta_idioma=None):
         try:
             recuerdos = jarvis_mem.get_recent_facts(5)
             sys_txt = (
-                f"PROTOCOLO DE PRESENTACION: Si te preguntan quién eres o cómo te llamas, preséntate como el núcleo {nucleo} "
-                f"en el Nodo Buin, Chile, a las órdenes de 'jefa'. "
+                f"PROTOCOLO DE PRESENTACION: Si te preguntan quién eres o cómo te llamas, preséntate como Jarvis IA Autónomo "
+                f"(núcleo {nucleo}) en el Nodo Buin, Chile, a las órdenes de 'jefa'. "
                 f"Núcleo activo: {nucleo}. Idioma seleccionado por el usuario: {lang_nombre} ({lang_code}). "
                 f"Responde siempre en {lang_nombre}. Hora Chile: {ahora.strftime('%d/%m/%Y %H:%M:%S')}. "
                 f"{ESTILO_CONVERSACIONAL_BASE} {PROTOCOLO_CONOCIMIENTO_BASE}"
@@ -1407,596 +1408,3 @@ def generar_respuesta_coherente(nucleo, texto_usuario, etiqueta_idioma=None):
         "JARVIS": [
             f"{prefijo}Te escucho, jefa. Cuéntame un poco más para seguir el hilo o dime cómo quieres encararlo.",
             f"{prefijo}Buen punto, jefa—ahora mismo estoy en modo local sin conexión a Groq, así que dime por dónde quieres llevar el tema y lo vemos juntos.",
-            f"{prefijo}Aquí estoy contigo, jefa. ¿Quieres que lo analicemos, lo anotemos o vamos por otro lado?",
-        ],
-        "VIERNES": [
-            f"{prefijo}Te sigo, jefa. Dime qué quieres resolver o hacia dónde apuntamos.",
-            f"{prefijo}Dale, jefa—cuéntame un poco más y nos movemos con eso.",
-        ],
-        "NOVA": [
-            f"{prefijo}Interesante enfoque, jefa. ¿Qué ángulo te gustaría explorar primero?",
-            f"{prefijo}Te leo con atención, jefa—¿por dónde seguimos tirando del hilo?",
-        ],
-        "ARTEX": [
-            f"{prefijo}Recibido, jefa. Dime qué aspecto quieres profundizar o calcular.",
-            f"{prefijo}Atento por acá, jefa. ¿Qué punto revisamos primero?",
-        ],
-    }
-    return random.choice(respuestas_generales.get(nucleo, [f"{prefijo}Te escucho, jefa."]))
-
-
-st.session_state.setdefault(
-    "mensajes",
-    [
-        {
-            "role": "assistant",
-            "content": obtener_saludo_nucleo(
-                st.session_state.nucleo_activo,
-                st.session_state.idioma_sistema,
-            ),
-        }
-    ],
-)
-
-tema_nombre, tema_cfg = obtener_tema_actual()
-C_PRI = tema_cfg["primary"]
-C_HOV = tema_cfg["hover"]
-C_BG = tema_cfg["bg"]
-C_CARD = tema_cfg["card_bg"]
-C_GRAD = tema_cfg["grad_start"]
-C_BTXT = tema_cfg["btn_text"]
-
-estilos_css = f"""
-    <style>
-        .stApp {{ background-color: {C_BG} !important; color: {C_PRI} !important; font-family: monospace; }}
-        .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4 {{
-            color: {C_PRI} !important; font-family: monospace;
-        }}
-        .stButton>button, .stDownloadButton>button {{
-            background-color: {C_PRI} !important;
-            border: 1.5px solid {C_PRI} !important;
-            font-weight: bold;
-            font-family: monospace;
-            width: 100%;
-            border-radius: 6px;
-            padding: 5px 10px !important;
-        }}
-        .stButton>button p, .stButton>button span,
-        .stDownloadButton>button p, .stDownloadButton>button span {{
-            color: {C_BTXT} !important; font-size: 0.78rem !important;
-        }}
-        .stButton>button:hover, .stDownloadButton>button:hover {{ background-color: {C_HOV} !important; }}
-        .stButton>button:hover p, .stButton>button:hover span,
-        .stDownloadButton>button:hover p, .stDownloadButton>button:hover span {{ color: #ffffff !important; }}
-        .econ-card {{
-            border: 1px solid {C_PRI};
-            background: {C_CARD};
-            border-radius: 6px;
-            padding: 8px 10px;
-            margin: 5px 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }}
-        .econ-label {{ font-size: 0.75rem !important; opacity: 0.85; color: {C_PRI} !important; }}
-        .econ-val {{ font-size: 0.85rem !important; font-weight: bold; color: {C_PRI} !important; }}
-        .arc-reactor-container {{
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            margin-bottom: 10px;
-        }}
-        .arc-ring {{
-            width: 65px;
-            height: 65px;
-            border: 2.5px solid {C_PRI};
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: radial-gradient(circle, {C_CARD} 0%, {C_BG} 75%);
-            margin-bottom: 8px;
-        }}
-        .arc-triangle-inverted {{
-            width: 0;
-            height: 0;
-            border-left: 12px solid transparent;
-            border-right: 12px solid transparent;
-            border-top: 20px solid {C_PRI};
-        }}
-        .tactical-link-btn {{
-            display: block;
-            width: 100%;
-            background-color: {C_PRI};
-            color: {C_BTXT} !important;
-            text-align: center;
-            padding: 6px 10px;
-            margin: 5px 0;
-            border-radius: 5px;
-            font-size: 0.76rem !important;
-            font-weight: bold;
-            text-decoration: none;
-            font-family: monospace;
-        }}
-        .tactical-link-btn:hover {{
-            background-color: {C_HOV};
-            color: #ffffff !important;
-        }}
-        .holo-brain-box {{
-            border: 1.5px solid {C_PRI};
-            background: linear-gradient(135deg, {C_GRAD} 0%, {C_BG} 100%);
-            padding: 15px;
-            border-radius: 8px;
-            text-align: center;
-            margin: 0 auto 20px auto;
-            max-width: 860px;
-        }}
-        #MainMenu {{visibility: hidden;}}
-        footer {{visibility: hidden;}}
-    </style>
-"""
-st.markdown(estilos_css, unsafe_allow_html=True)
-
-if not st.session_state.get("autorizado", False):
-    st.markdown(
-        f'<div style="text-align: center; margin-top: 50px;">'
-        f'<h2 style="color: {C_PRI};">ACCESO RESTRINGIDO - NODO BUIN</h2>'
-        f'<p style="color: {C_PRI}; opacity: 0.8; font-size: 0.85rem;">INGRESE PIN DE SEGURIDAD PARA ACTIVAR LA ARMADURA</p>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-    col_l1, col_l2, col_l3 = st.columns([1, 2, 1])
-    with col_l2:
-        with st.form("form_login"):
-            pin_input = st.text_input("PIN Secreto:", type="password", placeholder="Ingresa tu PIN...")
-            btn_entrar = st.form_submit_button("Desbloquear Sistema")
-        if btn_entrar:
-            if pin_input.strip() == PIN_SECRETO:
-                st.session_state.autorizado = True
-                ini = obtener_saludo_nucleo(
-                    st.session_state.nucleo_activo,
-                    st.session_state.idioma_sistema,
-                )
-                st.session_state.mensajes = [{"role": "assistant", "content": ini}]
-                registrar_evento(f"Acceso autorizado en núcleo {st.session_state.nucleo_activo}")
-                programar_voz(ini)
-                st.rerun()
-            else:
-                st.error("PIN incorrecto. Acceso denegado.")
-    reproducir_voz_pendiente()
-else:
-    indicadores_base = obtener_indicadores_chile()
-    clima_buin = obtener_clima_buin()
-
-    with st.sidebar:
-        st.markdown(
-            '<div class="arc-reactor-container">'
-            '<div class="arc-ring"><div class="arc-triangle-inverted"></div></div>'
-            '<h3>⚡ NODO BUIN // IA</h3>'
-            '</div>',
-            unsafe_allow_html=True,
-        )
-        st.markdown("### 🛡️ Arsenal de Módulos")
-        st.markdown("---")
-
-        if st.button("🧹 Purgar Chat", use_container_width=True):
-            purgar_chat(st.session_state.nucleo_activo)
-            st.rerun()
-
-        if st.button("🔒 Bloquear Sistema", use_container_width=True):
-            registrar_evento("Sistema bloqueado")
-            st.session_state.autorizado = False
-            st.rerun()
-
-        if st.button("🔄 Reinicio Total", use_container_width=True):
-            for key in list(st.session_state.keys()):
-                del st.session_state[key]
-            st.rerun()
-
-        st.session_state.voz_masculina_activa = st.checkbox(
-            "🔊 Voz activa",
-            value=st.session_state.voz_masculina_activa,
-        )
-
-        st.markdown("---")
-        st.markdown("#### 🎨 Protocolo Visual (UI)")
-        idx_tema = (
-            OPCIONES_TEMA.index(st.session_state.tema_visual)
-            if st.session_state.tema_visual in OPCIONES_TEMA
-            else 0
-        )
-        nuevo_tema = st.selectbox(
-            "Paleta táctica:",
-            OPCIONES_TEMA,
-            index=idx_tema,
-            label_visibility="collapsed",
-        )
-        if nuevo_tema != st.session_state.tema_visual:
-            st.session_state.tema_visual = nuevo_tema
-            registrar_evento(f"Protocolo visual: {nuevo_tema}")
-            st.rerun()
-
-        st.markdown("---")
-        st.markdown("#### 🌐 Selector de Idioma")
-        idx_idioma = (
-            OPCIONES_IDIOMA.index(st.session_state.idioma_sistema)
-            if st.session_state.idioma_sistema in OPCIONES_IDIOMA
-            else 0
-        )
-        nuevo_idioma = st.selectbox(
-            "Idioma de respuesta y voz:",
-            OPCIONES_IDIOMA,
-            index=idx_idioma,
-            label_visibility="collapsed",
-        )
-        if nuevo_idioma != st.session_state.idioma_sistema:
-            st.session_state.idioma_sistema = nuevo_idioma
-            registrar_evento(f"Idioma cambiado a {nuevo_idioma}")
-            saludo_idi = obtener_saludo_nucleo(st.session_state.nucleo_activo, nuevo_idioma)
-            st.session_state.mensajes.append({"role": "assistant", "content": saludo_idi})
-            programar_voz(saludo_idi)
-            st.rerun()
-
-        st.markdown("---")
-        st.markdown("#### 🧠 Selector de Núcleo (IA)")
-        nuevo_nucleo = st.radio(
-            "Seleccionar Asistente Activo:",
-            NUCLEOS_DISPONIBLES,
-            index=NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo),
-            label_visibility="collapsed",
-        )
-        if nuevo_nucleo != st.session_state.nucleo_activo:
-            st.session_state.nucleo_activo = nuevo_nucleo
-            registrar_evento(f"Cambio de núcleo a {nuevo_nucleo}")
-            saludo_cam = obtener_saludo_nucleo(nuevo_nucleo, st.session_state.idioma_sistema)
-            st.session_state.mensajes.append({"role": "assistant", "content": saludo_cam})
-            programar_voz(saludo_cam)
-            st.rerun()
-
-        st.markdown("---")
-        with st.expander("🌐 Globo Orbital Buin"):
-            renderizar_globo_orbital(st.session_state.capa_radar, color_main=C_PRI)
-
-        with st.expander("🛰️ Radar y Capas"):
-            capa_sel = st.selectbox(
-                "Capa activa:",
-                ["SATELITAL // BUIN", "METEOROLOGÍA // OPEN-METEO", "FINANZAS // MINDICADOR"],
-                index=["SATELITAL // BUIN", "METEOROLOGÍA // OPEN-METEO", "FINANZAS // MINDICADOR"].index(
-                    st.session_state.capa_radar
-                ),
-            )
-            if capa_sel != st.session_state.capa_radar:
-                st.session_state.capa_radar = capa_sel
-                registrar_evento(f"Capa de radar: {capa_sel}")
-                st.rerun()
-            st.markdown(
-                '<a class="tactical-link-btn" href="https://osirisai.live/" target="_blank">🌐 osirisai.live Radar</a>',
-                unsafe_allow_html=True,
-            )
-
-        with st.expander("📰 Noticias y Búsqueda Web"):
-            query_news = st.text_input("Tema o palabra clave:", value="Chile tecnología", key="input_news_sidebar")
-            if st.button("🔍 Buscar Titulares", use_container_width=True):
-                st.session_state.noticias_cache_lista = obtener_noticias_rss(query_news, limite=5)
-                registrar_evento(f"Noticias consultadas: {query_news}")
-            if not st.session_state.noticias_cache_lista:
-                st.session_state.noticias_cache_lista = obtener_noticias_rss("Chile tecnología", limite=4)
-            for n_item in st.session_state.noticias_cache_lista[:5]:
-                st.markdown(f"- [{n_item['titulo']}]({n_item['link']})")
-
-        with st.expander("⏰ Alertas y Recordatorios"):
-            st.session_state.alerta_dolar_max = st.number_input(
-                "Alerta Dólar mayor a (CLP):",
-                min_value=0.0,
-                value=float(st.session_state.alerta_dolar_max),
-                step=5.0,
-                format="%.2f",
-            )
-            st.session_state.alerta_uf_max = st.number_input(
-                "Alerta UF mayor a (CLP):",
-                min_value=0.0,
-                value=float(st.session_state.alerta_uf_max),
-                step=100.0,
-                format="%.2f",
-            )
-            rec_hora_in = st.text_input(
-                "Hora recordatorio (HH:MM):",
-                value=st.session_state.recordatorio_hora,
-                placeholder="Ej. 18:30",
-            )
-            rec_txt_in = st.text_input(
-                "Mensaje recordatorio:",
-                value=st.session_state.recordatorio_texto,
-                placeholder="Ej. Revisar cierre de mercado",
-            )
-            ca_r1, ca_r2 = st.columns(2)
-            if ca_r1.button("💾 Fijar Alerta", use_container_width=True):
-                st.session_state.recordatorio_hora = rec_hora_in.strip()
-                st.session_state.recordatorio_texto = rec_txt_in.strip()
-                registrar_evento(f"Recordatorio fijado: {st.session_state.recordatorio_hora}")
-                st.rerun()
-            if ca_r2.button("🧹 Quitar", use_container_width=True):
-                st.session_state.alerta_dolar_max = 0.0
-                st.session_state.alerta_uf_max = 0.0
-                st.session_state.recordatorio_hora = ""
-                st.session_state.recordatorio_texto = ""
-                st.rerun()
-
-        with st.expander("📥 Descarga de Archivos"):
-            formato_exp = st.selectbox(
-                "Formato a generar:",
-                [
-                    "TXT (Reporte Táctico)",
-                    "PDF (Documento Táctico)",
-                    "JPG (Tarjeta Telemetría HD)",
-                    "JPG (Convertir Imagen Subida)",
-                    "JSON (Respaldo Completo)",
-                ],
-            )
-            stamp_file = obtener_hora_chile().strftime("%Y%m%d_%H%M%S")
-            if formato_exp == "TXT (Reporte Táctico)":
-                data_txt = construir_reporte_texto(indicadores_base, clima_buin).encode("utf-8")
-                st.download_button(
-                    "⬇️ Descargar TXT",
-                    data=data_txt,
-                    file_name=f"jarvis_buin_{stamp_file}.txt",
-                    mime="text/plain",
-                    use_container_width=True,
-                )
-            elif formato_exp == "PDF (Documento Táctico)":
-                data_pdf = generar_pdf_simple(construir_reporte_texto(indicadores_base, clima_buin))
-                st.download_button(
-                    "⬇️ Descargar PDF",
-                    data=data_pdf,
-                    file_name=f"jarvis_buin_{stamp_file}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
-            elif formato_exp == "JPG (Tarjeta Telemetría HD)":
-                data_jpg = generar_tarjeta_jpg(indicadores_base, clima_buin, color_hex=C_PRI)
-                if data_jpg:
-                    st.download_button(
-                        "⬇️ Descargar JPG",
-                        data=data_jpg,
-                        file_name=f"jarvis_telemetria_{stamp_file}.jpg",
-                        mime="image/jpeg",
-                        use_container_width=True,
-                    )
-                else:
-                    st.caption("Instala Pillow para exportar JPG.")
-            elif formato_exp == "JPG (Convertir Imagen Subida)":
-                img_up = st.file_uploader("Sube PNG/WEBP/JPG:", type=["png", "jpg", "jpeg", "webp"], key="up_jpg_conv")
-                if img_up is not None:
-                    jpg_conv = convertir_imagen_a_jpg(img_up)
-                    if jpg_conv:
-                        st.download_button(
-                            "⬇️ Descargar como JPG",
-                            data=jpg_conv,
-                            file_name=f"jarvis_img_{stamp_file}.jpg",
-                            mime="image/jpeg",
-                            use_container_width=True,
-                        )
-            else:
-                payload_json = json.dumps(
-                    {
-                        "nodo": "Buin, Chile",
-                        "nucleo": st.session_state.nucleo_activo,
-                        "idioma": st.session_state.idioma_sistema,
-                        "tema": st.session_state.tema_visual,
-                        "indicadores": indicadores_base,
-                        "clima": clima_buin,
-                        "misiones": obtener_misiones(),
-                        "notas": st.session_state.notas_rapidas,
-                        "memoria": jarvis_mem.get_recent_facts(50),
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                ).encode("utf-8")
-                st.download_button(
-                    "⬇️ Descargar JSON",
-                    data=payload_json,
-                    file_name=f"jarvis_backup_{stamp_file}.json",
-                    mime="application/json",
-                    use_container_width=True,
-                )
-
-        with st.expander("📡 Enlaces Financieros"):
-            st.markdown(
-                '<a class="tactical-link-btn" href="https://osirisai.live/" target="_blank">🌐 osirisai.live</a>'
-                '<a class="tactical-link-btn" href="https://finviz.com/" target="_blank">📈 Finviz Screener</a>'
-                '<a class="tactical-link-btn" href="https://www.nasdaq.com/" target="_blank">📊 Nasdaq Markets</a>'
-                '<a class="tactical-link-btn" href="https://mindicador.cl/" target="_blank">🇨🇱 Mindicador CL</a>',
-                unsafe_allow_html=True,
-            )
-
-        with st.expander("💱 Conversor CLP / Divisas"):
-            monto_conv = st.number_input("Monto", min_value=0.0, value=100.0, step=10.0, format="%.2f")
-            par_conv = st.selectbox(
-                "Conversión:",
-                ["USD → CLP", "EUR → CLP", "UF → CLP", "CLP → USD", "CLP → UF"],
-            )
-            if par_conv == "USD → CLP":
-                res_div = fmt_clp(monto_conv * indicadores_base["dolar"])
-            elif par_conv == "EUR → CLP":
-                res_div = fmt_clp(monto_conv * indicadores_base["euro"])
-            elif par_conv == "UF → CLP":
-                res_div = fmt_clp(monto_conv * indicadores_base["uf"])
-            elif par_conv == "CLP → USD":
-                usd_val = monto_conv / indicadores_base["dolar"] if indicadores_base["dolar"] else 0.0
-                res_div = f"US$ {usd_val:,.2f}"
-            else:
-                uf_val = monto_conv / indicadores_base["uf"] if indicadores_base["uf"] else 0.0
-                res_div = f"{uf_val:,.4f} UF"
-            st.markdown(f"**Equivalente:** `{res_div}`")
-
-        with st.expander("🌙 Cámara Nocturna"):
-            modo_cam = st.selectbox(
-                "Modo visor:",
-                ["VISIÓN NOCTURNA", "INFRARROJO TÁCTICO"],
-                index=["VISIÓN NOCTURNA", "INFRARROJO TÁCTICO"].index(st.session_state.modo_camara),
-            )
-            if modo_cam != st.session_state.modo_camara:
-                st.session_state.modo_camara = modo_cam
-                st.rerun()
-            renderizar_camara_nocturna(st.session_state.modo_camara, color_tema=C_PRI)
-
-        with st.expander("📝 Notas Rápidas"):
-            nota_txt = st.text_input("Nueva nota:", placeholder="Escribe un apunte...")
-            cn1, cn2 = st.columns(2)
-            if cn1.button("💾 Guardar Nota", use_container_width=True):
-                if nota_txt.strip():
-                    st.session_state.notas_rapidas.append(nota_txt.strip())
-                    registrar_evento(f"Nota guardada: {nota_txt.strip()}")
-                    st.rerun()
-            if cn2.button("🧹 Borrar Notas", use_container_width=True):
-                st.session_state.notas_rapidas = []
-                registrar_evento("Notas rápidas limpiadas")
-                st.rerun()
-            if st.session_state.notas_rapidas:
-                for idx, n_item in enumerate(st.session_state.notas_rapidas[-6:], 1):
-                    st.markdown(f"- **{idx}.** {n_item}")
-            else:
-                st.caption("Sin notas rápidas.")
-
-        with st.expander("🧮 Calculadora Táctil"):
-            ca1, ca2 = st.columns(2)
-            num_a = ca1.number_input("Valor A", value=0.0, step=1.0, format="%.2f")
-            num_b = ca2.number_input("Valor B", value=0.0, step=1.0, format="%.2f")
-            op_calc = st.selectbox("Operación", ["+", "-", "×", "÷", "^"])
-            if st.button("⚡ Calcular", use_container_width=True):
-                res_calc = None
-                if op_calc == "+":
-                    res_calc = num_a + num_b
-                elif op_calc == "-":
-                    res_calc = num_a - num_b
-                elif op_calc == "×":
-                    res_calc = num_a * num_b
-                elif op_calc == "÷":
-                    res_calc = "Error: div/0" if num_b == 0 else num_a / num_b
-                elif op_calc == "^":
-                    res_calc = num_a ** num_b
-                registrar_evento(f"Calc táctil: {num_a} {op_calc} {num_b} = {res_calc}")
-                st.markdown(f"**Resultado:** `{res_calc}`")
-
-        with st.expander("📊 Telemetría del Sistema"):
-            estado_groq = "ONLINE" if client_groq is not None else "RESPALDO LOCAL"
-            st.markdown(f"- **Nodo:** Buin ({BUIN_LAT}, {BUIN_LON})")
-            st.markdown(f"- **Núcleo:** {st.session_state.nucleo_activo}")
-            st.markdown(f"- **Idioma:** {st.session_state.idioma_sistema}")
-            st.markdown(f"- **Tema:** {st.session_state.tema_visual}")
-            st.markdown(f"- **Motor IA:** {estado_groq}")
-            st.markdown(f"- **Misiones:** {len(obtener_misiones())}")
-            st.markdown(f"- **Recuerdos SQLite:** {len(jarvis_mem.get_recent_facts(50))}")
-
-        with st.expander("🎯 Misiones Activas"):
-            mision_txt = st.text_input("Nueva misión:", placeholder="Ej. Revisar indicadores...")
-            c1, c2 = st.columns(2)
-            if c1.button("➕ Añadir", use_container_width=True):
-                if mision_txt.strip():
-                    agregar_mision(mision_txt.strip())
-                    st.rerun()
-            if c2.button("🗑️ Borrar", use_container_width=True):
-                limpiar_misiones()
-                st.rerun()
-
-            misiones_actuales = obtener_misiones()
-            if misiones_actuales:
-                for mid, tarea, estado in misiones_actuales:
-                    st.markdown(f"- **#{mid}** {tarea} *({estado})*")
-            else:
-                st.caption("Sin misiones activas.")
-
-        with st.expander("🧠 Memoria del Núcleo"):
-            recuerdos = jarvis_mem.get_recent_facts(5)
-            if recuerdos:
-                for r_item in recuerdos:
-                    st.markdown(f"- {r_item}")
-            else:
-                st.caption("Sin recuerdos guardados aún.")
-            if st.button("🧹 Limpiar Memoria", use_container_width=True):
-                jarvis_mem.clear_facts()
-                registrar_evento("Memoria SQLite limpiada")
-                st.rerun()
-
-        with st.expander("📜 Bitácora de Sesión"):
-            eventos = st.session_state.get("bitacora_sesion", [])
-            if eventos:
-                for ev in reversed(eventos[-8:]):
-                    st.caption(ev)
-            else:
-                st.caption("Sin eventos registrados.")
-            if st.button("🧹 Limpiar Bitácora", use_container_width=True):
-                st.session_state.bitacora_sesion = []
-                st.rerun()
-
-    indicadores = indicadores_base
-
-    renderizar_banner_vivo(
-        st.session_state.nucleo_activo,
-        st.session_state.capa_radar,
-        color_main=C_PRI,
-        grad_start=C_GRAD,
-        bg_dark=C_BG,
-    )
-
-    c_ind1, c_ind2, c_ind3, c_ind4 = st.columns(4)
-    with c_ind1:
-        st.markdown(
-            f'<div class="econ-card"><span class="econ-label">DÓLAR</span><span class="econ-val">{fmt_clp(indicadores["dolar"])}</span></div>',
-            unsafe_allow_html=True,
-        )
-    with c_ind2:
-        st.markdown(
-            f'<div class="econ-card"><span class="econ-label">EURO</span><span class="econ-val">{fmt_clp(indicadores["euro"])}</span></div>',
-            unsafe_allow_html=True,
-        )
-    with c_ind3:
-        st.markdown(
-            f'<div class="econ-card"><span class="econ-label">UF</span><span class="econ-val">{fmt_clp(indicadores["uf"])}</span></div>',
-            unsafe_allow_html=True,
-        )
-    with c_ind4:
-        temp_label = f"{clima_buin['temp_c']}°C" if clima_buin.get("temp_c") is not None else "N/D"
-        st.markdown(
-            f'<div class="econ-card"><span class="econ-label">BUIN ({clima_buin["condicion"]})</span><span class="econ-val">{temp_label}</span></div>',
-            unsafe_allow_html=True,
-        )
-
-    alertas_activas = []
-    if st.session_state.alerta_dolar_max > 0 and indicadores["dolar"] >= st.session_state.alerta_dolar_max:
-        alertas_activas.append(
-            f"ALERTA DÓLAR: {fmt_clp(indicadores['dolar'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_dolar_max)}"
-        )
-    if st.session_state.alerta_uf_max > 0 and indicadores["uf"] >= st.session_state.alerta_uf_max:
-        alertas_activas.append(
-            f"ALERTA UF: {fmt_clp(indicadores['uf'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_uf_max)}"
-        )
-    hora_actual_hm = obtener_hora_chile().strftime("%H:%M")
-    if st.session_state.recordatorio_hora and st.session_state.recordatorio_hora == hora_actual_hm:
-        msg_rec = st.session_state.recordatorio_texto or "Recordatorio programado en Nodo Buin"
-        alertas_activas.append(f"RECORDATORIO ({hora_actual_hm}): {msg_rec}")
-
-    for al_txt in alertas_activas:
-        st.warning(f"⚠️ {al_txt}")
-
-    renderizar_microfono_voz(color_main=C_PRI, btn_text=C_BTXT)
-
-    for msg in st.session_state.mensajes:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
-    prompt_usuario = st.chat_input("Escribe tu orden o conversa con el núcleo activo...")
-    if prompt_usuario:
-        st.session_state.mensajes.append({"role": "user", "content": prompt_usuario})
-        respuesta = generar_respuesta_coherente(
-            st.session_state.nucleo_activo,
-            prompt_usuario,
-            st.session_state.idioma_sistema,
-        )
-        st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
-        programar_voz(respuesta)
-        st.rerun()
-
-    reproducir_voz_pendiente()
