@@ -22,47 +22,69 @@ IDIOMAS_DISPONIBLES = {
 }
 OPCIONES_IDIOMA = list(IDIOMAS_DISPONIBLES.keys())
 
-MODELOS_SUGERIDOS = [
-    "llama-3.1-8b-instant",
-    "llama-3.3-70b-versatile",
-]
 
-
-def obtener_modelo_groq() -> str:
-    personalizado = st.session_state.get("groq_modelo_custom", "").strip()
-    if personalizado:
-        return personalizado
+def obtener_api_key_groq() -> str:
     try:
-        if "GROQ_MODEL" in st.secrets and str(st.secrets["GROQ_MODEL"]).strip():
-            return str(st.secrets["GROQ_MODEL"]).strip()
+        if "GROQ_API_KEY" in st.secrets:
+            clave = str(st.secrets["GROQ_API_KEY"]).strip()
+            if clave:
+                return clave
     except Exception:
         pass
-    env_model = os.environ.get("GROQ_MODEL", "").strip()
-    if env_model:
-        return env_model
-    return st.session_state.get("groq_modelo", MODELOS_SUGERIDOS[0])
+    return os.environ.get("GROQ_API_KEY", "").strip()
+
+
+def obtener_cliente_groq():
+    api_key = obtener_api_key_groq()
+    if not GROQ_AVAILABLE or not api_key:
+        return None
+    try:
+        return Groq(api_key=api_key)
+    except Exception:
+        return None
+
+
+def listar_modelos_groq() -> list[str]:
+    cliente = obtener_cliente_groq()
+    if cliente is None:
+        return []
+    try:
+        resp = cliente.models.list()
+        data = getattr(resp, "data", None) or []
+        ids = []
+        for m in data:
+            mid = getattr(m, "id", None) or (m.get("id") if isinstance(m, dict) else None)
+            if mid and not any(x in mid.lower() for x in ("whisper", "distil-whisper", "guard", "tts")):
+                ids.append(mid)
+        return sorted(set(ids))
+    except Exception:
+        return []
+
+
+def obtener_modelo_activo() -> str:
+    personalizado = st.session_state.get("groq_modelo_manual", "").strip()
+    if personalizado:
+        return personalizado
+    elegido = st.session_state.get("groq_modelo_select", "").strip()
+    if elegido:
+        return elegido
+    disponibles = st.session_state.get("groq_modelos_lista", [])
+    return disponibles[0] if disponibles else "llama-3.1-8b-instant"
 
 
 def invocar_chat_groq(mensajes, temperature=0.3, max_tokens=700):
-    api_key = ""
-    try:
-        if "GROQ_API_KEY" in st.secrets:
-            api_key = str(st.secrets["GROQ_API_KEY"]).strip()
-    except Exception:
-        api_key = ""
-    if not api_key:
-        api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not GROQ_AVAILABLE:
+        return None, "Falta instalar la librería 'groq'."
+    if not obtener_api_key_groq():
+        return None, "No se encontró GROQ_API_KEY en secrets ni en variables de entorno."
 
-    if not GROQ_AVAILABLE or not api_key:
-        return None, "Configura GROQ_API_KEY para usar respuestas y traducciones con IA."
+    cliente = obtener_cliente_groq()
+    if cliente is None:
+        return None, "No se pudo inicializar el cliente de Groq."
 
-    try:
-        cliente = Groq(api_key=api_key)
-    except Exception as e:
-        return None, f"No se pudo inicializar el cliente de Groq: {e}"
-
-    principal = obtener_modelo_groq()
-    candidatos = [principal] + [m for m in MODELOS_SUGERIDOS if m != principal]
+    modelo_actual = obtener_modelo_activo()
+    disponibles = st.session_state.get("groq_modelos_lista", [])
+    candidatos = [modelo_actual] + [m for m in disponibles if m != modelo_actual]
     ultimo_error = ""
 
     for modelo in candidatos:
@@ -75,18 +97,14 @@ def invocar_chat_groq(mensajes, temperature=0.3, max_tokens=700):
             )
             texto = (resp.choices[0].message.content or "").strip()
             if texto:
-                st.session_state["groq_modelo"] = modelo
                 return texto, None
         except Exception as e:
             ultimo_error = str(e)
             if "model_not_found" in ultimo_error or "404" in ultimo_error:
                 continue
-            return None, f"Error con modelo '{modelo}': {ultimo_error}"
+            return None, f"Error con '{modelo}': {ultimo_error}"
 
-    return None, (
-        f"Ningún modelo respondió ({ultimo_error}). "
-        "Escribe un modelo activo de Groq en 'Modelo Groq (opcional)' en la barra lateral."
-    )
+    return None, f"Error de modelo en Groq: {ultimo_error}"
 
 
 def obtener_config_idioma(etiqueta_idioma=None):
@@ -238,8 +256,12 @@ def renderizar_app_independiente():
     st.session_state.setdefault("idioma_sistema", "Español")
     st.session_state.setdefault("voz_activa", True)
     st.session_state.setdefault("chat_multilingue", [])
-    st.session_state.setdefault("groq_modelo", MODELOS_SUGERIDOS[0])
-    st.session_state.setdefault("groq_modelo_custom", "")
+    st.session_state.setdefault("groq_modelos_lista", [])
+    st.session_state.setdefault("groq_modelo_select", "")
+    st.session_state.setdefault("groq_modelo_manual", "")
+
+    if not st.session_state["groq_modelos_lista"] and obtener_api_key_groq():
+        st.session_state["groq_modelos_lista"] = listar_modelos_groq()
 
     st.title("🌐 Asistente Multilingüe y Traductor")
 
@@ -253,11 +275,26 @@ def renderizar_app_independiente():
             "Reproducir voz",
             value=st.session_state["voz_activa"],
         )
+
+        modelos = st.session_state["groq_modelos_lista"]
+        if modelos:
+            idx_def = 0
+            if st.session_state["groq_modelo_select"] in modelos:
+                idx_def = modelos.index(st.session_state["groq_modelo_select"])
+            st.session_state["groq_modelo_select"] = st.selectbox(
+                "Modelo Groq (detectado):",
+                modelos,
+                index=idx_def,
+            )
+        if st.button("🔄 Actualizar modelos Groq", use_container_width=True):
+            st.session_state["groq_modelos_lista"] = listar_modelos_groq()
+            st.rerun()
+
         st.text_input(
-            "Modelo Groq (opcional):",
-            value=st.session_state["groq_modelo_custom"],
-            placeholder=st.session_state["groq_modelo"],
-            key="groq_modelo_custom",
+            "ID modelo manual (opcional):",
+            value=st.session_state["groq_modelo_manual"],
+            placeholder="Ej. llama-3.1-8b-instant",
+            key="groq_modelo_manual",
         )
 
     renderizar_panel_traduccion()
