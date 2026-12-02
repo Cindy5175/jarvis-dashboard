@@ -22,8 +22,28 @@ IDIOMAS_DISPONIBLES = {
 }
 OPCIONES_IDIOMA = list(IDIOMAS_DISPONIBLES.keys())
 
+MODELOS_SUGERIDOS = [
+    "llama-3.1-8b-instant",
+    "llama-3.3-70b-versatile",
+]
 
-def obtener_cliente_groq():
+
+def obtener_modelo_groq() -> str:
+    personalizado = st.session_state.get("groq_modelo_custom", "").strip()
+    if personalizado:
+        return personalizado
+    try:
+        if "GROQ_MODEL" in st.secrets and str(st.secrets["GROQ_MODEL"]).strip():
+            return str(st.secrets["GROQ_MODEL"]).strip()
+    except Exception:
+        pass
+    env_model = os.environ.get("GROQ_MODEL", "").strip()
+    if env_model:
+        return env_model
+    return st.session_state.get("groq_modelo", MODELOS_SUGERIDOS[0])
+
+
+def invocar_chat_groq(mensajes, temperature=0.3, max_tokens=700):
     api_key = ""
     try:
         if "GROQ_API_KEY" in st.secrets:
@@ -32,12 +52,41 @@ def obtener_cliente_groq():
         api_key = ""
     if not api_key:
         api_key = os.environ.get("GROQ_API_KEY", "").strip()
-    if GROQ_AVAILABLE and api_key:
+
+    if not GROQ_AVAILABLE or not api_key:
+        return None, "Configura GROQ_API_KEY para usar respuestas y traducciones con IA."
+
+    try:
+        cliente = Groq(api_key=api_key)
+    except Exception as e:
+        return None, f"No se pudo inicializar el cliente de Groq: {e}"
+
+    principal = obtener_modelo_groq()
+    candidatos = [principal] + [m for m in MODELOS_SUGERIDOS if m != principal]
+    ultimo_error = ""
+
+    for modelo in candidatos:
         try:
-            return Groq(api_key=api_key)
-        except Exception:
-            return None
-    return None
+            resp = cliente.chat.completions.create(
+                model=modelo,
+                messages=mensajes,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            texto = (resp.choices[0].message.content or "").strip()
+            if texto:
+                st.session_state["groq_modelo"] = modelo
+                return texto, None
+        except Exception as e:
+            ultimo_error = str(e)
+            if "model_not_found" in ultimo_error or "404" in ultimo_error:
+                continue
+            return None, f"Error con modelo '{modelo}': {ultimo_error}"
+
+    return None, (
+        f"Ningún modelo respondió ({ultimo_error}). "
+        "Escribe un modelo activo de Groq en 'Modelo Groq (opcional)' en la barra lateral."
+    )
 
 
 def obtener_config_idioma(etiqueta_idioma=None):
@@ -93,83 +142,60 @@ def reproducir_voz_pendiente_idioma():
         pass
 
 
-def responder_multilingue(texto_usuario: str, historial=None, etiqueta_idioma=None) -> str:
+def responder_multilingue(texto_usuario: str, historial=None, etiqueta_idioma=None) -> tuple[str, bool]:
     idioma_lbl, cfg = obtener_config_idioma(etiqueta_idioma)
-    lang_nombre = cfg["nombre"]
-    lang_code = cfg["code"]
-    cliente = obtener_cliente_groq()
+    mensajes = [
+        {
+            "role": "system",
+            "content": (
+                f"Eres un asistente multilingüe útil, claro y natural. "
+                f"Responde siempre en {cfg['nombre']} ({cfg['code']})."
+            ),
+        }
+    ]
+    for item in (historial or [])[-8:]:
+        if item.get("role") in {"user", "assistant"} and item.get("content"):
+            mensajes.append({"role": item["role"], "content": item["content"]})
+    mensajes.append({"role": "user", "content": texto_usuario})
 
-    if cliente is not None:
-        try:
-            mensajes = [
-                {
-                    "role": "system",
-                    "content": (
-                        f"Eres un asistente multilingüe útil, claro y natural. "
-                        f"Responde siempre en {lang_nombre} ({lang_code})."
-                    ),
-                }
-            ]
-            for item in (historial or [])[-8:]:
-                if item.get("role") in {"user", "assistant"} and item.get("content"):
-                    mensajes.append({"role": item["role"], "content": item["content"]})
-            mensajes.append({"role": "user", "content": texto_usuario})
-
-            resp = cliente.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                messages=mensajes,
-                temperature=0.7,
-                max_tokens=600,
-            )
-            salida = (resp.choices[0].message.content or "").strip()
-            if salida:
-                return salida
-        except Exception:
-            pass
-
-    return f"[{idioma_lbl}] Recibido: {texto_usuario} (configura GROQ_API_KEY para respuestas IA en vivo)."
+    salida, err = invocar_chat_groq(mensajes, temperature=0.7, max_tokens=600)
+    if salida:
+        return salida, True
+    return f"[{idioma_lbl}] {err or 'No se pudo generar respuesta.'}", False
 
 
-def traducir_texto_bajo_demanda(texto_a_traducir: str, idioma_destino_etiqueta: str) -> str:
+def traducir_texto_bajo_demanda(texto_a_traducir: str, idioma_destino_etiqueta: str) -> tuple[str, bool]:
     limpio = (texto_a_traducir or "").strip()
     if not limpio:
-        return ""
+        return "", False
     _, cfg_dest = obtener_config_idioma(idioma_destino_etiqueta)
     destino_nombre = cfg_dest["nombre"]
-    cliente = obtener_cliente_groq()
 
-    if cliente is None:
-        return (
-            f"Configura GROQ_API_KEY para traducir automáticamente a {destino_nombre}. "
-            f"Texto original: {limpio}"
-        )
-
-    try:
-        resp = cliente.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        f"Eres un traductor profesional. Traduce el texto del usuario a {destino_nombre} "
-                        "manteniendo el tono, sentido y formato originales. "
-                        "Devuelve únicamente la traducción, sin introducciones ni explicaciones."
-                    ),
-                },
-                {"role": "user", "content": limpio},
-            ],
-            temperature=0.2,
-            max_tokens=800,
-        )
-        return (resp.choices[0].message.content or "").strip()
-    except Exception as e:
-        return f"No se pudo completar la traducción: {e}"
+    traduccion, err = invocar_chat_groq(
+        [
+            {
+                "role": "system",
+                "content": (
+                    f"Eres un traductor profesional. Traduce el texto del usuario a {destino_nombre} "
+                    "manteniendo el tono, sentido y formato originales. "
+                    "Devuelve únicamente la traducción, sin introducciones ni explicaciones."
+                ),
+            },
+            {"role": "user", "content": limpio},
+        ],
+        temperature=0.2,
+        max_tokens=800,
+    )
+    if traduccion:
+        return traduccion, True
+    return f"No se pudo completar la traducción: {err}", False
 
 
 def renderizar_panel_traduccion(texto_sugerido: str = ""):
     st.markdown("#### 🌐 Traductor Bajo Demanda")
     st.session_state.setdefault("texto_a_traducir", texto_sugerido)
     st.session_state.setdefault("resultado_traduccion", "")
+    st.session_state.setdefault("traduccion_valida", False)
 
     if texto_sugerido and not st.session_state.get("texto_a_traducir"):
         st.session_state["texto_a_traducir"] = texto_sugerido
@@ -191,15 +217,20 @@ def renderizar_panel_traduccion(texto_sugerido: str = ""):
         key="sel_idioma_destino_tr",
     )
     if c2.button("🌐 Traducir", key="btn_ejecutar_traduccion", use_container_width=True):
-        traduccion = traducir_texto_bajo_demanda(texto_in, idioma_destino)
+        traduccion, ok = traducir_texto_bajo_demanda(texto_in, idioma_destino)
         st.session_state["resultado_traduccion"] = traduccion
-        programar_voz_idioma(traduccion, idioma_destino)
+        st.session_state["traduccion_valida"] = ok
+        if ok and traduccion:
+            programar_voz_idioma(traduccion, idioma_destino)
 
     if st.session_state.get("resultado_traduccion"):
-        st.success(st.session_state["resultado_traduccion"])
-        if st.button("🔊 Escuchar traducción", key="btn_escuchar_traduccion"):
-            programar_voz_idioma(st.session_state["resultado_traduccion"], idioma_destino)
-            reproducir_voz_pendiente_idioma()
+        if st.session_state.get("traduccion_valida"):
+            st.success(st.session_state["resultado_traduccion"])
+            if st.button("🔊 Escuchar traducción", key="btn_escuchar_traduccion"):
+                programar_voz_idioma(st.session_state["resultado_traduccion"], idioma_destino)
+                reproducir_voz_pendiente_idioma()
+        else:
+            st.warning(st.session_state["resultado_traduccion"])
 
 
 def renderizar_app_independiente():
@@ -207,6 +238,8 @@ def renderizar_app_independiente():
     st.session_state.setdefault("idioma_sistema", "Español")
     st.session_state.setdefault("voz_activa", True)
     st.session_state.setdefault("chat_multilingue", [])
+    st.session_state.setdefault("groq_modelo", MODELOS_SUGERIDOS[0])
+    st.session_state.setdefault("groq_modelo_custom", "")
 
     st.title("🌐 Asistente Multilingüe y Traductor")
 
@@ -220,6 +253,12 @@ def renderizar_app_independiente():
             "Reproducir voz",
             value=st.session_state["voz_activa"],
         )
+        st.text_input(
+            "Modelo Groq (opcional):",
+            value=st.session_state["groq_modelo_custom"],
+            placeholder=st.session_state["groq_modelo"],
+            key="groq_modelo_custom",
+        )
 
     renderizar_panel_traduccion()
     st.divider()
@@ -231,13 +270,14 @@ def renderizar_app_independiente():
     entrada = st.chat_input("Escribe tu mensaje en cualquier idioma...")
     if entrada:
         st.session_state["chat_multilingue"].append({"role": "user", "content": entrada})
-        respuesta = responder_multilingue(
+        respuesta, ok = responder_multilingue(
             entrada,
             historial=st.session_state["chat_multilingue"],
             etiqueta_idioma=st.session_state["idioma_sistema"],
         )
         st.session_state["chat_multilingue"].append({"role": "assistant", "content": respuesta})
-        programar_voz_idioma(respuesta, st.session_state["idioma_sistema"])
+        if ok:
+            programar_voz_idioma(respuesta, st.session_state["idioma_sistema"])
         st.rerun()
 
     reproducir_voz_pendiente_idioma()
