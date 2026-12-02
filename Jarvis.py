@@ -2090,14 +2090,14 @@ else:
             st.session_state.autorizado = False
             st.rerun()
 
-        if st.button("🔄 Reinicio Total", use_container_width=True):
+if st.button("🔄 Reinicio Total", use_container_width=True):
             for key in list(st.session_state.keys()):
                 del st.session_state[key]
             st.rerun()
 
-      st.session_state.voz_masculina_activa = st.checkbox(
-    "🔊 Voz activa",
-    value=st.session_state.voz_masculina_activa,
+        st.session_state.voz_masculina_activa = st.checkbox(
+            "🔊 Voz activa",
+            value=st.session_state.voz_masculina_activa,
         )
 
         st.markdown("---")
