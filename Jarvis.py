@@ -2103,8 +2103,15 @@ else:
         st.markdown("---")
         st.markdown("#### 🎨 Protocolo Visual (UI)")
         idx_tema = (
-            OPCIONES_TEMA.index(st.session_state.tema_visual)
-            if st.session_state.tema_visual in OPCIONES_TEMA
-            else 0
-        )
-        nuevo_tema = st.selectbox(
+        
+idx_tema = (
+    OPCIONES_TEMA.index(st.session_state.tema_visual)
+    if st.session_state.tema_visual in OPCIONES_TEMA
+    else 0
+)
+nuevo_tema = st.selectbox(
+    "Paleta táctica:",
+    OPCIONES_TEMA,
+    index=idx_tema,
+    label_visibility="collapsed",
+)
