@@ -2103,15 +2103,69 @@ else:
         st.markdown("---")
         st.markdown("#### 🎨 Protocolo Visual (UI)")
         idx_tema = (
-        
-idx_tema = (
-    OPCIONES_TEMA.index(st.session_state.tema_visual)
-    if st.session_state.tema_visual in OPCIONES_TEMA
-    else 0
-)
-nuevo_tema = st.selectbox(
-    "Paleta táctica:",
-    OPCIONES_TEMA,
-    index=idx_tema,
-    label_visibility="collapsed",
-)
+            OPCIONES_TEMA.index(st.session_state.tema_visual)
+            if st.session_state.tema_visual in OPCIONES_TEMA
+            else 0
+        )
+        nuevo_tema = st.selectbox(
+            "Paleta táctica:",
+            OPCIONES_TEMA,
+            index=idx_tema,
+            label_visibility="collapsed",
+        )
+        if nuevo_tema != st.session_state.tema_visual:
+            st.session_state.tema_visual = nuevo_tema
+            registrar_evento(f"Protocolo visual: {nuevo_tema}")
+            st.rerun()
+
+        st.markdown("---")
+        st.markdown("#### 🌐 Selector de Idioma")
+        idx_idioma = (
+            OPCIONES_IDIOMA.index(st.session_state.idioma_sistema)
+            if st.session_state.idioma_sistema in OPCIONES_IDIOMA
+            else 0
+        )
+        nuevo_idioma = st.selectbox(
+            "Idioma de respuesta y voz:",
+            OPCIONES_IDIOMA,
+            index=idx_idioma,
+            label_visibility="collapsed",
+        )
+        if nuevo_idioma != st.session_state.idioma_sistema:
+            st.session_state.idioma_sistema = nuevo_idioma
+            registrar_evento(f"Idioma cambiado a {nuevo_idioma}")
+            saludo_idi = obtener_saludo_nucleo(st.session_state.nucleo_activo, nuevo_idioma)
+            st.session_state.mensajes.append({"role": "assistant", "content": saludo_idi})
+            programar_voz(saludo_idi)
+            st.rerun()
+
+        with st.expander("🌐 Traductor Bajo Demanda"):
+            texto_tr_in = st.text_area(
+                "Texto a traducir:",
+                value=st.session_state.get("texto_a_traducir", ""),
+                height=75,
+                placeholder="Escribe o pega el texto...",
+                key="area_tr_jarvis",
+            )
+            st.session_state["texto_a_traducir"] = texto_tr_in
+
+            ct1, ct2 = st.columns([2, 1])
+            idioma_dest_tr = ct1.selectbox(
+                "Destino:",
+                OPCIONES_IDIOMA,
+                index=1 if len(OPCIONES_IDIOMA) > 1 else 0,
+                key="sel_dest_tr_jarvis",
+            )
+            if ct2.button("🌐 Traducir", key="btn_tr_jarvis", use_container_width=True):
+                trad_res, ok_tr = traducir_texto_bajo_demanda(texto_tr_in, idioma_dest_tr)
+                st.session_state["resultado_traduccion"] = trad_res
+                st.session_state["traduccion_valida"] = ok_tr
+                if ok_tr and trad_res:
+                    _, cfg_d = obtener_config_idioma(idioma_dest_tr)
+                    programar_voz(trad_res, idioma=cfg_d["code"])
+                    registrar_evento(f"Traducción a {idioma_dest_tr}")
+
+            if st.session_state.get("resultado_traduccion"):
+                if st.session_state.get("traduccion_valida"):
+                    st.success(st.session_state["resultado_traduccion"])
+                    if st.button("🔊 Escuchar", key="btn_esc_tr_jarvis",
