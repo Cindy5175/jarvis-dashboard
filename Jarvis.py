@@ -436,4 +436,138 @@ def analizar_imagen_personas(img_bytes: bytes, etiqueta_manual: str = ""):
                 mejor_idx = int(np.argmin(distancias))
                 mejor_dist = float(distancias[mejor_idx])
                 if mejor_dist <= 0.60:
-                    conf_pct = max(55.0, min(99
+                    conf_pct = max(55.0, min(99.5, (1.0 - mejor_dist) * 100.0))
+                    return {
+                        "persona_detectada": True,
+                        "quien": nombres_conocidos[mejor_idx],
+                        "confianza": conf_pct,
+                        "detalle": f"Coincidencia facial con '{nombres_conocidos[mejor_idx]}' (distancia {mejor_dist:.2f}).",
+                    }
+
+            if etiqueta_manual.strip():
+                return {
+                    "persona_detectada": True,
+                    "quien": etiqueta_manual.strip(),
+                    "confianza": None,
+                    "detalle": "Rostro detectado y etiquetado manualmente.",
+                }
+            return {
+                "persona_detectada": True,
+                "quien": "Persona no identificada",
+                "confianza": None,
+                "detalle": f"Se detectó {len(codigos_detectados)} rostro(s) sin coincidencia en rostros_conocidos.",
+            }
+        except Exception:
+            pass
+
+    if CV2_AVAILABLE and NUMPY_AVAILABLE:
+        try:
+            frame_bgr = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+            gris = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+            cascade_path = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+            face_cascade = cv2.CascadeClassifier(cascade_path)
+            rostros = face_cascade.detectMultiScale(gris, scaleFactor=1.15, minNeighbors=5, minSize=(45, 45))
+
+            if len(rostros) > 0:
+                if etiqueta_manual.strip():
+                    return {
+                        "persona_detectada": True,
+                        "quien": etiqueta_manual.strip(),
+                        "confianza": None,
+                        "detalle": f"Rostro detectado por Haar Cascade ({len(rostros)}) y asignado manualmente.",
+                    }
+                if conocidos:
+                    return {
+                        "persona_detectada": True,
+                        "quien": "Persona no identificada",
+                        "confianza": None,
+                        "detalle": (
+                            f"Rostro detectado ({len(rostros)}). Hay {len(conocidos)} rostro(s) guardado(s); "
+                            "instala 'face_recognition' para comparación biométrica automática o asigna el nombre aquí."
+                        ),
+                    }
+                return {
+                    "persona_detectada": True,
+                    "quien": "Persona no identificada",
+                    "confianza": None,
+                    "detalle": f"Rostro detectado ({len(rostros)}), pero aún no hay rostros registrados en '{CARPETA_ROSTROS}/'.",
+                }
+        except Exception:
+            pass
+
+    if etiqueta_manual.strip():
+        return {
+            "persona_detectada": True,
+            "quien": etiqueta_manual.strip(),
+            "confianza": None,
+            "detalle": "Aviso registrado en modo liviano con identificación manual.",
+        }
+
+    peq = pil_img.resize((120, 90))
+    px = list(peq.getdata())
+    piel_hits = 0
+    for r, g, b in px:
+        if r > 80 and g > 40 and b > 20 and r > g and r > b and (max(r, g, b) - min(r, g, b)) > 15:
+            piel_hits += 1
+    proporcion_piel = (piel_hits / max(1, len(px))) * 100.0
+
+    if proporcion_piel >= 6.0:
+        return {
+            "persona_detectada": True,
+            "quien": "Persona no identificada",
+            "confianza": min(85.0, 45.0 + proporcion_piel),
+            "detalle": (
+                f"Presencia/tono compatible detectado ({proporcion_piel:.1f}% del cuadro). "
+                "Elige un nombre de persona conocida si deseas etiquetarlo al instante."
+            ),
+        }
+
+    return {
+        "persona_detectada": False,
+        "quien": "Nadie a la vista",
+        "confianza": None,
+        "detalle": (
+            "No se apreció una persona clara en la captura. "
+            "Puedes probar con otra foto o seleccionar un nombre conocido para lanzar el aviso."
+        ),
+    }
+
+
+def init_db():
+    try:
+        conn = sqlite3.connect(fn_db, check_same_thread=False, timeout=5)
+        cursor = conn.cursor()
+        cursor.execute(
+            "CREATE TABLE IF NOT EXISTS misiones ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "tarea TEXT NOT NULL, "
+            "estado TEXT DEFAULT 'Pendiente')"
+        )
+        cursor.execute(
+            "CREATE TABLE IF NOT EXISTS memory ("
+            "key_id TEXT PRIMARY KEY, "
+            "fact_text TEXT, "
+            "category TEXT)"
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
+init_db()
+
+
+class JarvisMemory:
+    def __init__(self, db_path=fn_db):
+        self.db_path = db_path
+
+    def remember_fact(self, key_id: str, fact_text: str):
+        try:
+            conn = sqlite3.connect(self.db_path, check_same_thread=False, timeout=5)
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT OR REPLACE INTO memory (key_id, fact_text, category) VALUES (?, ?, ?)",
+                (key_id, fact_text, "general"),
+            )
+            conn.commit()
