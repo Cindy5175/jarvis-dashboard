@@ -2095,12 +2095,12 @@ else:
                 del st.session_state[key]
             st.rerun()
 
-        st.session_state.voz_masculina_activa = st.checkbox(
-            "🔊 Voz activa",
-            value=st.session_state.voz_masculina_activa,
+      st.session_state.voz_masculina_activa = st.checkbox(
+    "🔊 Voz activa",
+    value=st.session_state.voz_masculina_activa,
         )
 
         st.markdown("---")
         st.markdown("#### 🎨 Protocolo Visual (UI)")
-        idx_tema = (
+        
             
