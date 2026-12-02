@@ -27,11 +27,11 @@ def obtener_cliente_groq():
     api_key = ""
     try:
         if "GROQ_API_KEY" in st.secrets:
-            api_key = str(st.secrets["GROQ_API_KEY"])
+            api_key = str(st.secrets["GROQ_API_KEY"]).strip()
     except Exception:
         api_key = ""
     if not api_key:
-        api_key = os.environ.get("GROQ_API_KEY", "")
+        api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if GROQ_AVAILABLE and api_key:
         try:
             return Groq(api_key=api_key)
@@ -87,7 +87,10 @@ def reproducir_voz_pendiente_idioma():
         "window.speechSynthesis.speak(u);"
         "}catch(e){}})();</script>"
     )
-    components.html(js_voz, height=1)
+    try:
+        components.html(js_voz, height=1)
+    except Exception:
+        pass
 
 
 def responder_multilingue(texto_usuario: str, historial=None, etiqueta_idioma=None) -> str:
@@ -197,3 +200,48 @@ def renderizar_panel_traduccion(texto_sugerido: str = ""):
         if st.button("🔊 Escuchar traducción", key="btn_escuchar_traduccion"):
             programar_voz_idioma(st.session_state["resultado_traduccion"], idioma_destino)
             reproducir_voz_pendiente_idioma()
+
+
+def renderizar_app_independiente():
+    st.set_page_config(page_title="Módulo Idiomas y Traducción", layout="centered")
+    st.session_state.setdefault("idioma_sistema", "Español")
+    st.session_state.setdefault("voz_activa", True)
+    st.session_state.setdefault("chat_multilingue", [])
+
+    st.title("🌐 Asistente Multilingüe y Traductor")
+
+    with st.sidebar:
+        st.session_state["idioma_sistema"] = st.selectbox(
+            "Idioma del chat:",
+            OPCIONES_IDIOMA,
+            index=OPCIONES_IDIOMA.index(st.session_state["idioma_sistema"]),
+        )
+        st.session_state["voz_activa"] = st.checkbox(
+            "Reproducir voz",
+            value=st.session_state["voz_activa"],
+        )
+
+    renderizar_panel_traduccion()
+    st.divider()
+
+    for msg in st.session_state["chat_multilingue"]:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    entrada = st.chat_input("Escribe tu mensaje en cualquier idioma...")
+    if entrada:
+        st.session_state["chat_multilingue"].append({"role": "user", "content": entrada})
+        respuesta = responder_multilingue(
+            entrada,
+            historial=st.session_state["chat_multilingue"],
+            etiqueta_idioma=st.session_state["idioma_sistema"],
+        )
+        st.session_state["chat_multilingue"].append({"role": "assistant", "content": respuesta})
+        programar_voz_idioma(respuesta, st.session_state["idioma_sistema"])
+        st.rerun()
+
+    reproducir_voz_pendiente_idioma()
+
+
+if __name__ == "__main__":
+    renderizar_app_independiente()
