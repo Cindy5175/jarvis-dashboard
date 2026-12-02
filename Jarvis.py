@@ -268,4 +268,43 @@ def obtener_tema_actual():
     return nombre, TEMAS_VISUALES[nombre]
 
 
-def obtener
+def obtener_config_idioma(etiqueta_idioma=None):
+    etiqueta = etiqueta_idioma or st.session_state.get("idioma_sistema", "Español (es-CL)")
+    if etiqueta not in IDIOMAS_DISPONIBLES:
+        etiqueta = "Español (es-CL)"
+    return etiqueta, IDIOMAS_DISPONIBLES[etiqueta]
+
+
+def registrar_evento(detalle: str):
+    tz_chile = datetime.timezone(datetime.timedelta(hours=-3))
+    stamp = datetime.datetime.now(tz_chile).strftime("%H:%M:%S")
+    st.session_state.setdefault("bitacora_sesion", [])
+    st.session_state["bitacora_sesion"].append(f"[{stamp}] {detalle}")
+    st.session_state["bitacora_sesion"] = st.session_state["bitacora_sesion"][-25:]
+
+
+def sanitizar_etiqueta_persona(nombre_raw: str) -> str:
+    limpio = re.sub(r"[^A-Za-zÁÉÍÓÚáéíóúÑñ0-9 _-]", "", (nombre_raw or "").strip())
+    limpio = re.sub(r"\s+", "_", limpio).strip("_")
+    return limpio[:40]
+
+
+def listar_rostros_conocidos():
+    if not os.path.isdir(CARPETA_ROSTROS):
+        return []
+    exts = {".jpg", ".jpeg", ".png", ".webp"}
+    archivos = []
+    for fname in sorted(os.listdir(CARPETA_ROSTROS)):
+        base, ext = os.path.splitext(fname)
+        if ext.lower() in exts and base.strip():
+            etiqueta = base.replace("_", " ").strip()
+            archivos.append({
+                "archivo": fname,
+                "ruta": os.path.join(CARPETA_ROSTROS, fname),
+                "etiqueta": etiqueta,
+            })
+    return archivos
+
+
+def guardar_rostro_conocido(nombre_persona: str, img_bytes: bytes):
+    if not PIL_AVAILABLE
