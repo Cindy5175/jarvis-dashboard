@@ -80,39 +80,34 @@ def traducir_texto_ia(
 
 
 def render_modulo_traduccion_sidebar() -> None:
-    with st.sidebar:
-        st.markdown("---")
-        st.subheader("Módulo de Traducción")
-        if not OPCIONES_IDIOMA:
-            st.caption("No hay idiomas configurados en IDIOMAS_DISPONIBLES.")
-            return
-        idioma_sel = st.selectbox(
-            "Idioma destino",
-            options=OPCIONES_IDIOMA,
-            key="traductor_simultaneo_idioma",
-        )
-        texto_entrada = st.text_area(
-            "Texto a traducir",
-            height=110,
-            key="traductor_simultaneo_entrada",
-        )
-        if st.button("Traducir", key="traductor_simultaneo_btn", use_container_width=True):
-            cfg_idioma = IDIOMAS_DISPONIBLES.get(idioma_sel, {})
-            codigo_idioma = (
-                cfg_idioma.get("code", str(cfg_idioma))
-                if isinstance(cfg_idioma, dict)
-                else str(cfg_idioma)
-            )
-            nombre_idioma = (
-                cfg_idioma.get("nombre", idioma_sel)
-                if isinstance(cfg_idioma, dict)
-                else idioma_sel
-            )
-            resultado = traducir_texto_ia(texto_entrada, nombre_idioma, codigo_idioma)
-            st.session_state["traductor_simultaneo_salida"] = resultado
-        if st.session_state.get("traductor_simultaneo_salida"):
-            st.markdown("**Traducción**")
-            st.write(st.session_state["traductor_simultaneo_salida"])
+with st.sidebar:
+    st.markdown("---")
+    st.subheader("Módulo de Traducción")
+    idioma_tr = st.selectbox("Idioma destino", OPCIONES_IDIOMA, key="tr_idioma_ui")
+    txt_tr = st.text_area("Texto a traducir", height=95, key="tr_txt_ui")
+    if st.button("Traducir", use_container_width=True, key="tr_btn_ui") and txt_tr.strip():
+        cfg_tr = IDIOMAS_DISPONIBLES.get(idioma_tr, {})
+        nom_tr = cfg_tr.get("nombre", idioma_tr) if isinstance(cfg_tr, dict) else idioma_tr
+        cod_tr = cfg_tr.get("code", idioma_tr) if isinstance(cfg_tr, dict) else idioma_tr
+        if client_groq is None:
+            st.session_state["tr_out_ui"] = f"[Sin GROQ_API_KEY para traducir a {nom_tr}] {txt_tr.strip()}"
+        else:
+            try:
+                r_tr = client_groq.chat.completions.create(
+                    model="llama-3.1-8b-instant",
+                    messages=[
+                        {"role": "system", "content": f"Traduce al {nom_tr} ({cod_tr}). Devuelve solo la traducción."},
+                        {"role": "user", "content": txt_tr.strip()},
+                    ],
+                    temperature=0.25,
+                    max_tokens=800,
+                )
+                st.session_state["tr_out_ui"] = (r_tr.choices[0].message.content or "").strip()
+            except Exception as err_tr:
+                st.session_state["tr_out_ui"] = f"Error: {err_tr}"
+    if st.session_state.get("tr_out_ui"):
+        st.caption("Traducción:")
+        st.write(st.session_state["tr_out_ui"])
 TEMAS_VISUALES = {
     "CIAN TÁCTICO": {
         "primary": "#00f3ff",
