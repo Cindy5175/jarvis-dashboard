@@ -561,4 +561,54 @@ def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
             ),
             "VIERNES": (
                 f"{pref}I'm **VIERNES**, your fast-paced core at **Buin Node, Chile**, Boss—built for quick answers, "
-                "zero fluff,
+               def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
+    _, cfg = obtener_config_idioma(etiqueta_idioma)
+    base_lang = cfg["code"].split("-")[0].lower()
+    pref = f"[{nucleo_nombre}] "
+
+    if base_lang == "en":
+        presentaciones_en = {
+            "JARVIS": (
+                f"{pref}I'm **J.A.R.V.I.S.**, your assistant here at **Buin Node, Chile**, Boss—part tactical helper, "
+                "part sounding board, always ready for live figures, notes, missions, or a good conversation."
+            ),
+            "VIERNES": (
+                f"{pref}I'm **VIERNES**, your fast-paced core at **Buin Node, Chile**, Boss—built for quick answers, "
+                "zero fluff, and getting things done without dragging our feet."
+            ),
+            "NOVA": (
+                f"{pref}I'm **NOVA**, your exploration core at **Buin Node, Chile**, Boss—great for following leads, "
+                "tracking ideas, and keeping tabs on what's moving."
+            ),
+            "ARTEX": (
+                f"{pref}I'm **ARTEX**, your analytical core at **Buin Node, Chile**, Boss—sharp with numbers, "
+                "science, history, and straight-to-the-point reasoning."
+            ),
+        }
+        return presentaciones_en.get(
+            nucleo_nombre,
+            f"{pref}I'm **{nucleo_nombre}**, active at **Buin Node, Chile**, Boss.",
+        )
+
+    presentaciones_es = {
+        "JARVIS": (
+            f"{pref}Soy **J.A.R.V.I.S.**, su mano derecha aquí en el **Nodo Buin**, jefa—entre datos, misiones, "
+            "cálculos, noticias y conversación franca, siempre con un ojo en el tablero y otro en que usted esté cómoda."
+        ),
+        "VIERNES": (
+            f"{pref}Soy **VIERNES**, su núcleo más ágil en **Buin**, jefa—ideal para ir al grano, resolver rápido "
+            "y no darle mil vueltas a lo que se puede mover al tiro."
+        ),
+        "NOVA": (
+            f"{pref}Soy **NOVA**, su núcleo de exploración desde **Buin**, jefa—pensada para seguir pistas, "
+            "ordenar ideas y mantener el radar abierto."
+        ),
+        "ARTEX": (
+            f"{pref}Soy **ARTEX**, su núcleo de análisis y cálculo en **Buin**, jefa—fuerte en números, "
+            "ciencia, historia, geografía y respuestas claras sin rodeos."
+        ),
+    }
+    return presentaciones_es.get(
+        nucleo_nombre,
+        f"{pref}Soy **{nucleo_nombre}**, activo en **Buin**, jefa.",
+    )
