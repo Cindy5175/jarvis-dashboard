@@ -131,4 +131,7 @@ BUIN_LON = -70.7422
 
 API_KEY_GROQ = ""
 try:
-    if "GROQ_API_KEY"
+    if "GROQ_API_KEY" in st.secrets:
+        API_KEY_GROQ = str(st.secrets["GROQ_API_KEY"])
+except Exception:
+    API_KEY_GROQ = ""
