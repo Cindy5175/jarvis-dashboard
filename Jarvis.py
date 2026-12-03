@@ -44,7 +44,34 @@ IDIOMAS_DISPONIBLES = {
     "Deutsch (de-DE)": {"code": "de-DE", "nombre": "Deutsch"},
 }
 OPCIONES_IDIOMA = list(IDIOMAS_DISPONIBLES.keys())
-
+def traducir_texto_ia(texto_fuente: str, idioma_destino_nombre: str, idioma_destino_code: str) -> str:
+    fuente = (texto_fuente or "").strip()
+    if not fuente:
+        return ""
+    if client_groq is None:
+        return f"[Traducción a {idioma_destino_nombre} no disponible sin clave GROQ_API_KEY]\n\n{fuente}"
+    try:
+        resp = client_groq.chat.completions.create(
+            model="llama-3.1-8b-instant",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        f"Eres un traductor preciso y natural. Traduce el texto entregado a "
+                        f"{idioma_destino_nombre} ({idioma_destino_code}). "
+                        "Conserva el tono, formato markdown, nombres propios y unidades. "
+                        "Devuelve únicamente la traducción, sin explicaciones ni comillas extra."
+                    ),
+                },
+                {"role": "user", "content": fuente},
+            ],
+            temperature=0.25,
+            max_tokens=900,
+        )
+        traducido = (resp.choices[0].message.content or "").strip()
+        return traducido if traducido else fuente
+    except Exception:
+        return fuente
 TEMAS_VISUALES = {
     "CIAN TÁCTICO": {
         "primary": "#00f3ff",
