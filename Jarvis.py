@@ -561,19 +561,6 @@ def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
             ),
             "VIERNES": (
                 f"{pref}I'm **VIERNES**, your fast-paced core at **Buin Node, Chile**, Boss—built for quick answers, "
-               def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
-    _, cfg = obtener_config_idioma(etiqueta_idioma)
-    base_lang = cfg["code"].split("-")[0].lower()
-    pref = f"[{nucleo_nombre}] "
-
-    if base_lang == "en":
-        presentaciones_en = {
-            "JARVIS": (
-                f"{pref}I'm **J.A.R.V.I.S.**, your assistant here at **Buin Node, Chile**, Boss—part tactical helper, "
-                "part sounding board, always ready for live figures, notes, missions, or a good conversation."
-            ),
-        "VIERNES": (
-                f"{pref}I'm **VIERNES**, your fast-paced core at **Buin Node, Chile**, Boss—built for quick answers, "
                 "zero fluff, and getting things done without dragging our feet."
             ),
             "NOVA": (
@@ -612,3 +599,304 @@ def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
         nucleo_nombre,
         f"{pref}Soy **{nucleo_nombre}**, activo en **Buin**, jefa.",
     )
+
+
+def purgar_chat(nucleo_nombre):
+    st.session_state["mensajes"] = [
+        {
+            "role": "assistant",
+            "content": obtener_saludo_nucleo(nucleo_nombre, st.session_state.get("idioma_sistema")),
+        }
+    ]
+    st.session_state["pendiente_voz"] = None
+    registrar_evento(f"Chat purgado en núcleo {nucleo_nombre}")
+
+
+def construir_reporte_texto(indicadores, clima_buin):
+    ahora = obtener_hora_chile()
+    misiones = obtener_misiones()
+    recuerdos = jarvis_mem.get_recent_facts(20)
+    notas = st.session_state.get("notas_rapidas", [])
+    bitacora = st.session_state.get("bitacora_sesion", [])
+
+    lineas = [
+        "====================================================",
+        f"REPORTE TACTICO // J.A.R.V.I.S. - NUCLEO {st.session_state.nucleo_activo}",
+        f"NODO: BUIN, CHILE ({BUIN_LAT}, {BUIN_LON})",
+        f"FECHA/HORA CHILE: {ahora.strftime('%d/%m/%Y %H:%M:%S')}",
+        f"IDIOMA: {st.session_state.idioma_sistema} | TEMA: {st.session_state.tema_visual}",
+        "====================================================",
+        "",
+        "[1] INDICADORES Y METEOROLOGIA",
+        f"- Dolar Observado: {fmt_clp(indicadores['dolar'])}",
+        f"- Euro: {fmt_clp(indicadores['euro'])}",
+        f"- UF: {fmt_clp(indicadores['uf'])}",
+        f"- Clima Buin: {clima_buin.get('temp_c', 'N/D')} C ({clima_buin.get('condicion', 'N/D')})",
+        "",
+        "[2] MISIONES ACTIVAS",
+    ]
+    if misiones:
+        for mid, tarea, estado in misiones:
+            lineas.append(f"- #{mid}: {tarea} [{estado}]")
+    else:
+        lineas.append("- Sin misiones activas.")
+
+    lineas.append("")
+    lineas.append("[3] NOTAS RAPIDAS")
+    if notas:
+        for idx, n in enumerate(notas, 1):
+            lineas.append(f"- {idx}. {n}")
+    else:
+        lineas.append("- Sin notas rapidas.")
+
+    lineas.append("")
+    lineas.append("[4] MEMORIA PERSISTENTE")
+    if recuerdos:
+        for r in recuerdos:
+            lineas.append(f"- {r}")
+    else:
+        lineas.append("- Sin recuerdos registrados.")
+
+    lineas.append("")
+    lineas.append("[5] BITACORA DE SESION")
+    if bitacora:
+        for ev in bitacora[-15:]:
+            lineas.append(f"- {ev}")
+    else:
+        lineas.append("- Sin eventos en bitacora.")
+
+    return "\n".join(lineas)
+
+
+def generar_pdf_simple(texto_contenido: str) -> bytes:
+    def esc_pdf(s: str) -> str:
+        s_ascii = s.encode("latin-1", "replace").decode("latin-1")
+        return s_ascii.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    lineas_raw = texto_contenido.splitlines() or ["REPORTE JARVIS NODO BUIN"]
+    lineas_envueltas = []
+    for ln in lineas_raw:
+        if len(ln) <= 84:
+            lineas_envueltas.append(ln)
+        else:
+            for i in range(0, len(ln), 84):
+                lineas_envueltas.append(ln[i:i + 84])
+    lineas_envueltas = lineas_envueltas[:48]
+
+    ops = ["BT", "/F1 10 Tf", "40 755 Td", "14 TL"]
+    for idx, ln in enumerate(lineas_envueltas):
+        if idx == 0:
+            ops.append(f"({esc_pdf(ln)}) Tj")
+        else:
+            ops.append(f"T* ({esc_pdf(ln)}) Tj")
+    ops.append("ET")
+    stream_bytes = "\n".join(ops).encode("latin-1")
+
+    objetos = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n",
+        f"5 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("latin-1") + stream_bytes + b"\nendstream\nendobj\n",
+    ]
+
+    pdf_buf = io.BytesIO()
+    pdf_buf.write(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in objetos:
+        offsets.append(pdf_buf.tell())
+        pdf_buf.write(obj)
+
+    xref_pos = pdf_buf.tell()
+    pdf_buf.write(f"xref\n0 {len(objetos) + 1}\n".encode("latin-1"))
+    pdf_buf.write(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        pdf_buf.write(f"{off:010d} 00000 n \n".encode("latin-1"))
+    pdf_buf.write(
+        f"trailer\n<< /Size {len(objetos) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF".encode("latin-1")
+    )
+    return pdf_buf.getvalue()
+
+
+def generar_tarjeta_jpg(indicadores, clima_buin, color_hex="#00f3ff") -> bytes:
+    if not PIL_AVAILABLE:
+        return b""
+    ahora = obtener_hora_chile()
+    w, h = 900, 500
+    img = Image.new("RGB", (w, h), (6, 9, 19))
+    draw = ImageDraw.Draw(img)
+
+    draw.rectangle([16, 16, w - 16, h - 16], outline=color_hex, width=3)
+    draw.rectangle([28, 28, w - 28, 96], outline=color_hex, width=2)
+    draw.text((48, 46), f"J.A.R.V.I.S. // NUCLEO {st.session_state.nucleo_activo}", fill=color_hex)
+    draw.text((48, 70), f"NODO BUIN, CHILE  |  {ahora.strftime('%d/%m/%Y %H:%M:%S')}  |  {st.session_state.capa_radar}", fill=color_hex)
+
+    cx, cy = 690, 275
+    for rad in (120, 88, 54):
+        draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=color_hex, width=2)
+    draw.line([cx - 135, cy, cx + 135, cy], fill=color_hex, width=1)
+    draw.line([cx, cy - 135, cx, cy + 135], fill=color_hex, width=1)
+    draw.text((cx - 46, cy + 132), "BUIN -33.73 S", fill=color_hex)
+
+    y_pos = 130
+    datos_vis = [
+        f"DOLAR OBS : {fmt_clp(indicadores['dolar'])}",
+        f"EURO      : {fmt_clp(indicadores['euro'])}",
+        f"UF CHILE  : {fmt_clp(indicadores['uf'])}",
+        f"CLIMA BUIN: {clima_buin.get('temp_c', 'N/D')} C ({clima_buin.get('condicion', 'N/D')})",
+        f"MISIONES  : {len(obtener_misiones())} ACTIVAS",
+        f"IDIOMA    : {st.session_state.idioma_sistema}",
+    ]
+    for linea in datos_vis:
+        draw.rectangle([42, y_pos - 6, 510, y_pos + 24], outline=color_hex, width=1)
+        draw.text((56, y_pos + 2), linea, fill=color_hex)
+        y_pos += 44
+
+    draw.text((48, h - 46), "ARCHIVO TACTICO EXPORTADO DESDE CONSOLA SUPREMA", fill=color_hex)
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=92)
+    return out.getvalue()
+
+
+def convertir_imagen_a_jpg(archivo_subido) -> bytes:
+    if not PIL_AVAILABLE or archivo_subido is None:
+        return b""
+    try:
+        im = Image.open(archivo_subido)
+        if im.mode in ("RGBA", "P", "LA"):
+            fondo = Image.new("RGB", im.size, (6, 9, 19))
+            if im.mode == "P":
+                im = im.convert("RGBA")
+            fondo.paste(im, mask=im.split()[-1] if im.mode == "RGBA" else None)
+            im = fondo
+        else:
+            im = im.convert("RGB")
+        out = io.BytesIO()
+        im.save(out, format="JPEG", quality=92)
+        return out.getvalue()
+    except Exception:
+        return b""
+
+
+def construir_emblema_nucleo_svg(color_main="#00f3ff", size=54):
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 80 80" '
+        f'style="flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">'
+        f'<circle cx="40" cy="40" r="36" fill="none" stroke="{color_main}" stroke-width="1.8" stroke-dasharray="7 4"/>'
+        f'<circle cx="40" cy="40" r="29" fill="none" stroke="{color_main}" stroke-width="2.2"/>'
+        f'<circle cx="40" cy="40" r="23" fill="none" stroke="{color_main}" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.8"/>'
+        f'<polygon points="21,28 59,28 40,61" fill="none" stroke="{color_main}" stroke-width="3" stroke-linejoin="round"/>'
+        f'<polygon points="27,31 53,31 40,54" fill="{color_main}" opacity="0.28"/>'
+        f'<polygon points="33,34 47,34 40,46" fill="{color_main}" opacity="0.55"/>'
+        f'<circle cx="40" cy="37" r="4.2" fill="#ffffff"/>'
+        f'</svg>'
+    )
+
+
+def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad_start="#0a1128", bg_dark="#060913"):
+    ahora_chile = obtener_hora_chile()
+    emblema_svg = construir_emblema_nucleo_svg(color_main=color_main, size=56)
+    html_banner = (
+        f'<div style="border:1.5px solid {color_main};background:linear-gradient(135deg,{grad_start} 0%,{bg_dark} 100%);'
+        f'padding:14px 18px;border-radius:10px;margin:0 auto 14px auto;max-width:860px;font-family:monospace;color:{color_main};">'
+        f'<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.68rem;letter-spacing:1px;opacity:0.85;margin-bottom:8px;border-bottom:1px solid {color_main}33;padding-bottom:5px;">'
+        f'<span>STARK-HUD // NODO BUIN (-33.73°S, -70.74°W)</span>'
+        f'<span>POWER 100% • ARC-CORE LOCKED</span>'
+        f'</div>'
+        f'<div style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;">'
+        f'{emblema_svg}'
+        f'<div style="text-align:left;">'
+        f'<h2 style="margin:0;color:{color_main};font-size:1.5rem;letter-spacing:1px;">J.A.R.V.I.S. // {nucleo_activo}</h2>'
+        f'<div id="reloj-vivo-buin" style="font-size:0.84rem;opacity:0.94;color:{color_main};margin-top:3px;">'
+        f'NODO BUIN, CHILE • {ahora_chile.strftime("%d/%m/%Y %H:%M:%S")} • {capa_radar}</div>'
+        f'</div>'
+        f'</div>'
+        f'</div>'
+        "<script>(function(){try{"
+        'const el=document.getElementById("reloj-vivo-buin");'
+        f'const capa={json.dumps(capa_radar)};'
+        "function pad(n){return String(n).padStart(2,'0');}"
+        "function actualizarReloj(){"
+        "if(!el)return;"
+        "const now=new Date();"
+        "const utcMs=now.getTime()+(now.getTimezoneOffset()*60000);"
+        "const cl=new Date(utcMs-(3*3600000));"
+        "const fecha=pad(cl.getDate())+'/'+pad(cl.getMonth()+1)+'/'+cl.getFullYear();"
+        "const hora=pad(cl.getHours())+':'+pad(cl.getMinutes())+':'+pad(cl.getSeconds());"
+        "el.textContent='NODO BUIN, CHILE • '+fecha+' '+hora+' • '+capa;"
+        "}"
+        "if(window.__jarvisRelojTimer)clearInterval(window.__jarvisRelojTimer);"
+        "actualizarReloj();"
+        "window.__jarvisRelojTimer=setInterval(actualizarReloj,1000);"
+        "}catch(e){}})();</script>"
+    )
+    try:
+        components.html(html_banner, height=122)
+    except Exception:
+        st.markdown(
+            f'<div class="holo-brain-box">'
+            f'<div style="display:flex;align-items:center;justify-content:center;gap:12px;">'
+            f'{emblema_svg}'
+            f'<div style="text-align:left;">'
+            f'<h2 style="margin:0;">J.A.R.V.I.S. // {nucleo_activo}</h2>'
+            f'<div style="font-size:0.86rem;opacity:0.9;">NODO BUIN, CHILE • {ahora_chile.strftime("%d/%m/%Y %H:%M:%S")} • {capa_radar}</div>'
+            f'</div></div></div>',
+            unsafe_allow_html=True,
+        )
+
+
+def renderizar_globo_orbital(capa_actual, color_main="#00f3ff"):
+    html_globo = (
+        f'<div style="border:1px solid {color_main};background:#040a17;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;box-sizing:border-box;">'
+        '<canvas id="holo-globe-canvas" width="250" height="106" style="width:100%;height:106px;border-radius:4px;display:block;"></canvas>'
+        f'<div style="font-size:0.65rem;line-height:1.25;opacity:0.92;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'
+        f'BUIN -33.73°S • {capa_actual}</div>'
+        '</div>'
+        "<script>(function(){try{"
+        'const canvas=document.getElementById("holo-globe-canvas");'
+        "if(!canvas)return;"
+        'const ctx=canvas.getContext("2d");'
+        "const w=canvas.width,h=canvas.height;"
+        "const cx=w/2,cy=h/2+1,r=38;"
+        f'const col={json.dumps(color_main)};'
+        "let angle=0.6;"
+        "function drawFrame(){"
+        "ctx.clearRect(0,0,w,h);"
+        "ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.globalAlpha=0.85;"
+        "ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();"
+        "ctx.lineWidth=0.7;ctx.globalAlpha=0.35;"
+        "for(let lat=-60;lat<=60;lat+=30){"
+        "const phi=(lat*Math.PI)/180;"
+        "const y=cy-Math.sin(phi)*r;"
+        "const rx=Math.cos(phi)*r;"
+        "ctx.beginPath();ctx.ellipse(cx,y,rx,rx*0.24,0,0,Math.PI*2);ctx.stroke();"
+        "}"
+        "for(let k=0;k<4;k++){"
+        "const lonA=angle+(k*Math.PI)/4;"
+        "const rx=Math.abs(Math.cos(lonA))*r;"
+        "ctx.beginPath();ctx.ellipse(cx,cy,Math.max(1.5,rx),r,0,0,Math.PI*2);ctx.stroke();"
+        "}"
+        "const latB=(-33.73*Math.PI)/180;"
+        "const lonB=angle+(-70.74*Math.PI)/180;"
+        "const bx=cx+Math.cos(latB)*Math.sin(lonB)*r;"
+        "const by=cy-Math.sin(latB)*r;"
+        "ctx.globalAlpha=1;ctx.fillStyle='#ffffff';"
+        "ctx.beginPath();ctx.arc(bx,by,2.4,0,Math.PI*2);ctx.fill();"
+        "ctx.strokeStyle=col;ctx.lineWidth=0.9;ctx.globalAlpha=0.55;"
+        "ctx.beginPath();ctx.ellipse(cx,cy,r+13,11,-0.25,0,Math.PI*2);ctx.stroke();"
+        "const satA=angle*2.2;"
+        "const sx=cx+Math.cos(satA)*(r+13)*Math.cos(-0.25)-Math.sin(satA)*11*Math.sin(-0.25);"
+        "const sy=cy+Math.cos(satA)*(r+13)*Math.sin(-0.25)+Math.sin(satA)*11*Math.cos(-0.25);"
+        "ctx.fillStyle=col;ctx.globalAlpha=1;"
+        "ctx.beginPath();ctx.arc(sx,sy,2.6,0,Math.PI*2);ctx.fill();"
+        "angle+=0.025;"
+        "}"
+        "if(window.__jarvisGlobeTimer)clearInterval(window.__jarvisGlobeTimer);"
+        "drawFrame();"
+        "window.__jarvisGlobeTimer=setInterval(drawFrame,60);"
+        "}catch(e){}})();</script>"
+    )
+    try:
+        components.html(html_globo, height=134)
+    except Exception:
+        st.caption(f"BUIN -33.73°S • {capa_actual}")
