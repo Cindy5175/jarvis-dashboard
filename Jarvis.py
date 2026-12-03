@@ -572,7 +572,7 @@ def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
                 f"{pref}I'm **J.A.R.V.I.S.**, your assistant here at **Buin Node, Chile**, Boss—part tactical helper, "
                 "part sounding board, always ready for live figures, notes, missions, or a good conversation."
             ),
-            "VIERNES": (
+           "VIERNES": (
                 f"{pref}I'm **VIERNES**, your fast-paced core at **Buin Node, Chile**, Boss—built for quick answers, "
                 "zero fluff, and getting things done without dragging our feet."
             ),
