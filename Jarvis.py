@@ -44,7 +44,75 @@ IDIOMAS_DISPONIBLES = {
     "Deutsch (de-DE)": {"code": "de-DE", "nombre": "Deutsch"},
 }
 OPCIONES_IDIOMA = list(IDIOMAS_DISPONIBLES.keys())
+def traducir_texto_ia(
+    texto_fuente: str, idioma_destino_nombre: str, idioma_destino_code: str
+) -> str:
+    fuente = (texto_fuente or "").strip()
+    if not fuente:
+        return ""
+    if client_groq is None:
+        return (
+            f"[Traducción a {idioma_destino_nombre} no disponible sin clave GROQ_API_KEY]\n\n"
+            f"{fuente}"
+        )
+    try:
+        resp = client_groq.chat.completions.create(
+            model="llama-3.1-8b-instant",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        f"Eres un traductor preciso y natural. Traduce el texto entregado a "
+                        f"{idioma_destino_nombre} ({idioma_destino_code}). "
+                        "Conserva el tono, formato markdown, nombres propios y unidades. "
+                        "Devuelve únicamente la traducción, sin explicaciones ni comillas extra."
+                    ),
+                },
+                {"role": "user", "content": fuente},
+            ],
+            temperature=0.25,
+            max_tokens=900,
+        )
+        traducido = (resp.choices[0].message.content or "").strip()
+        return traducido if traducido else fuente
+    except Exception:
+        return fuente
 
+
+def render_modulo_traduccion_sidebar() -> None:
+    with st.sidebar:
+        st.markdown("---")
+        st.subheader("Módulo de Traducción")
+        if not OPCIONES_IDIOMA:
+            st.caption("No hay idiomas configurados en IDIOMAS_DISPONIBLES.")
+            return
+        idioma_sel = st.selectbox(
+            "Idioma destino",
+            options=OPCIONES_IDIOMA,
+            key="traductor_simultaneo_idioma",
+        )
+        texto_entrada = st.text_area(
+            "Texto a traducir",
+            height=110,
+            key="traductor_simultaneo_entrada",
+        )
+        if st.button("Traducir", key="traductor_simultaneo_btn", use_container_width=True):
+            cfg_idioma = IDIOMAS_DISPONIBLES.get(idioma_sel, {})
+            codigo_idioma = (
+                cfg_idioma.get("code", str(cfg_idioma))
+                if isinstance(cfg_idioma, dict)
+                else str(cfg_idioma)
+            )
+            nombre_idioma = (
+                cfg_idioma.get("nombre", idioma_sel)
+                if isinstance(cfg_idioma, dict)
+                else idioma_sel
+            )
+            resultado = traducir_texto_ia(texto_entrada, nombre_idioma, codigo_idioma)
+            st.session_state["traductor_simultaneo_salida"] = resultado
+        if st.session_state.get("traductor_simultaneo_salida"):
+            st.markdown("**Traducción**")
+            st.write(st.session_state["traductor_simultaneo_salida"])
 TEMAS_VISUALES = {
     "CIAN TÁCTICO": {
         "primary": "#00f3ff",
