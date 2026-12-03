@@ -900,3 +900,269 @@ def renderizar_globo_orbital(capa_actual, color_main="#00f3ff"):
         components.html(html_globo, height=134)
     except Exception:
         st.caption(f"BUIN -33.73°S • {capa_actual}")
+       _, tema_cfg = obtener_tema_actual()
+COLOR_MAIN = tema_cfg["primary"]
+COLOR_HOVER = tema_cfg["hover"]
+BG_DARK = tema_cfg["bg"]
+CARD_BG = tema_cfg["card_bg"]
+GRAD_START = tema_cfg["grad_start"]
+BTN_TEXT = tema_cfg["btn_text"]
+
+st.markdown(
+    f"""
+    <style>
+    .stApp {{
+        background-color: {BG_DARK};
+        color: {COLOR_MAIN};
+    }}
+    [data-testid="stSidebar"] {{
+        background-color: {BG_DARK};
+        border-right: 1px solid {COLOR_MAIN}44;
+    }}
+    .holo-brain-box {{
+        border: 1.5px solid {COLOR_MAIN};
+        background: linear-gradient(135deg, {GRAD_START} 0%, {BG_DARK} 100%);
+        padding: 14px 18px;
+        border-radius: 10px;
+        margin: 0 auto 14px auto;
+        max-width: 860px;
+        font-family: monospace;
+        color: {COLOR_MAIN};
+    }}
+    .stButton > button {{
+        background-color: {COLOR_MAIN} !important;
+        color: {BTN_TEXT} !important;
+        border: none !important;
+        font-weight: 700 !important;
+    }}
+    .stButton > button:hover {{
+        background-color: {COLOR_HOVER} !important;
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+indicadores = obtener_indicadores_chile()
+clima_buin = obtener_clima_buin()
+
+if not st.session_state.get("autorizado", False):
+    renderizar_banner_vivo(
+        st.session_state.get("nucleo_activo", "JARVIS"),
+        st.session_state.get("capa_radar", "SATELITAL // BUIN"),
+        color_main=COLOR_MAIN,
+        grad_start=GRAD_START,
+        bg_dark=BG_DARK,
+    )
+    _, col_centro, _ = st.columns([1, 2, 1])
+    with col_centro:
+        st.subheader("Acceso Táctico // Nodo Buin")
+        pin_ingresado = st.text_input("PIN de acceso", type="password", key="pin_acceso_input")
+        if st.button("Desbloquear sistema", use_container_width=True, key="btn_desbloquear_pin"):
+            if pin_ingresado == PIN_SECRETO:
+                st.session_state["autorizado"] = True
+                if "mensajes" not in st.session_state or not st.session_state["mensajes"]:
+                    st.session_state["mensajes"] = [
+                        {
+                            "role": "assistant",
+                            "content": obtener_saludo_nucleo(
+                                st.session_state.get("nucleo_activo", "JARVIS"),
+                                st.session_state.get("idioma_sistema"),
+                            ),
+                        }
+                    ]
+                registrar_evento("Acceso autorizado con PIN")
+                st.rerun()
+            else:
+                st.error("PIN incorrecto.")
+    st.stop()
+
+if "mensajes" not in st.session_state or not st.session_state["mensajes"]:
+    st.session_state["mensajes"] = [
+        {
+            "role": "assistant",
+            "content": obtener_saludo_nucleo(
+                st.session_state.get("nucleo_activo", "JARVIS"),
+                st.session_state.get("idioma_sistema"),
+            ),
+        }
+    ]
+
+with st.sidebar:
+    st.markdown(construir_emblema_nucleo_svg(color_main=COLOR_MAIN, size=64), unsafe_allow_html=True)
+    st.markdown("### NODO BUIN // IA")
+
+    nucleo_sel = st.selectbox(
+        "Núcleo activo",
+        options=NUCLEOS_DISPONIBLES,
+        index=NUCLEOS_DISPONIBLES.index(st.session_state.get("nucleo_activo", "JARVIS")),
+        key="selector_nucleo_sidebar",
+    )
+    if nucleo_sel != st.session_state.get("nucleo_activo"):
+        st.session_state["nucleo_activo"] = nucleo_sel
+        registrar_evento(f"Cambio de núcleo a {nucleo_sel}")
+        st.rerun()
+
+    tema_sel = st.selectbox(
+        "Tema visual",
+        options=OPCIONES_TEMA,
+        index=OPCIONES_TEMA.index(st.session_state.get("tema_visual", "CIAN TÁCTICO")),
+        key="selector_tema_sidebar",
+    )
+    if tema_sel != st.session_state.get("tema_visual"):
+        st.session_state["tema_visual"] = tema_sel
+        registrar_evento(f"Tema cambiado a {tema_sel}")
+        st.rerun()
+
+    idioma_sel_sys = st.selectbox(
+        "Idioma del sistema",
+        options=OPCIONES_IDIOMA,
+        index=OPCIONES_IDIOMA.index(st.session_state.get("idioma_sistema", "Español (es-CL)")),
+        key="selector_idioma_sistema_sidebar",
+    )
+    if idioma_sel_sys != st.session_state.get("idioma_sistema"):
+        st.session_state["idioma_sistema"] = idioma_sel_sys
+        registrar_evento(f"Idioma del sistema cambiado a {idioma_sel_sys}")
+        st.rerun()
+
+    renderizar_globo_orbital(st.session_state.get("capa_radar", "SATELITAL // BUIN"), color_main=COLOR_MAIN)
+
+    if st.button("Purgar Chat", use_container_width=True, key="btn_purgar_chat"):
+        purgar_chat(st.session_state["nucleo_activo"])
+        st.rerun()
+
+    if st.button("Bloquear Sistema", use_container_width=True, key="btn_bloquear_sistema"):
+        st.session_state["autorizado"] = False
+        registrar_evento("Sistema bloqueado")
+        st.rerun()
+
+    if st.button("Reinicio Total", use_container_width=True, key="btn_reinicio_total"):
+        for k in list(st.session_state.keys()):
+            del st.session_state[k]
+        st.rerun()
+
+render_modulo_traduccion_sidebar()
+
+renderizar_banner_vivo(
+    st.session_state["nucleo_activo"],
+    st.session_state.get("capa_radar", "SATELITAL // BUIN"),
+    color_main=COLOR_MAIN,
+    grad_start=GRAD_START,
+    bg_dark=BG_DARK,
+)
+
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("DÓLAR OBS", fmt_clp(indicadores["dolar"]))
+m2.metric("EURO", fmt_clp(indicadores["euro"]))
+m3.metric("UF CHILE", fmt_clp(indicadores["uf"]))
+temp_str = f"{clima_buin['temp_c']} °C" if clima_buin.get("temp_c") is not None else "N/D"
+m4.metric("CLIMA BUIN", temp_str, clima_buin.get("condicion", ""))
+
+tab_chat, tab_ops, tab_intel = st.tabs(["Consola / Chat", "Misiones y Notas", "Inteligencia y Exportar"])
+
+with tab_chat:
+    for msg in st.session_state.get("mensajes", []):
+        with st.chat_message(msg.get("role", "assistant")):
+            st.markdown(msg.get("content", ""))
+
+    prompt_usuario = st.chat_input("Escribe tu orden o consulta, jefa...")
+    if prompt_usuario:
+        st.session_state["mensajes"].append({"role": "user", "content": prompt_usuario})
+        registrar_evento(f"Consulta: {prompt_usuario[:50]}")
+
+        texto_low = prompt_usuario.lower().strip()
+        if any(p in texto_low for p in ["quién eres", "quien eres", "preséntate", "presentate", "who are you"]):
+            respuesta = obtener_presentacion_nucleo(
+                st.session_state["nucleo_activo"],
+                st.session_state.get("idioma_sistema"),
+            )
+        elif client_groq is None:
+            respuesta = (
+                f"[{st.session_state['nucleo_activo']}] No hay `GROQ_API_KEY` configurada en el entorno "
+                "o secretos de Streamlit para generar respuesta con IA."
+            )
+        else:
+            _, cfg_lang = obtener_config_idioma(st.session_state.get("idioma_sistema"))
+            recuerdos_txt = "\n".join(f"- {r}" for r in jarvis_mem.get_recent_facts(5))
+            sys_prompt = (
+                f"Eres el núcleo {st.session_state['nucleo_activo']} operando desde Buin, Chile. "
+                f"Responde en {cfg_lang['nombre']} ({cfg_lang['code']}).\n"
+                f"{ESTILO_CONVERSACIONAL_BASE}\n{PROTOCOLO_CONOCIMIENTO_BASE}"
+            )
+            if recuerdos_txt:
+                sys_prompt += f"\nMEMORIA RECIENTE:\n{recuerdos_txt}"
+
+            historial_api = [{"role": "system", "content": sys_prompt}]
+            for m in st.session_state["mensajes"][-10:]:
+                if m.get("role") in ("user", "assistant") and m.get("content"):
+                    historial_api.append({"role": m["role"], "content": m["content"]})
+
+            try:
+                resp = client_groq.chat.completions.create(
+                    model="llama-3.1-8b-instant",
+                    messages=historial_api,
+                    temperature=0.5,
+                    max_tokens=1100,
+                )
+                respuesta = (resp.choices[0].message.content or "").strip() or "Sin respuesta."
+            except Exception as exc:
+                respuesta = f"[{st.session_state['nucleo_activo']}] Error al consultar Groq: {exc}"
+
+        st.session_state["mensajes"].append({"role": "assistant", "content": respuesta})
+        st.rerun()
+
+with tab_ops:
+    col_m, col_n = st.columns(2)
+    with col_m:
+        st.subheader("Misiones (SQLite)")
+        nueva_mision = st.text_input("Nueva misión", key="input_nueva_mision")
+        c_add, c_clr = st.columns(2)
+        if c_add.button("Agregar misión", use_container_width=True, key="btn_agregar_mision"):
+            if nueva_mision.strip():
+                agregar_mision(nueva_mision.strip())
+                st.rerun()
+        if c_clr.button("Limpiar misiones", use_container_width=True, key="btn_limpiar_misiones"):
+            limpiar_misiones()
+            st.rerun()
+        for mid, tarea, estado in obtener_misiones():
+            st.write(f"- **#{mid}** {tarea} *({estado})*")
+
+    with col_n:
+        st.subheader("Notas rápidas")
+        nueva_nota = st.text_input("Nueva nota", key="input_nueva_nota")
+        if st.button("Guardar nota", use_container_width=True, key="btn_guardar_nota"):
+            if nueva_nota.strip():
+                st.session_state["notas_rapidas"].append(nueva_nota.strip())
+                registrar_evento("Nota rápida guardada")
+                st.rerun()
+        for idx, nota in enumerate(st.session_state.get("notas_rapidas", []), 1):
+            st.write(f"{idx}. {nota}")
+
+with tab_intel:
+    st.subheader("Noticias RSS")
+    consulta_rss = st.text_input("Tema de noticias", value="Chile tecnología finanzas", key="input_rss_query")
+    if st.button("Buscar noticias", key="btn_buscar_noticias"):
+        st.session_state["noticias_cache_lista"] = obtener_noticias_rss(consulta_rss, limite=5)
+    noticias_ver = st.session_state.get("noticias_cache_lista") or obtener_noticias_rss(consulta_rss, limite=5)
+    for item in noticias_ver:
+        st.markdown(f"- [{item['titulo']}]({item['link']}) — *{item['fecha']}*")
+
+    st.divider()
+    st.subheader("Exportar reporte")
+    reporte_txt = construir_reporte_texto(indicadores, clima_buin)
+    st.download_button(
+        "Descargar reporte TXT",
+        data=reporte_txt.encode("utf-8"),
+        file_name="reporte_jarvis_buin.txt",
+        mime="text/plain",
+        use_container_width=True,
+        key="dl_reporte_txt",
+    )
+    st.download_button(
+        "Descargar reporte PDF",
+        data=generar_pdf_simple(reporte_txt),
+        file_name="reporte_jarvis_buin.pdf",
+        mime="application/pdf",
+        use_container_width=True,
+        key="dl_reporte_pdf",
+    ) 
