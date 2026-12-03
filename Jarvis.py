@@ -900,7 +900,7 @@ def renderizar_globo_orbital(capa_actual, color_main="#00f3ff"):
         components.html(html_globo, height=134)
     except Exception:
         st.caption(f"BUIN -33.73°S • {capa_actual}")
-       _, tema_cfg = obtener_tema_actual()
+  _, tema_cfg = obtener_tema_actual()
 COLOR_MAIN = tema_cfg["primary"]
 COLOR_HOVER = tema_cfg["hover"]
 BG_DARK = tema_cfg["bg"]
