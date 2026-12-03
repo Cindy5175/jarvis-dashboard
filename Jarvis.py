@@ -106,6 +106,7 @@ st.session_state.setdefault("idioma_sistema", "Español (es-CL)")
 st.session_state.setdefault("tema_visual", "CIAN TÁCTICO")
 st.session_state.setdefault("voz_masculina_activa", True)
 st.session_state.setdefault("pendiente_voz", None)
+st.session_state.setdefault("voz_seq", 0)
 st.session_state.setdefault("capa_radar", "SATELITAL // BUIN")
 st.session_state.setdefault("modo_camara", "VISIÓN NOCTURNA")
 st.session_state.setdefault("notas_rapidas", [])
@@ -155,6 +156,42 @@ def registrar_evento(detalle: str):
     st.session_state.setdefault("bitacora_sesion", [])
     st.session_state["bitacora_sesion"].append(f"[{stamp}] {detalle}")
     st.session_state["bitacora_sesion"] = st.session_state["bitacora_sesion"][-30:]
+
+
+def encolar_voz(texto: str):
+    limpio = " ".join((texto or "").replace("**", "").replace("`", "").split())
+    if limpio and st.session_state.get("voz_masculina_activa", True):
+        st.session_state["pendiente_voz"] = limpio[:500]
+        st.session_state["voz_seq"] = int(st.session_state.get("voz_seq", 0)) + 1
+
+
+def reproducir_voz_pendiente():
+    texto_voz = st.session_state.get("pendiente_voz")
+    if not texto_voz or not st.session_state.get("voz_masculina_activa", True):
+        return
+    cfg = IDIOMAS_DISPONIBLES.get(
+        st.session_state.get("idioma_sistema", "Español (es-CL)"),
+        IDIOMAS_DISPONIBLES["Español (es-CL)"],
+    )
+    lang_code = cfg["code"]
+    seq = int(st.session_state.get("voz_seq", 0))
+    html_voz = (
+        f'<div id="voz-seq-{seq}" style="display:none;"></div>'
+        "<script>(function(){try{"
+        "if(!('speechSynthesis' in window))return;"
+        "window.speechSynthesis.cancel();"
+        f"const utter=new SpeechSynthesisUtterance({json.dumps(texto_voz)});"
+        f"utter.lang={json.dumps(lang_code)};"
+        "utter.pitch=0.86;utter.rate=1.02;"
+        "const voices=window.speechSynthesis.getVoices()||[];"
+        "const pref=voices.find(v=>v.lang.toLowerCase().startsWith(utter.lang.slice(0,2).toLowerCase()) && /male|hombre|jorge|diego|carlos|enrique|pablo|raul|david|daniel|mark/i.test(v.name))"
+        "||voices.find(v=>v.lang.toLowerCase().startsWith(utter.lang.slice(0,2).toLowerCase()));"
+        "if(pref)utter.voice=pref;"
+        "window.speechSynthesis.speak(utter);"
+        "}catch(e){}})();</script>"
+    )
+    components.html(html_voz, height=0)
+    st.session_state["pendiente_voz"] = None
 
 
 def init_db():
@@ -282,7 +319,7 @@ def render_modulo_traduccion_sidebar() -> None:
     st.markdown("---")
     st.markdown("**Módulo de Traducción**")
     idioma_tr = st.selectbox("Idioma destino", OPCIONES_IDIOMA, key="tr_idioma_ui")
-    txt_tr = st.text_area("Texto a traducir", height=80, key="tr_txt_ui")
+    txt_tr = st.text_area("Texto a traducir", height=75, key="tr_txt_ui")
     if st.button("Traducir", use_container_width=True, key="tr_btn_ui") and txt_tr.strip():
         cfg_tr = IDIOMAS_DISPONIBLES.get(idioma_tr, {})
         nom_tr = cfg_tr.get("nombre", idioma_tr) if isinstance(cfg_tr, dict) else idioma_tr
@@ -586,7 +623,15 @@ with st.sidebar:
         registrar_evento(f"Cámara: {c_sel}")
         st.rerun()
     render_modulo_traduccion_sidebar()
+    st.markdown("---")
     st.session_state["voz_masculina_activa"] = st.toggle("Voz masculina activa", value=bool(st.session_state.get("voz_masculina_activa", True)), key="sb_voz")
+    v1, v2 = st.columns(2)
+    if v1.button("Probar voz", use_container_width=True, key="sb_voz_test"):
+        encolar_voz(f"Sistema de voz activo en núcleo {st.session_state['nucleo_activo']}, nodo Buin.")
+        st.rerun()
+    if v2.button("Silenciar", use_container_width=True, key="sb_voz_stop"):
+        st.session_state["pendiente_voz"] = None
+        components.html("<script>try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}</script>", height=0)
     renderizar_globo(st.session_state["capa_radar"], COLOR_MAIN)
     b1, b2 = st.columns(2)
     if b1.button("Purgar", use_container_width=True, key="sb_purge"):
@@ -602,6 +647,7 @@ with st.sidebar:
         st.session_state.clear()
         st.rerun()
 
+reproducir_voz_pendiente()
 renderizar_banner(
     st.session_state["nucleo_activo"],
     st.session_state["capa_radar"],
@@ -647,7 +693,7 @@ with t_chat:
             except Exception as e:
                 ans = f"Error Groq: {e}"
         st.session_state["mensajes"].append({"role": "assistant", "content": ans})
-        st.session_state["pendiente_voz"] = ans if st.session_state.get("voz_masculina_activa") else None
+        encolar_voz(ans)
         st.rerun()
 
 with t_ops:
