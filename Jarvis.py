@@ -279,20 +279,19 @@ def traducir_texto_ia(texto_fuente: str, idioma_destino_nombre: str, idioma_dest
 
 
 def render_modulo_traduccion_sidebar() -> None:
-    with st.sidebar:
-        st.markdown("---")
-        st.subheader("Módulo de Traducción")
-        idioma_tr = st.selectbox("Idioma destino", OPCIONES_IDIOMA, key="tr_idioma_ui")
-        txt_tr = st.text_area("Texto a traducir", height=95, key="tr_txt_ui")
-        if st.button("Traducir", use_container_width=True, key="tr_btn_ui") and txt_tr.strip():
-            cfg_tr = IDIOMAS_DISPONIBLES.get(idioma_tr, {})
-            nom_tr = cfg_tr.get("nombre", idioma_tr) if isinstance(cfg_tr, dict) else idioma_tr
-            cod_tr = cfg_tr.get("code", idioma_tr) if isinstance(cfg_tr, dict) else idioma_tr
-            st.session_state["tr_out_ui"] = traducir_texto_ia(txt_tr.strip(), nom_tr, cod_tr)
-            registrar_evento(f"Traducción solicitada ({nom_tr})")
-        if st.session_state.get("tr_out_ui"):
-            st.caption("Traducción:")
-            st.write(st.session_state["tr_out_ui"])
+    st.markdown("---")
+    st.markdown("**Módulo de Traducción**")
+    idioma_tr = st.selectbox("Idioma destino", OPCIONES_IDIOMA, key="tr_idioma_ui")
+    txt_tr = st.text_area("Texto a traducir", height=80, key="tr_txt_ui")
+    if st.button("Traducir", use_container_width=True, key="tr_btn_ui") and txt_tr.strip():
+        cfg_tr = IDIOMAS_DISPONIBLES.get(idioma_tr, {})
+        nom_tr = cfg_tr.get("nombre", idioma_tr) if isinstance(cfg_tr, dict) else idioma_tr
+        cod_tr = cfg_tr.get("code", idioma_tr) if isinstance(cfg_tr, dict) else idioma_tr
+        st.session_state["tr_out_ui"] = traducir_texto_ia(txt_tr.strip(), nom_tr, cod_tr)
+        registrar_evento(f"Traducción solicitada ({nom_tr})")
+    if st.session_state.get("tr_out_ui"):
+        st.caption("Traducción:")
+        st.write(st.session_state["tr_out_ui"])
 
 
 @st.cache_data(ttl=300)
@@ -474,15 +473,15 @@ def construir_emblema_svg(color_main="#00f3ff", size=54):
     )
 
 
-def renderizar_banner(nucleo, capa, color_main, grad_start, bg_dark):
+def renderizar_banner(nucleo, capa, camara, color_main, grad_start, bg_dark):
     ahora = obtener_hora_chile().strftime("%d/%m/%Y %H:%M:%S")
     svg = construir_emblema_svg(color_main, 56)
     html = (
         f'<div style="border:1.5px solid {color_main};background:linear-gradient(135deg,{grad_start} 0%,{bg_dark} 100%);'
-        f'padding:14px 18px;border-radius:10px;margin:0 auto 14px auto;max-width:900px;font-family:monospace;color:{color_main};'
+        f'padding:14px 18px;border-radius:10px;margin:0 auto 14px auto;max-width:920px;font-family:monospace;color:{color_main};'
         f'box-shadow:0 0 18px {color_main}26;">'
         f'<div style="display:flex;justify-content:space-between;font-size:0.68rem;opacity:0.88;margin-bottom:8px;border-bottom:1px solid {color_main}33;padding-bottom:5px;">'
-        f'<span>STARK-HUD // NODO BUIN (-33.73°S, -70.74°W)</span><span>POWER 100% • ARC-CORE LOCKED</span></div>'
+        f'<span>STARK-HUD // NODO BUIN (-33.73°S, -70.74°W)</span><span>CAM: {camara} • ARC-CORE LOCKED</span></div>'
         f'<div style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;">{svg}'
         f'<div style="text-align:left;"><h2 style="margin:0;color:{color_main};font-size:1.5rem;">J.A.R.V.I.S. // {nucleo}</h2>'
         f'<div style="font-size:0.84rem;opacity:0.95;">NODO BUIN, CHILE • {ahora} • {capa}</div></div></div></div>'
@@ -492,21 +491,21 @@ def renderizar_banner(nucleo, capa, color_main, grad_start, bg_dark):
 
 def renderizar_globo(capa, color_main):
     html = (
-        f'<div style="border:1px solid {color_main};background:#040a17;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;">'
-        '<canvas id="holo-globe" width="250" height="100" style="width:100%;height:100px;display:block;"></canvas>'
-        f'<div style="font-size:0.65rem;margin-top:4px;">ORBITAL LINK • {capa}</div></div>'
+        f'<div style="border:1px solid {color_main};background:#040a17;border-radius:6px;padding:5px;font-family:monospace;color:{color_main};text-align:center;">'
+        '<canvas id="holo-globe" width="240" height="84" style="width:100%;height:84px;display:block;"></canvas>'
+        f'<div style="font-size:0.62rem;margin-top:3px;">ORBITAL LINK • {capa}</div></div>'
         "<script>(function(){try{"
         'const c=document.getElementById("holo-globe");if(!c)return;const ctx=c.getContext("2d");'
         f'const col={json.dumps(color_main)};let ang=0;'
-        "function step(){ang+=0.04;ctx.clearRect(0,0,c.width,c.height);const cx=c.width/2,cy=c.height/2,r=32;"
+        "function step(){ang+=0.04;ctx.clearRect(0,0,c.width,c.height);const cx=c.width/2,cy=c.height/2,r=28;"
         "ctx.strokeStyle=col+'66';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();"
         "ctx.beginPath();ctx.ellipse(cx,cy,Math.abs(Math.cos(ang*0.4))*r+4,r,0,0,Math.PI*2);ctx.stroke();"
-        "const ox=cx+Math.cos(ang)*(r+10),oy=cy+Math.sin(ang)*10;"
+        "const ox=cx+Math.cos(ang)*(r+9),oy=cy+Math.sin(ang)*8;"
         "ctx.fillStyle='#39ff14';ctx.beginPath();ctx.arc(ox,oy,3,0,Math.PI*2);ctx.fill();}"
         "if(window.__jGlobe)clearInterval(window.__jGlobe);step();window.__jGlobe=setInterval(step,60);"
         "}catch(e){}})();</script>"
     )
-    components.html(html, height=122)
+    components.html(html, height=104)
 
 
 _, tema = obtener_tema_actual()
@@ -521,8 +520,9 @@ st.markdown(
     f"<style>"
     f".stApp{{background:radial-gradient(circle at top,{GRAD_START} 0%,{BG_DARK} 72%)!important;color:{COLOR_MAIN}!important;}}"
     f"[data-testid='stSidebar']{{background:{BG_DARK}!important;border-right:1px solid {COLOR_MAIN}55!important;}}"
-    f"[data-testid='stMetric']{{background:{CARD_BG}!important;border:1px solid {COLOR_MAIN}55!important;border-radius:8px;padding:10px 14px;}}"
-    f"[data-testid='stMetricLabel'],[data-testid='stMetricValue']{{color:{COLOR_MAIN}!important;}}"
+    f"[data-testid='stMetric']{{background:{CARD_BG}!important;border:1px solid {COLOR_MAIN}55!important;border-radius:8px;padding:10px 12px;}}"
+    f"[data-testid='stMetricLabel']{{color:{COLOR_MAIN}!important;font-size:0.75rem!important;}}"
+    f"[data-testid='stMetricValue']{{color:{COLOR_MAIN}!important;font-size:clamp(1.05rem,1.45vw,1.42rem)!important;white-space:nowrap!important;}}"
     f".stTabs [data-baseweb='tab']{{color:{COLOR_MAIN}bb!important;border-bottom:2px solid transparent;}}"
     f".stTabs [aria-selected='true']{{color:{COLOR_MAIN}!important;border-bottom:2px solid {COLOR_MAIN}!important;}}"
     f".stButton>button{{background:{COLOR_MAIN}!important;color:{BTN_TEXT}!important;border:none!important;font-weight:700!important;}}"
@@ -540,7 +540,7 @@ if float(st.session_state.get("alerta_uf_max", 0.0)) > 0 and indicadores["uf"] >
     st.warning(f"Alerta UF: {fmt_clp(indicadores['uf'])} alcanzó o superó {fmt_clp(float(st.session_state['alerta_uf_max']))}.")
 
 if not st.session_state.get("autorizado", False):
-    renderizar_banner(st.session_state["nucleo_activo"], st.session_state["capa_radar"], COLOR_MAIN, GRAD_START, BG_DARK)
+    renderizar_banner(st.session_state["nucleo_activo"], st.session_state["capa_radar"], st.session_state["modo_camara"], COLOR_MAIN, GRAD_START, BG_DARK)
     _, c_mid, _ = st.columns([1, 2, 1])
     with c_mid:
         pin = st.text_input("PIN de acceso", type="password", key="pin_box")
@@ -558,7 +558,7 @@ st.session_state.setdefault(
 )
 
 with st.sidebar:
-    st.markdown(construir_emblema_svg(COLOR_MAIN, 60), unsafe_allow_html=True)
+    st.markdown(construir_emblema_svg(COLOR_MAIN, 54), unsafe_allow_html=True)
     st.markdown("### NODO BUIN // IA")
     n_sel = st.selectbox("Núcleo", NUCLEOS_DISPONIBLES, index=NUCLEOS_DISPONIBLES.index(st.session_state["nucleo_activo"]), key="sb_nuc")
     if n_sel != st.session_state["nucleo_activo"]:
@@ -585,14 +585,16 @@ with st.sidebar:
         st.session_state["modo_camara"] = c_sel
         registrar_evento(f"Cámara: {c_sel}")
         st.rerun()
+    render_modulo_traduccion_sidebar()
     st.session_state["voz_masculina_activa"] = st.toggle("Voz masculina activa", value=bool(st.session_state.get("voz_masculina_activa", True)), key="sb_voz")
     renderizar_globo(st.session_state["capa_radar"], COLOR_MAIN)
-    if st.button("Purgar Chat", use_container_width=True, key="sb_purge"):
+    b1, b2 = st.columns(2)
+    if b1.button("Purgar", use_container_width=True, key="sb_purge"):
         st.session_state["mensajes"] = [{"role": "assistant", "content": obtener_saludo_nucleo(st.session_state["nucleo_activo"], st.session_state["idioma_sistema"])}]
         st.session_state["pendiente_voz"] = None
         registrar_evento("Chat purgado")
         st.rerun()
-    if st.button("Bloquear", use_container_width=True, key="sb_lock"):
+    if b2.button("Bloquear", use_container_width=True, key="sb_lock"):
         st.session_state["autorizado"] = False
         registrar_evento("Consola bloqueada")
         st.rerun()
@@ -600,8 +602,14 @@ with st.sidebar:
         st.session_state.clear()
         st.rerun()
 
-render_modulo_traduccion_sidebar()
-renderizar_banner(st.session_state["nucleo_activo"], st.session_state["capa_radar"], COLOR_MAIN, GRAD_START, BG_DARK)
+renderizar_banner(
+    st.session_state["nucleo_activo"],
+    st.session_state["capa_radar"],
+    st.session_state["modo_camara"],
+    COLOR_MAIN,
+    GRAD_START,
+    BG_DARK,
+)
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("DÓLAR OBS", fmt_clp(indicadores["dolar"]))
