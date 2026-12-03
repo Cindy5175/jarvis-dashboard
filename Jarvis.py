@@ -586,3 +586,26 @@ def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
 
     presentaciones_es = {
         "JARVIS": (
+            f"{pref}Soy **Jarvis IA Autónomo** (núcleo **{nucleo_nombre}**), su mano derecha aquí en el **Nodo Buin**, jefa—entre datos, misiones, "
+            "cálculos, noticias y conversación franca, siempre con un ojo en el tablero y otro en que usted esté cómoda."
+        ),
+        "VIERNES": (
+            f"{pref}Soy **VIERNES** dentro de **Jarvis IA Autónomo**, su núcleo más ágil en **Buin**, jefa—ideal para ir al grano, resolver rápido "
+            "y no darle mil vueltas a lo que se puede mover al tiro."
+        ),
+        "NOVA": (
+            f"{pref}Soy **NOVA** dentro de **Jarvis IA Autónomo**, su núcleo de exploración desde **Buin**, jefa—pensada para seguir pistas, "
+            "ordenar ideas y mantener el radar abierto."
+        ),
+        "ARTEX": (
+            f"{pref}Soy **ARTEX** dentro de **Jarvis IA Autónomo**, su núcleo de análisis y cálculo en **Buin**, jefa—fuerte en números, "
+            "ciencia, historia, geografía y respuestas claras sin rodeos."
+        ),
+    }
+    return presentaciones_es.get(
+        nucleo_nombre,
+        f"{pref}Soy **{nucleo_nombre}** en **Jarvis IA Autónomo**, activo en **Buin**, jefa.",
+    )
+
+    presentaciones_es = {
+        "JARVIS": (
