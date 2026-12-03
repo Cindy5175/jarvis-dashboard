@@ -1598,6 +1598,38 @@ else:
     clima_buin = obtener_clima_buin()
 
     with st.sidebar:
+        with st.expander("🔤 Módulo de Traducción"):
+            texto_a_traducir = st.text_area(
+                "Texto a traducir:",
+                placeholder="Pega o escribe el texto aquí...",
+                height=80,
+                key="txt_modulo_traductor",
+            )
+            idioma_destino = st.selectbox(
+                "Traducir a:",
+                OPCIONES_IDIOMA,
+                index=OPCIONES_IDIOMA.index(st.session_state.idioma_sistema),
+                key="sel_modulo_traductor",
+            )
+            if st.button("🌐 Traducir ahora", use_container_width=True, key="btn_modulo_traductor"):
+                if texto_a_traducir.strip():
+                    cfg_dest = IDIOMAS_DISPONIBLES[idioma_destino]
+                    resultado = traducir_texto_ia(
+                        texto_a_traducir.strip(),
+                        cfg_dest["nombre"],
+                        cfg_dest["code"],
+                    )
+                    st.session_state.mensajes.append(
+                        {
+                            "role": "assistant",
+                            "content": f"[{st.session_state.nucleo_activo}] **Traducción ({idioma_destino}):**\n\n{resultado}",
+                        }
+                    )
+                    if "programar_voz" in globals():
+                        programar_voz(resultado, idioma=cfg_dest["code"])
+                    st.rerun()
+                else:
+                    st.warning("Escribe o pega algún texto primero.")
         st.markdown(
             '<div class="arc-reactor-container">'
             '<div class="arc-ring"><div class="arc-triangle-inverted"></div></div>'
