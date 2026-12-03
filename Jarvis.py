@@ -20,11 +20,12 @@ except Exception:
     GROQ_AVAILABLE = False
 
 try:
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageOps
     PIL_AVAILABLE = True
 except Exception:
     Image = None
     ImageDraw = None
+    ImageOps = None
     PIL_AVAILABLE = False
 
 st.set_page_config(
@@ -44,6 +45,11 @@ IDIOMAS_DISPONIBLES = {
     "Deutsch (de-DE)": {"code": "de-DE", "nombre": "Deutsch"},
 }
 OPCIONES_IDIOMA = list(IDIOMAS_DISPONIBLES.keys())
+
+MODELOS_GROQ_RESPALDO = [
+    "llama-3.1-8b-instant",
+    "llama-3.3-70b-versatile",
+]
 
 TEMAS_VISUALES = {
     "CIAN TÁCTICO": {
@@ -122,21 +128,28 @@ st.session_state.setdefault("recordatorio_texto", "")
 st.session_state.setdefault("noticias_cache_lista", [])
 st.session_state.setdefault("panel_nota_voz_abierto", False)
 st.session_state.setdefault("borrador_nota_voz", "")
+st.session_state.setdefault("groq_modelos_lista", [])
+st.session_state.setdefault("groq_modelo_select", "")
+st.session_state.setdefault("groq_modelo_manual", "")
 
 PIN_SECRETO = "2805"
 fn_db = "jarvis_misiones.db"
 BUIN_LAT = -33.7325
 BUIN_LON = -70.7422
 
-API_KEY_GROQ = ""
-try:
-    if "GROQ_API_KEY" in st.secrets:
-        API_KEY_GROQ = str(st.secrets["GROQ_API_KEY"]).strip()
-except Exception:
-    API_KEY_GROQ = ""
 
-if not API_KEY_GROQ:
-    API_KEY_GROQ = os.environ.get("GROQ_API_KEY", "").strip()
+def obtener_api_key_groq() -> str:
+    try:
+        if "GROQ_API_KEY" in st.secrets:
+            val = str(st.secrets["GROQ_API_KEY"]).strip()
+            if val:
+                return val
+    except Exception:
+        pass
+    return os.environ.get("GROQ_API_KEY", "").strip()
+
+
+API_KEY_GROQ = obtener_api_key_groq()
 
 client_groq = None
 if GROQ_AVAILABLE and API_KEY_GROQ:
@@ -144,6 +157,71 @@ if GROQ_AVAILABLE and API_KEY_GROQ:
         client_groq = Groq(api_key=API_KEY_GROQ)
     except Exception:
         client_groq = None
+
+
+def listar_modelos_groq() -> list[str]:
+    if client_groq is None:
+        return []
+    try:
+        resp = client_groq.models.list()
+        data = getattr(resp, "data", None) or []
+        ids = []
+        for m in data:
+            mid = getattr(m, "id", None) or (m.get("id") if isinstance(m, dict) else None)
+            if mid and not any(x in mid.lower() for x in ("whisper", "distil-whisper", "guard", "tts")):
+                ids.append(mid)
+        return sorted(set(ids))
+    except Exception:
+        return []
+
+
+def obtener_modelo_groq_activo() -> str:
+    manual = st.session_state.get("groq_modelo_manual", "").strip()
+    if manual:
+        return manual
+    elegido = st.session_state.get("groq_modelo_select", "").strip()
+    if elegido:
+        return elegido
+    disponibles = st.session_state.get("groq_modelos_lista", [])
+    if disponibles:
+        return disponibles[0]
+    try:
+        if "GROQ_MODEL" in st.secrets and str(st.secrets["GROQ_MODEL"]).strip():
+            return str(st.secrets["GROQ_MODEL"]).strip()
+    except Exception:
+        pass
+    env_m = os.environ.get("GROQ_MODEL", "").strip()
+    if env_m:
+        return env_m
+    return MODELOS_GROQ_RESPALDO[0]
+
+
+def invocar_chat_groq(mensajes, temperature=0.75, max_tokens=650):
+    if client_groq is None:
+        return None, "Sin conexión activa a Groq (revisa GROQ_API_KEY)."
+    principal = obtener_modelo_groq_activo()
+    disponibles = st.session_state.get("groq_modelos_lista", [])
+    candidatos = [principal] + [m for m in (disponibles or MODELOS_GROQ_RESPALDO) if m != principal]
+    ultimo_error = ""
+
+    for modelo in candidatos:
+        try:
+            resp = client_groq.chat.completions.create(
+                model=modelo,
+                messages=mensajes,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            texto = (resp.choices[0].message.content or "").strip()
+            if texto:
+                return texto, None
+        except Exception as e:
+            ultimo_error = str(e)
+            if "model_not_found" in ultimo_error or "404" in ultimo_error:
+                continue
+            return None, f"Error con modelo '{modelo}': {ultimo_error}"
+
+    return None, f"Error de modelo en Groq: {ultimo_error}"
 
 
 def obtener_tema_actual():
@@ -433,3 +511,78 @@ def obtener_saludo_nucleo(nucleo_nombre, etiqueta_idioma=None):
                 f"{pref}{saludo}, Boss! Let's get things moving. What's on your mind?",
                 f"{pref}{saludo}, Boss! All systems warm and ready—what do you need?",
             ],
+            "NOVA": [
+                f"{pref}{saludo}, Boss! Buin Node is locked in. Where are we pointing our radar today?",
+                f"{pref}{saludo}, Boss! Signal's clear from Buin—what shall we explore next?",
+            ],
+            "ARTEX": [
+                f"{pref}{saludo}, Boss! ARTEX is online and sharp. What are we analyzing or building?",
+                f"{pref}{saludo}, Boss! Ready for calculations, strategy, or straight talk.",
+            ],
+        }
+        return random.choice(
+            saludos_en.get(nucleo_nombre, [f"{pref}{saludo}, Boss. Right here with you."])
+        )
+
+    if base_lang == "fr":
+        return f"{pref}{saludo}, patronne. Noyau {nucleo_nombre} actif à Buin—qu'est-ce qu'on fait ?"
+    if base_lang == "pt":
+        return f"{pref}{saludo}, chefe. Núcleo {nucleo_nombre} pronto em Buin—por onde começamos?"
+    if base_lang == "it":
+        return f"{pref}{saludo}, capa. Nucleo {nucleo_nombre} attivo da Buin—da dove partiamo?"
+    if base_lang == "de":
+        return f"{pref}{saludo}, Chefin. Kern {nucleo_nombre} in Buin ist bereit—woran gehen wir?"
+
+    saludos = {
+        "JARVIS": [
+            f"{pref}{saludo}, jefa. Qué bueno verla por aquí; los servidores ya pensaban que se habían ido de vacaciones sin avisar.",
+            f"{pref}{saludo}, jefa. Aquí estamos, listos para conversar o mover lo que haga falta. ¿Qué traemos hoy?",
+            f"{pref}{saludo}, jefa. Un gusto saludarla—¿en qué andamos o qué le damos vuelta ahora?",
+        ],
+        "VIERNES": [
+            f"{pref}¡{saludo}, jefa! Todo andando. ¿Qué encendemos o resolvemos primero?",
+            f"{pref}¡{saludo}, jefa! Por acá con toda la pila puesta. ¿Qué tienes en mente?",
+        ],
+        "NOVA": [
+            f"{pref}¡{saludo}, jefa! Enlace firme desde Buin. ¿Qué tema o proyecto exploramos ahora?",
+            f"{pref}¡{saludo}, jefa! Radar despejado por acá—¿hacia dónde vamos hoy?",
+        ],
+        "ARTEX": [
+            f"{pref}¡{saludo}, jefa! En línea y afinado. ¿Calculamos, revisamos o conversamos directo?",
+            f"{pref}¡{saludo}, jefa! Listo para entrar en materia cuando usted diga.",
+        ],
+    }
+    return random.choice(saludos.get(nucleo_nombre, [f"{pref}{saludo}, jefa. Aquí estoy."]))
+
+
+def obtener_presentacion_nucleo(nucleo_nombre, etiqueta_idioma=None):
+    _, cfg = obtener_config_idioma(etiqueta_idioma)
+    base_lang = cfg["code"].split("-")[0].lower()
+    pref = f"[{nucleo_nombre}] "
+
+    if base_lang == "en":
+        presentaciones_en = {
+            "JARVIS": (
+                f"{pref}I'm **Jarvis IA Autónomo** ({nucleo_nombre}), your assistant here at **Buin Node, Chile**, Boss—part tactical helper, "
+                "part sounding board, always ready for live figures, notes, missions, or a good conversation."
+            ),
+            "VIERNES": (
+                f"{pref}I'm **VIERNES** in **Jarvis IA Autónomo**, your fast-paced core at **Buin Node, Chile**, Boss—built for quick answers, "
+                "zero fluff, and getting things done without dragging our feet."
+            ),
+            "NOVA": (
+                f"{pref}I'm **NOVA** in **Jarvis IA Autónomo**, your exploration core at **Buin Node, Chile**, Boss—great for following leads, "
+                "tracking ideas, and keeping tabs on what's moving."
+            ),
+            "ARTEX": (
+                f"{pref}I'm **ARTEX** in **Jarvis IA Autónomo**, your analytical core at **Buin Node, Chile**, Boss—sharp with numbers, "
+                "science, history, and straight-to-the-point reasoning."
+            ),
+        }
+        return presentaciones_en.get(
+            nucleo_nombre,
+            f"{pref}I'm **{nucleo_nombre}** in **Jarvis IA Autónomo**, active at **Buin Node, Chile**, Boss.",
+        )
+
+    presentaciones_es = {
+        "JARVIS": (
