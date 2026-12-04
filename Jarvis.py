@@ -230,7 +230,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.1", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.2", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -301,7 +301,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.1"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.2"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -470,22 +470,22 @@ def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -
 
 def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento: str, bg_color: str):
     ahora = hora_chile()
-    logo_svg = construir_logo_svg(color_primario, color_acento, size=68)
+    logo_svg = construir_logo_svg(color_primario, color_acento, size=62)
     nombre_n = etiqueta_nucleo(nucleo)
     html_cabecera = (
-        f'<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;'
+        f'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;'
         f'background:{bg_color};border-left:5px solid {color_primario};border-right:5px solid {color_acento};'
-        f'border-radius:10px;padding:12px 18px;margin-bottom:8px;font-family:monospace;">'
-        f'<div style="display:flex;align-items:center;gap:14px;">'
+        f'border-radius:10px;padding:12px 16px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;">'
+        f'<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 340px;">'
         f'{logo_svg}'
-        f'<div>'
-        f'<div style="font-size:1.55rem;letter-spacing:1.5px;color:{color_primario};font-weight:900;line-height:1.15;">IA AUTÓNOMO • {nombre_n}</div>'
-        f'<div style="font-size:0.84rem;color:{color_acento};margin-top:3px;letter-spacing:1px;">BUIN, CHILE</div>'
+        f'<div style="min-width:0;">'
+        f'<div style="font-size:1.25rem;letter-spacing:1px;color:{color_primario};font-weight:900;line-height:1.2;white-space:nowrap;">IA AUTÓNOMO • {nombre_n}</div>'
+        f'<div style="font-size:0.8rem;color:{color_acento};margin-top:3px;letter-spacing:1px;">BUIN, CHILE</div>'
         f'</div></div>'
-        f'<div style="text-align:right;">'
-        f'<div id="segundero-buin" style="font-size:1.4rem;font-weight:bold;color:{color_primario};letter-spacing:1px;">'
+        f'<div style="text-align:right;flex:0 0 auto;">'
+        f'<div id="segundero-buin" style="font-size:1.25rem;font-weight:bold;color:{color_primario};letter-spacing:1px;white-space:nowrap;">'
         f'{ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>'
-        f'<div style="font-size:0.74rem;color:{color_acento};">SEGUNDERO ACTIVO</div>'
+        f'<div style="font-size:0.72rem;color:{color_acento};">SEGUNDERO ACTIVO</div>'
         f'</div></div>'
         "<script>(function(){try{"
         'const el=document.getElementById("segundero-buin");'
@@ -503,10 +503,10 @@ def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento
         "}catch(e){}})();</script>"
     )
     try:
-        components.html(html_cabecera, height=104)
+        components.html(html_cabecera, height=102)
     except Exception:
         st.markdown(
-            f'<div class="cabecera-fallback">{logo_svg} <span style="font-size:1.45rem;font-weight:900;">IA AUTÓNOMO • {nombre_n}</span> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
+            f'<div class="cabecera-fallback">{logo_svg} <span style="font-size:1.25rem;font-weight:900;">IA AUTÓNOMO • {nombre_n}</span> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
             unsafe_allow_html=True,
         )
 
@@ -622,6 +622,37 @@ st.markdown(
         color: {C_ACC} !important;
         font-weight: 600 !important;
     }}
+    .login-box {{
+        max-width: 460px;
+        margin: 24px auto 14px auto;
+        text-align: center;
+        border-left: 4px solid {C_PRI};
+        border-right: 4px solid {C_ACC};
+        border-top: 1px solid {C_PRI}55;
+        border-bottom: 1px solid {C_ACC}55;
+        background: {C_CARD};
+        padding: 18px 20px;
+        border-radius: 10px;
+    }}
+    .login-logo {{
+        display: flex;
+        justify-content: center;
+        margin-bottom: 8px;
+    }}
+    div[data-testid="stForm"] {{
+        max-width: 460px !important;
+        margin: 0 auto !important;
+        text-align: center !important;
+    }}
+    div[data-testid="stForm"] label,
+    div[data-testid="stForm"] label p {{
+        text-align: center !important;
+        width: 100% !important;
+        color: {C_ACC} !important;
+    }}
+    div[data-testid="stForm"] input {{
+        text-align: center !important;
+    }}
     .main .block-container {{
         border-left: 3px solid {C_PRI};
         border-right: 3px solid {C_ACC};
@@ -672,9 +703,10 @@ st.markdown(
 
 if not st.session_state.autorizado:
     st.markdown(
-        f'<div style="display:flex;align-items:center;gap:12px;border-left:4px solid {C_PRI};border-right:4px solid {C_ACC};padding:10px 14px;border-radius:8px;margin-bottom:12px;">'
-        f'{construir_logo_svg(C_PRI, C_ACC, size=52)}'
-        f'<div><span style="font-size:1.35rem;font-weight:900;color:{C_PRI};">IA AUTÓNOMO • J.A.R.V.I.S.</span><br><span style="color:{C_ACC};font-size:0.82rem;">ACCESO RESTRINGIDO</span></div>'
+        f'<div class="login-box">'
+        f'<div class="login-logo">{construir_logo_svg(C_PRI, C_ACC, size=56)}</div>'
+        f'<div style="font-size:1.3rem;font-weight:900;color:{C_PRI};">IA AUTÓNOMO • J.A.R.V.I.S.</div>'
+        f'<div style="color:{C_ACC};font-size:0.82rem;margin-top:4px;">ACCESO RESTRINGIDO</div>'
         f'</div>',
         unsafe_allow_html=True,
     )
