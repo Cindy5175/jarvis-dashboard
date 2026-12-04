@@ -583,4 +583,473 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
             )
             if recuerdos:
                 sys_prompt += " Memoria persistente de la usuaria: " + " | ".join(recuerdos) + "."
-            if m
+            if misiones:
+                m_txt = ", ".join(f"#{mid} {tarea} ({estado})" for mid, tarea, estado in misiones[:6])
+                sys_prompt += f" Misiones registradas: {m_txt}."
+
+            msgs = [{"role": "system", "content": sys_prompt}]
+            for m in st.session_state["chat"][-10:]:
+                if m.get("role") in {"user", "assistant"} and m.get("content"):
+                    msgs.append({"role": m["role"], "content": re.sub(r"^\[[^\]]+\]\s*", "", m["content"])})
+            if not msgs or msgs[-1]["role"] != "user" or msgs[-1]["content"] != raw:
+                msgs.append({"role": "user", "content": raw})
+
+            resp = cliente_groq.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=msgs,
+                temperature=0.78,
+                max_tokens=750,
+            )
+            out = (resp.choices[0].message.content or "").strip()
+            if out:
+                out = re.sub(r"^\[[^\]]+\]\s*", "", out)
+                return f"{pref}{out}"
+        except Exception:
+            pass
+
+    if dato_rapido:
+        return dato_rapido
+
+    if any(s in t for s in ["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"]):
+        return random.choice([
+            f"{pref}¡Hola, jefa! Todo listo por el Nodo Buin. ¿En qué te ayudo?",
+            f"{pref}Buenas, jefa. Aquí estoy operativo; dime qué necesitas.",
+        ])
+
+    if any(p in t for p in ["como estas", "cómo estás", "como andas", "cómo andas", "todo bien"]):
+        return random.choice([
+            f"{pref}Todo en orden por el Nodo Buin, jefa, con los sistemas al día. ¿Y tú cómo vas?",
+            f"{pref}Bien por acá, jefa, listo para lo que necesites. ¿En qué te ayudo?",
+        ])
+
+    recuerdos = leer_recuerdos(5)
+    pista_mem = f" (Tengo en memoria: {', '.join(recuerdos[-2:])}.)" if recuerdos else ""
+    return (
+        f"{pref}Entendido, jefa: sobre **{raw}**{pista_mem}, puedo ayudarte en temas de ciencia, biología, "
+        f"historia, matemática, física y química, hacer cálculos, revisar divisas o el clima de Buin, "
+        f"buscar noticias o guardar datos con *'recuerda ...'*."
+    )
+
+
+def limpiar_texto_para_voz(texto: str) -> str:
+    limpio = re.sub(r"^\[[^\]]+\]\s*", "", texto or "")
+    limpio = re.sub(r"\[[^\]]+\]\([^)]+\)", " enlace ", limpio)
+    limpio = re.sub(r"https?://\S+", " enlace ", limpio)
+    limpio = re.sub(r"[*_`#>\[\]|]+", " ", limpio)
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    return limpio[:750]
+
+
+def programar_voz(texto: str):
+    limpio = limpiar_texto_para_voz(texto)
+    if limpio:
+        st.session_state["ultima_respuesta_voz"] = limpio
+    if st.session_state.get("voz_activa", True) and limpio:
+        code = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
+        perfil = PERFILES_VOZ.get(st.session_state.get("nucleo", "JARVIS"), {"rate": 1.0, "pitch": 0.92})
+        st.session_state["pendiente_voz"] = {
+            "texto": limpio,
+            "idioma": code,
+            "rate": perfil["rate"],
+            "pitch": perfil["pitch"],
+        }
+
+
+def repetir_ultima_voz():
+    limpio = st.session_state.get("ultima_respuesta_voz", "").strip()
+    if limpio:
+        code = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
+        perfil = PERFILES_VOZ.get(st.session_state.get("nucleo", "JARVIS"), {"rate": 1.0, "pitch": 0.92})
+        st.session_state["pendiente_voz"] = {
+            "texto": limpio,
+            "idioma": code,
+            "rate": perfil["rate"],
+            "pitch": perfil["pitch"],
+        }
+
+
+def reproducir_voz_pendiente():
+    pendiente = st.session_state.get("pendiente_voz")
+    if not pendiente:
+        return
+    st.session_state["pendiente_voz"] = None
+    txt_json = json.dumps(pendiente["texto"])
+    lang = pendiente["idioma"]
+    rate_val = float(pendiente.get("rate", 1.0))
+    pitch_val = float(pendiente.get("pitch", 0.92))
+    lang_prefix = lang.split("-")[0]
+    js_voz = "\n".join([
+        "<script>(function(){try{if(!('speechSynthesis' in window))return;",
+        "window.speechSynthesis.cancel();",
+        "function elegirVoz(voices){",
+        "if(!voices||!voices.length)return null;",
+        f"const exactas=voices.filter(v=>new RegExp('^{lang}','i').test(v.lang||''));",
+        f"const familia=voices.filter(v=>new RegExp('^{lang_prefix}(-|_|$)','i').test(v.lang||''));",
+        "const pool=exactas.length?exactas:(familia.length?familia:voices);",
+        "return pool.find(v=>/jorge|diego|carlos|enrique|pablo|mateo|alonso|raul|daniel|david|thomas|pierre|lucas|marco|male|hombre|man/i.test(v.name||''))||pool[0]||voices[0];}",
+        "function hablar(){",
+        "window.speechSynthesis.cancel();",
+        f"const u=new SpeechSynthesisUtterance({txt_json});",
+        f"u.lang={json.dumps(lang)};u.rate={rate_val};u.pitch={pitch_val};",
+        "const v=elegirVoz(window.speechSynthesis.getVoices());if(v)u.voice=v;",
+        "window.speechSynthesis.speak(u);}",
+        "if(window.speechSynthesis.getVoices().length){hablar();}",
+        "else{window.speechSynthesis.onvoiceschanged=function(){window.speechSynthesis.onvoiceschanged=null;hablar();};",
+        "setTimeout(hablar,150);}",
+        "}catch(e){}})();</script>",
+    ])
+    try:
+        components.html(js_voz, height=1)
+    except Exception:
+        pass
+
+
+def transcribir_audio_con_groq(archivo_audio, etiquetar_hablantes=False) -> str:
+    if cliente_groq is None or archivo_audio is None:
+        return ""
+    try:
+        raw_bytes = archivo_audio.getvalue()
+        nombre = getattr(archivo_audio, "name", "nota_voz.wav")
+        tr = cliente_groq.audio.transcriptions.create(
+            file=(nombre, raw_bytes),
+            model="whisper-large-v3",
+            response_format="text",
+        )
+        texto = (tr if isinstance(tr, str) else getattr(tr, "text", "") or "").strip()
+        if not texto:
+            return ""
+        if etiquetar_hablantes:
+            sys_fmt = (
+                "Formatea esta transcripción como nota clara. Si hay distintos turnos o hablantes, "
+                "etiquétalos como [Hablante 1] / [Hablante 2] o [Jefa] cuando sea evidente, "
+                "sin inventar nombres ni alterar el sentido."
+            )
+            resp = cliente_groq.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[
+                    {"role": "system", "content": sys_fmt},
+                    {"role": "user", "content": texto},
+                ],
+                temperature=0.3,
+                max_tokens=500,
+            )
+            formateado = (resp.choices[0].message.content or "").strip()
+            return formateado or texto
+        return texto
+    except Exception:
+        return ""
+
+
+def renderizar_microfono_voz(color_main: str, color_acc: str, btn_text: str):
+    lang_mic = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
+    js_mic = "\n".join([
+        '<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px 0;flex-wrap:wrap;">',
+        f'<button id="btn-mic-jarvis" type="button" style="background:{color_main};color:{btn_text};',
+        f'border:1.5px solid {color_acc};border-radius:6px;padding:6px 12px;font-family:monospace;',
+        'font-weight:bold;font-size:0.78rem;cursor:pointer;">🎤 Hablar por Voz</button>',
+        f'<span id="estado-mic-jarvis" style="color:{color_acc};font-family:monospace;',
+        f'font-size:0.75rem;opacity:0.92;">Micrófono listo ({lang_mic})</span></div>',
+        "<script>(function(){try{",
+        'const btn=document.getElementById("btn-mic-jarvis");',
+        'const stEl=document.getElementById("estado-mic-jarvis");',
+        "if(!btn||!stEl)return;",
+        "const SR=window.SpeechRecognition||window.webkitSpeechRecognition;",
+        'if(!SR){stEl.textContent="Dictado no soportado en este navegador";return;}',
+        "btn.onclick=function(){try{",
+        "const rec=new SR();",
+        f"rec.lang={json.dumps(lang_mic)};",
+        "rec.interimResults=false;rec.maxAlternatives=1;",
+        'stEl.textContent="Escuchando, jefa...";',
+        "rec.onresult=function(ev){",
+        "const r0=ev.results&&ev.results[0]&&ev.results[0][0];",
+        'const dicho=(r0&&r0.transcript)||"";',
+        'stEl.textContent=dicho?("Escuchado: "+dicho):"No se captó audio";',
+        "if(!dicho)return;const doc=window.parent.document;",
+        'const sel=\'textarea[data-testid="stChatInputTextArea"],input[data-testid="stChatInputTextArea"],textarea\';',
+        "let target=null;doc.querySelectorAll(sel).forEach(el=>{if(el.offsetParent!==null)target=el;});",
+        "if(target){",
+        'const pA=window.HTMLTextAreaElement.prototype,pB=window.HTMLInputElement.prototype;',
+        'const setter=Object.getOwnPropertyDescriptor(pA,"value")||Object.getOwnPropertyDescriptor(pB,"value");',
+        "if(setter&&setter.set)setter.set.call(target,dicho);else target.value=dicho;",
+        'target.dispatchEvent(new Event("input",{bubbles:true}));',
+        'target.dispatchEvent(new Event("change",{bubbles:true}));',
+        "setTimeout(()=>{",
+        'const sendBtn=doc.querySelector(\'button[data-testid="stChatInputSubmitButton"]\');',
+        "if(sendBtn)sendBtn.click();},180);}};",
+        'rec.onerror=function(){stEl.textContent="Sin acceso al micrófono";};',
+        f'rec.onend=function(){{if(stEl.textContent==="Escuchando, jefa...")stEl.textContent="Micrófono listo ({lang_mic})";}};',
+        "rec.start();}catch(e){stEl.textContent='No se pudo iniciar el micrófono';}};",
+        "}catch(e){}})();</script>",
+    ])
+    col_b1, col_b2, col_b3, col_b4 = st.columns([2.2, 1.1, 1.3, 1.2])
+    with col_b1:
+        try:
+            components.html(js_mic, height=42)
+        except Exception:
+            pass
+    with col_b2:
+        if st.button("🔁 Repetir Voz", key="btn_repetir_voz", use_container_width=True):
+            repetir_ultima_voz()
+            st.rerun()
+    with col_b3:
+        if st.button("📝 Nota / Audio", key="btn_nota_voz_toggle", use_container_width=True):
+            st.session_state["panel_nota_voz"] = not st.session_state.get("panel_nota_voz", False)
+            st.rerun()
+    with col_b4:
+        if st.button("⚡ Resumen Buin", key="btn_resumen_rapido", use_container_width=True):
+            res = construir_resumen_buin(st.session_state.nucleo)
+            st.session_state.chat.append({"role": "assistant", "content": res})
+            programar_voz(res)
+            st.rerun()
+
+    if st.session_state.get("panel_nota_voz", False):
+        with st.container(border=True):
+            st.markdown("**📝 Nota de Voz / Transcripción Rápida**")
+            etiquetar_hab = st.checkbox("Etiquetar turnos/hablantes al transcribir audio", value=True, key="chk_hablantes_nv")
+            audio_nota = st.file_uploader("Sube un archivo de audio:", type=["wav", "mp3", "m4a", "ogg", "webm"], key="up_audio_nv")
+            if audio_nota is not None:
+                if st.button("🎙️ Transcribir Audio", key="btn_tr_nv"):
+                    if cliente_groq is None:
+                        st.warning("Configura GROQ_API_KEY para transcribir audios desde aquí.")
+                    else:
+                        txt_tr = transcribir_audio_con_groq(audio_nota, etiquetar_hablantes=etiquetar_hab)
+                        if txt_tr:
+                            st.session_state["borrador_nota_voz"] = txt_tr
+                            st.rerun()
+                        else:
+                            st.warning("No se pudo transcribir el audio.")
+            texto_nv = st.text_area(
+                "Texto de la nota:",
+                value=st.session_state.get("borrador_nota_voz", ""),
+                height=80,
+                placeholder="Escribe o pega aquí una nota...",
+                key="txt_nv",
+            )
+            cnv1, cnv2 = st.columns(2)
+            if cnv1.button("💾 Guardar Nota", key="btn_save_nv", use_container_width=True):
+                if (texto_nv or "").strip():
+                    st.session_state["notas"].append(f"[Voz/Nota] {texto_nv.strip()}")
+                    st.session_state["borrador_nota_voz"] = ""
+                    st.session_state["panel_nota_voz"] = False
+                    registrar_evento("Nota de voz guardada")
+                    st.rerun()
+            if cnv2.button("✖️ Cerrar", key="btn_close_nv", use_container_width=True):
+                st.session_state["panel_nota_voz"] = False
+                st.rerun()
+
+
+def renderizar_globo_orbital(capa_actual: str, color_main: str, color_acc: str, bg_color: str):
+    html_globo = "\n".join([
+        f'<div style="border-left:3px solid {color_main};border-right:3px solid {color_acc};border-top:1px solid {color_main}88;border-bottom:1px solid {color_acc}88;background:{bg_color};border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;">',
+        '<canvas id="holo-globe-canvas" width="240" height="100" style="width:100%;height:100px;border-radius:4px;display:block;"></canvas>',
+        f'<div style="font-size:0.65rem;margin-top:4px;color:{color_main};font-weight:bold;">ORBITAL LINK • {capa_actual}</div>',
+        f'<div style="font-size:0.59rem;color:{color_acc};opacity:0.95;">TELEMETRÍA • -33.73°S, -70.74°W</div>',
+        "</div>",
+        "<script>(function(){try{",
+        'const c=document.getElementById("holo-globe-canvas");',
+        "if(!c)return;const ctx=c.getContext('2d');",
+        f"const mainColor={json.dumps(color_main)};const accColor={json.dumps(color_acc)};const bgCol={json.dumps(bg_color)};",
+        "let ang=0;",
+        "function step(){ang+=0.04;ctx.fillStyle=bgCol;ctx.fillRect(0,0,c.width,c.height);",
+        "const cx=c.width/2,cy=c.height/2,r=32;",
+        "ctx.strokeStyle=mainColor+'88';ctx.lineWidth=1.1;",
+        "ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();",
+        "ctx.strokeStyle=accColor+'bb';",
+        "ctx.beginPath();ctx.ellipse(cx,cy,r*Math.cos(ang*0.4)||5,r,0,0,Math.PI*2);ctx.stroke();",
+        "ctx.strokeStyle=mainColor+'bb';",
+        "ctx.beginPath();ctx.ellipse(cx,cy,r,r*0.35,0.25,0,Math.PI*2);ctx.stroke();",
+        "const ox=cx+Math.cos(ang)*(r+11);const oy=cy+Math.sin(ang)*10;",
+        "ctx.fillStyle=accColor;ctx.beginPath();ctx.arc(ox,oy,3.2,0,Math.PI*2);ctx.fill();",
+        "ctx.fillStyle=mainColor;ctx.font='9px monospace';",
+        "ctx.fillText('BUIN -33.73°S',6,11);",
+        "ctx.fillStyle=accColor;ctx.fillText('SAT-07 [LOCK]',c.width-76,c.height-6);}",
+        "if(window.__iaGloboTimer)clearInterval(window.__iaGloboTimer);",
+        "window.__iaGloboTimer=setInterval(step,70);step();",
+        "}catch(e){}})();</script>",
+    ])
+    try:
+        components.html(html_globo, height=158)
+    except Exception:
+        pass
+
+
+def renderizar_camara_nocturna(modo_camara: str, color_tema: str, color_acc: str, bg_color: str):
+    es_ir = "INFRARROJO" in modo_camara
+    color_main = color_acc if es_ir else color_tema
+    filtro_css = (
+        "grayscale(100%) contrast(155%) brightness(115%) sepia(100%) hue-rotate(155deg) saturate(320%)"
+        if es_ir
+        else "grayscale(100%) contrast(150%) brightness(120%) sepia(100%) hue-rotate(68deg) saturate(350%)"
+    )
+    html_cam = "\n".join([
+        f'<div style="border-left:3px solid {color_main};border-right:3px solid {color_acc};border-top:1px solid {color_main}88;border-bottom:1px solid {color_acc}88;background:{bg_color};border-radius:6px;padding:6px;font-family:monospace;color:{color_main};">',
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:0.70rem;font-weight:bold;margin-bottom:4px;">',
+        f'<span style="color:{color_main};">● CAM-01 // BUIN</span>',
+        f'<button id="btn-cam-real" type="button" style="background:{color_main};color:{bg_color};border:1px solid {color_acc};border-radius:4px;padding:2px 6px;font-family:monospace;font-size:0.65rem;font-weight:bold;cursor:pointer;">Activar Cámara</button>',
+        "</div>",
+        '<video id="cam-real-video" autoplay playsinline muted style="display:none;"></video>',
+        f'<canvas id="cam-nocturna-canvas" width="240" height="125" style="width:100%;height:125px;border-radius:4px;border:1px solid {color_main}66;background:{bg_color};"></canvas>',
+        f'<div id="estado-cam-jarvis" style="font-size:0.66rem;color:{color_acc};opacity:0.95;margin-top:3px;">Modo simulado listo • Pulsa "Activar Cámara"</div>',
+        "</div>",
+        "<script>(function(){try{",
+        'const c=document.getElementById("cam-nocturna-canvas");',
+        'const v=document.getElementById("cam-real-video");',
+        'const btn=document.getElementById("btn-cam-real");',
+        'const stEl=document.getElementById("estado-cam-jarvis");',
+        "if(!c)return;const ctx=c.getContext('2d');",
+        f"const mainColor={json.dumps(color_main)};const accColor={json.dumps(color_acc)};const bgCol={json.dumps(bg_color)};const filtro={json.dumps(filtro_css)};",
+        "let scanY=0,t=0,camActiva=false;",
+        "async function iniciarCamara(){try{",
+        "if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){",
+        'if(stEl)stEl.textContent="Cámara no soportada • Simulado";return;}',
+        "if(window.__iaCamStream){window.__iaCamStream.getTracks().forEach(tr=>tr.stop());}",
+        'const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});',
+        "window.__iaCamStream=stream;if(v){v.srcObject=stream;await v.play();}",
+        'camActiva=true;if(stEl)stEl.textContent="Cámara real activa con filtro nocturno";}',
+        'catch(e){camActiva=false;if(stEl)stEl.textContent="Permiso denegado o sin HTTPS • Simulado";}}',
+        "if(btn)btn.onclick=iniciarCamara;",
+        "function draw(){t+=0.05;ctx.save();",
+        'if(camActiva&&v&&v.readyState>=2){ctx.filter=filtro;ctx.drawImage(v,0,0,c.width,c.height);ctx.filter="none";}',
+        'else{ctx.fillStyle=bgCol;ctx.fillRect(0,0,c.width,c.height);',
+        'ctx.strokeStyle=mainColor+"33";ctx.lineWidth=1;',
+        "for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}",
+        "for(let y=0;y<c.height;y+=22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}",
+        'ctx.fillStyle=mainColor+"38";ctx.fillRect(18,72,48,32);ctx.fillRect(160,64,60,40);',
+        "ctx.beginPath();ctx.arc(120+Math.sin(t)*14,58+Math.cos(t*1.3)*6,7,0,Math.PI*2);",
+        "ctx.strokeStyle=accColor;ctx.stroke();}",
+        'scanY=(scanY+2.2)%c.height;ctx.strokeStyle=accColor+"cc";ctx.beginPath();',
+        "ctx.moveTo(0,scanY);ctx.lineTo(c.width,scanY);ctx.stroke();",
+        'ctx.fillStyle=mainColor;ctx.font="bold 10px monospace";',
+        'ctx.fillText(camActiva?"LIVE CAM [●] NIGHT-OPTIC":"SIM [●] IR-GAIN: +24dB",8,14);',
+        'ctx.fillStyle=accColor;ctx.fillText("SECTOR BUIN SUR",8,c.height-8);ctx.restore();}',
+        "if(window.__iaCamTimer)clearInterval(window.__iaCamTimer);",
+        "window.__iaCamTimer=setInterval(draw,80);draw();",
+        "}catch(e){}})();</script>",
+    ])
+    try:
+        components.html(html_cam, height=184)
+    except Exception:
+        pass
+
+
+def convertir_imagen_a_jpg(archivo_subido) -> bytes:
+    if not PIL_AVAILABLE or archivo_subido is None:
+        return b""
+    try:
+        im = Image.open(archivo_subido)
+        if im.mode in ("RGBA", "P", "LA"):
+            fondo = Image.new("RGB", im.size, (5, 13, 18))
+            if im.mode == "P":
+                im = im.convert("RGBA")
+            fondo.paste(im, mask=im.split()[-1] if im.mode == "RGBA" else None)
+            im = fondo
+        else:
+            im = im.convert("RGB")
+        out = io.BytesIO()
+        im.save(out, format="JPEG", quality=92)
+        return out.getvalue()
+    except Exception:
+        return b""
+
+
+def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -> str:
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">'
+        f'<circle cx="40" cy="40" r="35" fill="none" stroke="{color_primario}" stroke-width="2" stroke-dasharray="6 4"/>'
+        f'<circle cx="40" cy="40" r="27" fill="none" stroke="{color_acento}" stroke-width="1.6"/>'
+        f'<polygon points="20,27 60,27 40,62" fill="none" stroke="{color_primario}" stroke-width="3" stroke-linejoin="round"/>'
+        f'<polygon points="27,31 53,31 40,54" fill="{color_primario}" opacity="0.24"/>'
+        f'<circle cx="40" cy="37" r="4.5" fill="{color_acento}"/>'
+        f'</svg>'
+    )
+
+
+def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento: str, bg_color: str):
+    ahora = hora_chile()
+    logo_svg = construir_logo_svg(color_primario, color_acento, size=62)
+    nombre_n = etiqueta_nucleo(nucleo)
+    html_cabecera = "\n".join([
+        f'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;',
+        f'background:{bg_color};border-left:5px solid {color_primario};border-right:5px solid {color_acento};',
+        f'border-radius:10px;padding:12px 18px 12px 16px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;">',
+        f'<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 320px;">',
+        f'{logo_svg}',
+        f'<div style="min-width:0;">',
+        f'<div style="font-size:1.2rem;letter-spacing:1px;color:{color_primario};font-weight:900;line-height:1.2;white-space:nowrap;">IA AUTÓNOMO • {nombre_n}</div>',
+        f'<div style="font-size:0.78rem;color:{color_acento};margin-top:3px;letter-spacing:1px;">BUIN, CHILE</div>',
+        f'</div></div>',
+        f'<div style="text-align:right;flex:0 0 auto;padding-right:4px;">',
+        f'<div id="segundero-buin" style="font-size:1.12rem;font-weight:bold;color:{color_primario};letter-spacing:0.8px;white-space:nowrap;">',
+        f'{ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
+        f'<div style="font-size:0.68rem;color:{color_acento};letter-spacing:0.6px;">SEGUNDERO ACTIVO</div>',
+        f'</div></div>',
+        "<script>(function(){try{",
+        'const el=document.getElementById("segundero-buin");',
+        "if(!el)return;",
+        "function pad(n){return String(n).padStart(2,'0');}",
+        "function tick(){",
+        "const now=new Date();",
+        "const utcMs=now.getTime()+(now.getTimezoneOffset()*60000);",
+        "const cl=new Date(utcMs-(3*3600000));",
+        "el.textContent=pad(cl.getDate())+'/'+pad(cl.getMonth()+1)+'/'+cl.getFullYear()+' '+pad(cl.getHours())+':'+pad(cl.getMinutes())+':'+pad(cl.getSeconds());",
+        "}",
+        "if(window.__iaAutonomoSegTimer)clearInterval(window.__iaAutonomoSegTimer);",
+        "tick();",
+        "window.__iaAutonomoSegTimer=setInterval(tick,1000);",
+        "}catch(e){}})();</script>",
+    ])
+    try:
+        components.html(html_cabecera, height=102)
+    except Exception:
+        st.markdown(
+            f'<div class="cabecera-fallback">{logo_svg} <span style="font-size:1.2rem;font-weight:900;">IA AUTÓNOMO • {nombre_n}</span> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
+            unsafe_allow_html=True,
+        )
+
+
+def construir_reporte_txt(ind: dict, cl: dict) -> str:
+    misiones = obtener_misiones()
+    recuerdos = leer_recuerdos(20)
+    notas = st.session_state.get("notas", [])
+    lineas = [
+        f"REPORTE IA AUTONOMO // NUCLEO {etiqueta_nucleo(st.session_state.nucleo)}",
+        f"NODO: BUIN, CHILE ({BUIN_LAT}, {BUIN_LON})",
+        f"FECHA/HORA: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}",
+        f"DOLAR: {fmt_clp(ind['dolar'])} | EURO: {fmt_clp(ind['euro'])} | UF: {fmt_clp(ind['uf'])}",
+        f"CLIMA BUIN: {cl.get('temp_c', 'N/D')} C - {cl.get('condicion', 'N/D')}",
+        "",
+        "MISIONES:",
+    ]
+    lineas.extend([f"- #{mid}: {tarea} [{estado}]" for mid, tarea, estado in misiones] or ["- Ninguna"])
+    lineas.append("\nNOTAS:")
+    lineas.extend([f"- {n}" for n in notas] or ["- Ninguna"])
+    lineas.append("\nMEMORIA:")
+    lineas.extend([f"- {r}" for r in recuerdos] or ["- Ninguna"])
+    return "\n".join(lineas)
+
+
+def generar_pdf_bytes(texto: str) -> bytes:
+    def esc(s: str) -> str:
+        s_lat = s.encode("latin-1", "replace").decode("latin-1")
+        return s_lat.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    lineas = []
+    for ln in (texto or "REPORTE IA AUTONOMO").splitlines():
+        if len(ln) <= 84:
+            lineas.append(ln)
+        else:
+            for i in range(0, len(ln), 84):
+                lineas.append(ln[i:i + 84])
+    lineas = lineas[:48]
+
+    ops = ["BT", "/F1 10 Tf", "40 755 Td", "14 TL"]
+    for idx, ln in enumerate(lineas):
+        ops.append(f"({esc(ln)}) Tj" if idx == 0 else f"T* ({esc(ln)}) Tj")
+    ops.append("ET")
+    stream = "\n".join(ops).encode("latin-1")
+
+    objs = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
+        b"4 0 obj\n<< /Type /Font /Subtype /Type
