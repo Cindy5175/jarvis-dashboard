@@ -280,7 +280,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.1", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.2", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -351,7 +351,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.1"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.2"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -401,7 +401,7 @@ def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
         return (
             f"[{nucleo}] {saludo}, Boss. Presentation protocol complete: **{nombre}** is online "
             f"at **Buin Node, Chile** ({ahora.strftime('%H:%M:%S')}) running on **{motor_txt}**. "
-            f"Ready for conversation, calculations, market rates, Buin weather, news, memory, missions, and voice.{mem_txt}"
+            f"Ready for conversation, science, history, math, physics, chemistry, market rates, Buin weather, news, memory, missions, and voice.{mem_txt}"
         )
 
     saludo = "Buenos días" if h < 12 else ("Buenas tardes" if h < 20 else "Buenas noches")
@@ -409,23 +409,23 @@ def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
         "JARVIS": (
             f"[{nucleo}] {saludo}, jefa. Protocolo de presentación activado: soy **{nombre}**, "
             f"núcleo de **IA Autónoma** operativo en el **Nodo Buin, Chile** ({ahora.strftime('%H:%M:%S')}) "
-            f"con enlace **{motor_txt}**. Puedo conversar de forma fluida, resolver cálculos, consultar divisas y clima de Buin, "
-            f"buscar noticias, gestionar misiones y memoria, y hablar por voz.{mem_txt} ¿En qué te apoyo?"
+            f"con enlace **{motor_txt}**. Domino conversación fluida, ciencia, biología, historia, matemática, física y química, "
+            f"además de divisas, clima de Buin, noticias, misiones, memoria y voz.{mem_txt} ¿En qué te apoyo?"
         ),
         "VIERNES": (
             f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación listo: soy **{nombre}**, "
             f"operativa en **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) sobre **{motor_txt}**. "
-            f"Lista para ir al grano con cálculos, indicadores, clima, noticias, notas, misiones y voz.{mem_txt} ¿Qué partimos haciendo?"
+            f"Lista para ciencia, historia, cálculo, química, física, indicadores, clima, noticias, misiones y voz.{mem_txt} ¿Qué partimos haciendo?"
         ),
         "NOVA": (
             f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación completo: soy **{nombre}**, "
             f"en línea desde **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) con **{motor_txt}**. "
-            f"Enfocada en exploración, noticias, telemetría, memoria y conversación ágil.{mem_txt} ¿Qué revisamos hoy?"
+            f"Enfocada en exploración, ciencia, historia, noticias, telemetría, memoria y conversación ágil.{mem_txt} ¿Qué revisamos hoy?"
         ),
         "ARTEX": (
             f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación activo: soy **{nombre}**, "
             f"núcleo analítico en **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) vía **{motor_txt}**. "
-            f"Preparado para análisis, cálculos exactos, indicadores, memoria y seguimiento.{mem_txt} ¿Qué resolvemos?"
+            f"Preparado para matemática, física, química, biología, historia, indicadores y seguimiento.{mem_txt} ¿Qué resolvemos?"
         ),
     }
     return perfiles.get(
@@ -475,6 +475,25 @@ def resolver_calculo(texto: str):
                 return f"`{expr}` = **{out}**."
         except Exception:
             return None
+    return None
+
+
+def conocimiento_rapido(texto: str, nucleo: str):
+    t = (texto or "").strip().lower()
+    pref = f"[{nucleo}] "
+    if ("patas" in t or "patas tiene" in t) and ("mosca" in t or "insecto" in t):
+        return (
+            f"{pref}Una mosca tiene **6 patas** (3 pares articulados unidos al tórax), "
+            f"como todo insecto adulto, y en sus extremos tiene almohadillas adhesivas que le permiten caminar incluso boca abajo."
+        )
+    if "velocidad de la luz" in t:
+        return f"{pref}En el vacío, la luz viaja a unos **299.792 km/s** (aproximadamente **300.000 km/s**)."
+    if "agua" in t and ("fórmula" in t or "formula" in t or "química" in t or "quimica" in t):
+        return f"{pref}La fórmula química del agua es **H₂O**: dos átomos de hidrógeno unidos covalentemente a un átomo de oxígeno."
+    if "independencia de chile" in t:
+        return f"{pref}El proceso de independencia de Chile se inició con la **Primera Junta Nacional de Gobierno el 18 de septiembre de 1810** y se consolidó en **1818**."
+    if "gravedad" in t and ("tierra" in t or "aceleración" in t or "aceleracion" in t):
+        return f"{pref}La aceleración estándar de gravedad cerca de la superficie terrestre es de aproximadamente **9,81 m/s²**."
     return None
 
 
@@ -541,6 +560,10 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
         registrar_evento(f"Cálculo: {raw}")
         return f"{pref}{calc}"
 
+    dato_rapido = conocimiento_rapido(raw, nucleo)
+    if dato_rapido and cliente_groq is None:
+        return dato_rapido
+
     if cliente_groq is not None:
         try:
             recuerdos = leer_recuerdos(10)
@@ -548,7 +571,8 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
             sys_prompt = (
                 f"Eres el núcleo {etiqueta_nucleo(nucleo)} ({nucleo}) de IA AUTÓNOMO en el Nodo Buin, Chile. "
                 f"Habla con lenguaje fluido, natural, claro y cercano, llamando 'jefa' a la usuaria cuando encaje, "
-                f"sin sonar robótico ni repetir fórmulas vacías. Explica conceptos con criterio, orden y contexto práctico. "
+                f"sin sonar robótico ni repetir fórmulas vacías. Tienes sólido conocimiento general en ciencia, biología, "
+                f"historia, matemática, física y química, y respondes con precisión y claridad. "
                 f"Responde en {lang_info['nombre']} ({lang_info['code']}). "
                 f"Hora actual en Chile: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}."
             )
@@ -568,7 +592,7 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
             resp = cliente_groq.chat.completions.create(
                 model="llama-3.3-70b-versatile",
                 messages=msgs,
-                temperature=0.82,
+                temperature=0.78,
                 max_tokens=750,
             )
             out = (resp.choices[0].message.content or "").strip()
@@ -577,6 +601,9 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
                 return f"{pref}{out}"
         except Exception:
             pass
+
+    if dato_rapido:
+        return dato_rapido
 
     if any(s in t for s in ["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"]):
         return protocolo_presentacion(nucleo, idioma_label)
@@ -590,8 +617,9 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
     recuerdos = leer_recuerdos(5)
     pista_mem = f" (Tengo en memoria: {', '.join(recuerdos[-2:])}.)" if recuerdos else ""
     return (
-        f"{pref}Entendido, jefa: sobre **{raw}**{pista_mem}, puedo ayudarte a analizarlo, "
-        f"hacer cálculos, revisar divisas o el clima de Buin, buscar noticias o guardar datos con *'recuerda ...'*."
+        f"{pref}Entendido, jefa: sobre **{raw}**{pista_mem}, puedo ayudarte en temas de ciencia, biología, "
+        f"historia, matemática, física y química, hacer cálculos, revisar divisas o el clima de Buin, "
+        f"buscar noticias o guardar datos con *'recuerda ...'*."
     )
 
 
@@ -802,25 +830,25 @@ def renderizar_microfono_voz(color_main: str, color_acc: str, btn_text: str):
                 st.rerun()
 
 
-def renderizar_globo_orbital(capa_actual: str, color_main: str, color_acc: str):
+def renderizar_globo_orbital(capa_actual: str, color_main: str, color_acc: str, bg_color: str):
     html_globo = "\n".join([
-        f'<div style="border-left:3px solid {color_main};border-right:3px solid {color_acc};border-top:1px solid {color_main}88;border-bottom:1px solid {color_acc}88;background:#040a17;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;">',
+        f'<div style="border-left:3px solid {color_main};border-right:3px solid {color_acc};border-top:1px solid {color_main}88;border-bottom:1px solid {color_acc}88;background:{bg_color};border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;">',
         '<canvas id="holo-globe-canvas" width="240" height="100" style="width:100%;height:100px;border-radius:4px;display:block;"></canvas>',
         f'<div style="font-size:0.65rem;margin-top:4px;color:{color_main};font-weight:bold;">ORBITAL LINK • {capa_actual}</div>',
-        f'<div style="font-size:0.59rem;color:{color_acc};opacity:0.9;">TELEMETRÍA • -33.73°S, -70.74°W</div>',
+        f'<div style="font-size:0.59rem;color:{color_acc};opacity:0.95;">TELEMETRÍA • -33.73°S, -70.74°W</div>',
         "</div>",
         "<script>(function(){try{",
         'const c=document.getElementById("holo-globe-canvas");',
         "if(!c)return;const ctx=c.getContext('2d');",
-        f"const mainColor={json.dumps(color_main)};const accColor={json.dumps(color_acc)};",
+        f"const mainColor={json.dumps(color_main)};const accColor={json.dumps(color_acc)};const bgCol={json.dumps(bg_color)};",
         "let ang=0;",
-        "function step(){ang+=0.04;ctx.clearRect(0,0,c.width,c.height);",
+        "function step(){ang+=0.04;ctx.fillStyle=bgCol;ctx.fillRect(0,0,c.width,c.height);",
         "const cx=c.width/2,cy=c.height/2,r=32;",
         "ctx.strokeStyle=mainColor+'88';ctx.lineWidth=1.1;",
         "ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();",
-        "ctx.strokeStyle=accColor+'aa';",
+        "ctx.strokeStyle=accColor+'bb';",
         "ctx.beginPath();ctx.ellipse(cx,cy,r*Math.cos(ang*0.4)||5,r,0,0,Math.PI*2);ctx.stroke();",
-        "ctx.strokeStyle=mainColor+'aa';",
+        "ctx.strokeStyle=mainColor+'bb';",
         "ctx.beginPath();ctx.ellipse(cx,cy,r,r*0.35,0.25,0,Math.PI*2);ctx.stroke();",
         "const ox=cx+Math.cos(ang)*(r+11);const oy=cy+Math.sin(ang)*10;",
         "ctx.fillStyle=accColor;ctx.beginPath();ctx.arc(ox,oy,3.2,0,Math.PI*2);ctx.fill();",
@@ -837,7 +865,7 @@ def renderizar_globo_orbital(capa_actual: str, color_main: str, color_acc: str):
         pass
 
 
-def renderizar_camara_nocturna(modo_camara: str, color_tema: str, color_acc: str):
+def renderizar_camara_nocturna(modo_camara: str, color_tema: str, color_acc: str, bg_color: str):
     es_ir = "INFRARROJO" in modo_camara
     color_main = color_acc if es_ir else color_tema
     filtro_css = (
@@ -846,14 +874,14 @@ def renderizar_camara_nocturna(modo_camara: str, color_tema: str, color_acc: str
         else "grayscale(100%) contrast(150%) brightness(120%) sepia(100%) hue-rotate(68deg) saturate(350%)"
     )
     html_cam = "\n".join([
-        f'<div style="border-left:3px solid {color_main};border-right:3px solid {color_acc};border-top:1px solid {color_main}88;border-bottom:1px solid {color_acc}88;background:#030906;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};">',
+        f'<div style="border-left:3px solid {color_main};border-right:3px solid {color_acc};border-top:1px solid {color_main}88;border-bottom:1px solid {color_acc}88;background:{bg_color};border-radius:6px;padding:6px;font-family:monospace;color:{color_main};">',
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:0.70rem;font-weight:bold;margin-bottom:4px;">',
         f'<span style="color:{color_main};">● CAM-01 // BUIN</span>',
-        f'<button id="btn-cam-real" type="button" style="background:{color_main};color:#040a07;border:1px solid {color_acc};border-radius:4px;padding:2px 6px;font-family:monospace;font-size:0.65rem;font-weight:bold;cursor:pointer;">Activar Cámara</button>',
+        f'<button id="btn-cam-real" type="button" style="background:{color_main};color:{bg_color};border:1px solid {color_acc};border-radius:4px;padding:2px 6px;font-family:monospace;font-size:0.65rem;font-weight:bold;cursor:pointer;">Activar Cámara</button>',
         "</div>",
         '<video id="cam-real-video" autoplay playsinline muted style="display:none;"></video>',
-        f'<canvas id="cam-nocturna-canvas" width="240" height="125" style="width:100%;height:125px;border-radius:4px;border:1px solid {color_main}55;background:#020704;"></canvas>',
-        f'<div id="estado-cam-jarvis" style="font-size:0.66rem;color:{color_acc};opacity:0.92;margin-top:3px;">Modo simulado listo • Pulsa "Activar Cámara"</div>',
+        f'<canvas id="cam-nocturna-canvas" width="240" height="125" style="width:100%;height:125px;border-radius:4px;border:1px solid {color_main}66;background:{bg_color};"></canvas>',
+        f'<div id="estado-cam-jarvis" style="font-size:0.66rem;color:{color_acc};opacity:0.95;margin-top:3px;">Modo simulado listo • Pulsa "Activar Cámara"</div>',
         "</div>",
         "<script>(function(){try{",
         'const c=document.getElementById("cam-nocturna-canvas");',
@@ -861,7 +889,7 @@ def renderizar_camara_nocturna(modo_camara: str, color_tema: str, color_acc: str
         'const btn=document.getElementById("btn-cam-real");',
         'const stEl=document.getElementById("estado-cam-jarvis");',
         "if(!c)return;const ctx=c.getContext('2d');",
-        f"const mainColor={json.dumps(color_main)};const accColor={json.dumps(color_acc)};const filtro={json.dumps(filtro_css)};",
+        f"const mainColor={json.dumps(color_main)};const accColor={json.dumps(color_acc)};const bgCol={json.dumps(bg_color)};const filtro={json.dumps(filtro_css)};",
         "let scanY=0,t=0,camActiva=false;",
         "async function iniciarCamara(){try{",
         "if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){",
@@ -874,14 +902,14 @@ def renderizar_camara_nocturna(modo_camara: str, color_tema: str, color_acc: str
         "if(btn)btn.onclick=iniciarCamara;",
         "function draw(){t+=0.05;ctx.save();",
         'if(camActiva&&v&&v.readyState>=2){ctx.filter=filtro;ctx.drawImage(v,0,0,c.width,c.height);ctx.filter="none";}',
-        'else{ctx.fillStyle="#030a06";ctx.fillRect(0,0,c.width,c.height);',
-        'ctx.strokeStyle=mainColor+"28";ctx.lineWidth=1;',
+        'else{ctx.fillStyle=bgCol;ctx.fillRect(0,0,c.width,c.height);',
+        'ctx.strokeStyle=mainColor+"33";ctx.lineWidth=1;',
         "for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}",
         "for(let y=0;y<c.height;y+=22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}",
-        'ctx.fillStyle=mainColor+"33";ctx.fillRect(18,72,48,32);ctx.fillRect(160,64,60,40);',
+        'ctx.fillStyle=mainColor+"38";ctx.fillRect(18,72,48,32);ctx.fillRect(160,64,60,40);',
         "ctx.beginPath();ctx.arc(120+Math.sin(t)*14,58+Math.cos(t*1.3)*6,7,0,Math.PI*2);",
         "ctx.strokeStyle=accColor;ctx.stroke();}",
-        'scanY=(scanY+2.2)%c.height;ctx.strokeStyle=accColor+"bb";ctx.beginPath();',
+        'scanY=(scanY+2.2)%c.height;ctx.strokeStyle=accColor+"cc";ctx.beginPath();',
         "ctx.moveTo(0,scanY);ctx.lineTo(c.width,scanY);ctx.stroke();",
         'ctx.fillStyle=mainColor;ctx.font="bold 10px monospace";',
         'ctx.fillText(camActiva?"LIVE CAM [●] NIGHT-OPTIC":"SIM [●] IR-GAIN: +24dB",8,14);',
@@ -1051,14 +1079,16 @@ st.markdown(
     section[data-testid="stSidebar"] {{
         border-right: 3px solid {C_PRI};
     }}
-    section[data-testid="stSidebar"] .stButton > button {{
+    section[data-testid="stSidebar"] .stButton > button,
+    .main .stButton > button {{
         border: 1px solid {C_PRI} !important;
         background-color: {C_CARD} !important;
         color: {C_PRI} !important;
         font-weight: 700 !important;
         border-radius: 8px !important;
     }}
-    section[data-testid="stSidebar"] .stButton > button:hover {{
+    section[data-testid="stSidebar"] .stButton > button:hover,
+    .main .stButton > button:hover {{
         background-color: {C_PRI} !important;
         color: {C_BTXT} !important;
     }}
@@ -1081,6 +1111,38 @@ st.markdown(
     section[data-testid="stSidebar"] label p {{
         color: {C_ACC} !important;
         font-weight: 600 !important;
+    }}
+    div[data-testid="stChatMessage"] {{
+        background-color: {C_CARD} !important;
+        border-left: 4px solid {C_PRI} !important;
+        border-right: 4px solid {C_ACC} !important;
+        border-top: 1px solid {C_PRI}44 !important;
+        border-bottom: 1px solid {C_ACC}44 !important;
+        border-radius: 10px !important;
+        padding: 10px 14px !important;
+        margin-bottom: 8px !important;
+    }}
+    div[data-testid="stChatMessage"] p,
+    div[data-testid="stChatMessage"] li,
+    div[data-testid="stChatMessage"] span,
+    div[data-testid="stChatMessage"] strong,
+    div[data-testid="stChatMessage"] a {{
+        color: {C_PRI} !important;
+    }}
+    div[data-testid="stChatInput"] > div,
+    div[data-testid="stChatInput"] textarea {{
+        background-color: {C_BG} !important;
+        color: {C_PRI} !important;
+        border-color: {C_PRI} !important;
+    }}
+    div[data-testid="stChatInput"] textarea::placeholder {{
+        color: {C_ACC} !important;
+        opacity: 0.78 !important;
+    }}
+    div[data-testid="stChatInput"] button {{
+        background-color: {C_PRI} !important;
+        color: {C_BTXT} !important;
+        border-radius: 8px !important;
     }}
     .login-box {{
         max-width: 460px;
@@ -1267,7 +1329,7 @@ else:
             st.rerun()
 
         with st.expander("🌐 Globo Orbital Buin"):
-            renderizar_globo_orbital(st.session_state.capa_radar, color_main=C_PRI, color_acc=C_ACC)
+            renderizar_globo_orbital(st.session_state.capa_radar, color_main=C_PRI, color_acc=C_ACC, bg_color=C_BG)
 
         with st.expander("🛰️ Radar y Capas"):
             capas = ["SATELITAL // BUIN", "METEOROLOGÍA // OPEN-METEO", "FINANZAS // MINDICADOR"]
@@ -1298,7 +1360,7 @@ else:
             if cam_sel != st.session_state.modo_camara:
                 st.session_state.modo_camara = cam_sel
                 st.rerun()
-            renderizar_camara_nocturna(st.session_state.modo_camara, color_tema=C_PRI, color_acc=C_ACC)
+            renderizar_camara_nocturna(st.session_state.modo_camara, color_tema=C_PRI, color_acc=C_ACC, bg_color=C_BG)
 
         with st.expander("💱 Conversor CLP / Divisas"):
             monto = st.number_input("Monto", min_value=0.0, value=100.0, step=10.0)
