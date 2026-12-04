@@ -3,6 +3,7 @@ import datetime
 import json
 import math
 import os
+import random
 import re
 import sqlite3
 import urllib.parse
@@ -22,7 +23,7 @@ except Exception:
     GROQ_AVAILABLE = False
 
 st.set_page_config(
-    page_title="TITAN OS // PROMETHEUS • NODO BUIN",
+    page_title="TITAN OS • PROMETHEUS // NODO BUIN",
     page_icon="🔺",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -94,8 +95,9 @@ st.session_state.setdefault("noticias", [])
 
 
 def hora_chile() -> datetime.datetime:
-    tz = datetime.timezone(datetime.timedelta(hours=-3))
-    return datetime.datetime.now(tz)
+    utc_now = datetime.datetime.now(datetime.timezone.utc)
+    tz_chile = datetime.timezone(datetime.timedelta(hours=-3))
+    return utc_now.astimezone(tz_chile)
 
 
 def registrar_evento(detalle: str):
@@ -246,21 +248,9 @@ def obtener_misiones():
         return []
 
 
-def limpiar_misiones():
-    try:
-        conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5)
-        cur = conn.cursor()
-        cur.execute("DELETE FROM misiones")
-        conn.commit()
-        conn.close()
-        registrar_evento("Misiones limpiadas")
-    except Exception:
-        pass
-
-
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.0", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.1", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -335,7 +325,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.0"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.1"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -385,11 +375,11 @@ class PrometheusRouter:
     def _agente_anticipacion(self, prompt: str, ctx: dict) -> AgentResponse:
         escenarios = [
             "Escenario base: continuidad operativa en el nodo Buin con parámetros estables.",
-            "Escenario favorable: condiciones favorables permiten adelantar tareas y optimizar recursos.",
+            "Escenario favorable: condiciones favorables permiten adelantar objetivos con margen.",
             "Escenario de tensión: surge un desvío inesperado; conviene activar margen de seguridad y revisión temprana.",
         ]
         cuerpo = (
-            f"**[PROMETHEUS // ANTICIPACIÓN]** Evaluando *{prompt.strip()}*. "
+            f"Evaluando *{prompt.strip()}*. "
             "Se proyectan tres rutas posibles para decidir con ventaja:"
         )
         return AgentResponse(agent="ANTICIPACIÓN", content=cuerpo, scenarios=escenarios)
@@ -399,7 +389,7 @@ class PrometheusRouter:
         cl = ctx.get("clima") or obtener_clima()
         temp_txt = f"{cl['temp_c']}°C • {cl['condicion']}" if cl.get("temp_c") is not None else cl["condicion"]
         cuerpo = (
-            f"**[PROMETHEUS // INVESTIGACIÓN]** Telemetría del **Nodo Buin, Chile**: "
+            f"Telemetría del **Nodo Buin, Chile**: "
             f"Clima **{temp_txt}** | Dólar **{fmt_clp(ind['dolar'])}** | Euro **{fmt_clp(ind['euro'])}** | UF **{fmt_clp(ind['uf'])}**."
         )
         return AgentResponse(agent="INVESTIGACIÓN", content=cuerpo, scenarios=[])
@@ -409,15 +399,14 @@ class PrometheusRouter:
         pendientes = [f"#{mid} {tarea}" for mid, tarea, estado in ms if estado != "Completada"]
         m_txt = ", ".join(pendientes[:4]) if pendientes else "sin misiones pendientes"
         cuerpo = (
-            f"**[PROMETHEUS // OPERACIÓN]** Coordinando **TITAN OS** para *{prompt.strip()}*. "
+            f"Coordinando **TITAN OS** para *{prompt.strip()}*. "
             f"Estado de misiones: **{m_txt}**."
         )
         return AgentResponse(agent="OPERACIÓN", content=cuerpo, scenarios=[])
 
     def _agente_analisis(self, prompt: str, ctx: dict) -> AgentResponse:
         cuerpo = (
-            f"**[PROMETHEUS // ANÁLISIS]** Desglosando *{prompt.strip()}* con enfoque estructurado, "
-            "evaluación de supuestos y pasos claros."
+            f"Revisando *{prompt.strip()}* con claridad y pasos prácticos."
         )
         return AgentResponse(agent="ANÁLISIS", content=cuerpo, scenarios=[])
 
@@ -434,12 +423,12 @@ def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
 
     if code.startswith("en"):
         return (
-            f"[{nucleo}] Boss, **TITAN OS // PROMETHEUS** is online at **Buin Node, Chile** "
+            f"[{nucleo}] Boss, **TITAN OS • PROMETHEUS** is online at **Buin Node, Chile** "
             f"({ahora.strftime('%H:%M:%S')}) with **{motor_txt}** (Anticipation, Research, Operations, and Analysis).{mem_txt}"
         )
 
     return (
-        f"[{nucleo}] Jefa, **TITAN OS // PROMETHEUS** en línea desde el **Nodo Buin, Chile** "
+        f"[{nucleo}] Jefa, **TITAN OS • PROMETHEUS** en línea desde el **Nodo Buin, Chile** "
         f"({ahora.strftime('%H:%M:%S')}) con **{motor_txt}** y sub-agentes de "
         f"**Anticipación**, **Investigación**, **Operación** y **Análisis**.{mem_txt} ¿Qué armamos o revisamos?"
     )
@@ -525,24 +514,23 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
     if calc:
         return f"{pref}{calc}"
 
-    dispatch_res = router_prometheus.dispatch(
-        raw,
-        context={
-            "nodo": "Buin, Chile",
-            "indicadores": obtener_indicadores(),
-            "clima": obtener_clima(),
-        },
-    )
-
     if cliente_groq is not None:
         try:
+            dispatch_res = router_prometheus.dispatch(
+                raw,
+                context={
+                    "nodo": "Buin, Chile",
+                    "indicadores": obtener_indicadores(),
+                    "clima": obtener_clima(),
+                },
+            )
             recuerdos = leer_recuerdos(10)
             misiones = obtener_misiones()
             sys_prompt = (
-                f"Eres {nucleo}, el motor principal de TITAN OS // PROMETHEUS en el Nodo Buin, Chile. "
-                f"Sub-agente activo para este turno: {dispatch_res.agent}. "
-                f"Habla con fluidez, calidez y claridad, llamando 'jefa' a la usuaria cuando encaje, "
-                f"sin sonar robótico. Responde en {lang_info['nombre']} ({lang_info['code']}). "
+                f"Eres {nucleo} dentro de TITAN OS • PROMETHEUS en el Nodo Buin, Chile. "
+                f"Enfoque actual: {dispatch_res.agent}. "
+                f"Habla con fluidez, calidez, humor ligero y claridad, llamando 'jefa' a la usuaria cuando encaje, "
+                f"sin sonar robótico ni exagerar formalidades en saludos simples. Responde en {lang_info['nombre']} ({lang_info['code']}). "
                 f"Hora en Chile: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}."
             )
             if recuerdos:
@@ -560,7 +548,7 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
             resp = cliente_groq.chat.completions.create(
                 model="llama-3.3-70b-versatile",
                 messages=msgs,
-                temperature=0.75,
+                temperature=0.78,
                 max_tokens=750,
             )
             out = (resp.choices[0].message.content or "").strip()
@@ -568,15 +556,35 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
                 out = re.sub(r"^\[[^\]]+\]\s*", "", out)
                 if dispatch_res.scenarios:
                     esc_txt = "\n".join(f"- {s}" for s in dispatch_res.scenarios)
-                    return f"{pref}**[{dispatch_res.agent}]** {out}\n\n**Escenarios proyectados:**\n{esc_txt}"
-                return f"{pref}**[{dispatch_res.agent}]** {out}"
+                    return f"{pref}{out}\n\n**Escenarios proyectados:**\n{esc_txt}"
+                return f"{pref}{out}"
         except Exception:
             pass
 
+    if any(s in t for s in ["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"]):
+        return random.choice([
+            f"{pref}¡Hola, jefa! Todo listo por el Nodo Buin. ¿En qué te ayudo?",
+            f"{pref}Buenas, jefa. Aquí estoy activo en TITAN OS • PROMETHEUS; ¿qué hacemos hoy?",
+        ])
+
+    if any(p in t for p in ["como estas", "cómo estás", "como andas", "cómo andas", "todo bien"]):
+        return random.choice([
+            f"{pref}Todo en orden por Buin, jefa, con los sistemas al día. ¿Y tú cómo vas?",
+            f"{pref}Bien por acá, jefa, listo para lo que necesites. ¿En qué te apoyo?",
+        ])
+
+    dispatch_res = router_prometheus.dispatch(
+        raw,
+        context={
+            "nodo": "Buin, Chile",
+            "indicadores": obtener_indicadores(),
+            "clima": obtener_clima(),
+        },
+    )
     if dispatch_res.scenarios:
         esc_txt = "\n".join(f"- {s}" for s in dispatch_res.scenarios)
-        return f"{pref}{dispatch_res.content}\n{esc_txt}"
-    return f"{pref}{dispatch_res.content}"
+        return f"{pref}**[{dispatch_res.agent}]** {dispatch_res.content}\n{esc_txt}"
+    return f"{pref}**[{dispatch_res.agent}]** {dispatch_res.content}"
 
 
 def limpiar_texto_para_voz(texto: str) -> str:
@@ -649,28 +657,42 @@ st.markdown(
     <style>
     .stApp {{ background-color: {C_BG}; color: {C_PRI}; font-family: monospace; }}
     .titan-box {{
-        border-left: 4px solid {C_PRI};
-        border-right: 4px solid {C_ACC};
-        border-top: 1px solid {C_PRI}55;
-        border-bottom: 1px solid {C_ACC}55;
+        border-left: 3px solid {C_PRI};
+        border-right: 3px solid {C_ACC};
+        border-top: 1px solid {C_PRI}66;
+        border-bottom: 1px solid {C_ACC}66;
         background: {C_CARD};
         border-radius: 10px;
         padding: 10px 14px;
         margin-bottom: 10px;
     }}
     .econ-box {{
-        border-left: 4px solid {C_PRI};
-        border-right: 4px solid {C_ACC};
+        border-left: 3px solid {C_PRI};
+        border-right: 3px solid {C_ACC};
+        border-top: 1px solid {C_PRI}55;
+        border-bottom: 1px solid {C_ACC}55;
         background: {C_CARD};
         border-radius: 8px;
         padding: 8px 12px;
         margin-bottom: 8px;
     }}
+    .econ-box, .econ-box small, .econ-box b {{
+        color: {C_PRI} !important;
+    }}
     div[data-testid="stChatMessage"] {{
         background-color: {C_CARD} !important;
-        border-left: 4px solid {C_PRI} !important;
-        border-right: 4px solid {C_ACC} !important;
+        border-left: 3px solid {C_PRI} !important;
+        border-right: 3px solid {C_ACC} !important;
         border-radius: 10px !important;
+    }}
+    div[data-testid="stChatMessage"] p,
+    div[data-testid="stChatMessage"] li,
+    div[data-testid="stChatMessage"] span,
+    div[data-testid="stChatMessage"] strong,
+    div[data-testid="stChatMessage"] em,
+    div[data-testid="stChatMessage"] a {{
+        color: {C_PRI} !important;
+        opacity: 1 !important;
     }}
     </style>
     """,
@@ -681,7 +703,7 @@ if not st.session_state.autorizado:
     st.markdown(
         f'<div class="titan-box" style="max-width:460px;margin:28px auto;text-align:center;">'
         f'<div style="display:flex;justify-content:center;margin-bottom:8px;">{construir_logo_svg(C_PRI, C_ACC, 58)}</div>'
-        f'<div style="font-size:1.25rem;font-weight:900;color:{C_PRI};">TITAN OS // PROMETHEUS</div>'
+        f'<div style="font-size:1.25rem;font-weight:900;color:{C_PRI};">TITAN OS • PROMETHEUS</div>'
         f'<div style="color:{C_ACC};font-size:0.82rem;">NODO BUIN • ACCESO RESTRINGIDO</div>'
         f'</div>',
         unsafe_allow_html=True,
@@ -694,7 +716,7 @@ if not st.session_state.autorizado:
                 if pin.strip() == PIN_SECRETO:
                     st.session_state.autorizado = True
                     st.session_state.chat = []
-                    registrar_evento("TITAN OS // PROMETHEUS iniciado")
+                    registrar_evento("TITAN OS • PROMETHEUS iniciado")
                     st.rerun()
                 else:
                     st.error("PIN incorrecto.")
@@ -753,8 +775,8 @@ else:
         f'<div class="titan-box" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">'
         f'<div style="display:flex;align-items:center;gap:12px;">'
         f'{construir_logo_svg(C_PRI, C_ACC, 56)}'
-        f'<div><div style="font-size:1.15rem;font-weight:900;color:{C_PRI};">TITAN OS // {st.session_state.nucleo}</div>'
-        f'<div style="font-size:0.78rem;color:{C_ACC};">NODO BUIN, CHILE • ARQUITECTURA MULTI-AGENTE</div></div></div>'
+        f'<div><div style="font-size:1.15rem;font-weight:900;color:{C_PRI};">TITAN OS • PROMETHEUS</div>'
+        f'<div style="font-size:0.78rem;color:{C_ACC};">NODO BUIN, CHILE • MODO: {st.session_state.nucleo}</div></div></div>'
         f'<div style="text-align:right;font-size:0.88rem;color:{C_PRI};font-weight:bold;">{hora_chile().strftime("%d/%m/%Y %H:%M:%S")}</div>'
         f'</div>',
         unsafe_allow_html=True,
