@@ -244,7 +244,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.5", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.6", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -315,7 +315,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.5"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.6"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -757,7 +757,4 @@ def renderizar_camara_nocturna(modo_camara: str, color_tema: str):
         'const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});'
         "window.__iaCamStream=stream;if(v){v.srcObject=stream;await v.play();}"
         'camActiva=true;if(stEl)stEl.textContent="Cámara real activa con filtro nocturno";}'
-        'catch(e){camActiva=false;if(stEl)stEl.textContent="Permiso denegado o sin HTTPS • Simulado";}}'
-        "if(btn)btn.onclick=iniciarCamara;"
-        "function draw(){t+=0.05;ctx.save();"
-        'if(camActiva&&v&&
+        'catch(e){camActiva=false;if(stEl)stEl.textContent="Permiso deneg
