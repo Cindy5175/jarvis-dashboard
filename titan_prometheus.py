@@ -254,7 +254,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.7", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.8", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -329,7 +329,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.7"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.8"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -850,10 +850,8 @@ if not st.session_state.autorizado:
             if st.form_submit_button("Iniciar TITAN OS", use_container_width=True):
                 if pin.strip() == PIN_SECRETO:
                     st.session_state.autorizado = True
-                    intro = protocolo_presentacion(st.session_state.nucleo, st.session_state.idioma)
-                    st.session_state.chat = [{"role": "assistant", "content": intro}]
-                    registrar_evento("TITAN OS • PROMETHEUS iniciado con protocolo de presentación")
-                    programar_voz(intro)
+                    st.session_state.chat = []
+                    registrar_evento("TITAN OS • PROMETHEUS iniciado (presentación en incógnito)")
                     st.rerun()
                 else:
                     st.error("PIN incorrecto.")
