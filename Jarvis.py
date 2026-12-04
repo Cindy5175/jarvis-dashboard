@@ -244,7 +244,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.9", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.0", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -315,7 +315,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.9"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.0"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -1042,6 +1042,18 @@ st.markdown(
         padding: 8px 12px;
         border-radius: 8px;
         margin-bottom: 10px;
+    }}
+    .econ-box, .econ-box small, .econ-box b {{
+        color: {C_PRI} !important;
+    }}
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] p,
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] li,
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] span {{
+        color: {C_PRI} !important;
+    }}
+    .link-btn {{
+        border-left: 3px solid {C_ACC} !important;
+        border-right: 3px solid {C_ACC} !important;
     }}
     </style>
     """,
