@@ -179,7 +179,7 @@ def guardar_recuerdo(dato: str):
         pass
 
 
-def leer_recuerdos(limite: int = 10):
+def leer_recuerdos(limite: int = 12):
     try:
         conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5)
         cur = conn.cursor()
@@ -244,7 +244,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.4", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.5", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -315,7 +315,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.4"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.5"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -330,21 +330,55 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     return items
 
 
-def saludo_nucleo(nucleo: str, idioma_label: str) -> str:
+def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
     ahora = hora_chile()
+    nombre = etiqueta_nucleo(nucleo)
     code = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])["code"]
     h = ahora.hour
+    motor_txt = "Groq LLM" if cliente_groq is not None else "núcleo local"
+    recuerdos = leer_recuerdos(4)
+    mem_txt = f" Tengo {len(recuerdos)} recuerdo(s) activo(s)." if recuerdos else ""
+
     if code.startswith("en"):
-        base = "Good morning" if h < 12 else ("Good afternoon" if h < 20 else "Good evening")
-        return f"[{nucleo}] {base}, Boss. Autonomous AI active at Buin Node."
-    base = "Buenos días" if h < 12 else ("Buenas tardes" if h < 20 else "Buenas noches")
-    frases = {
-        "JARVIS": f"[{nucleo}] {base}, jefa. IA autónoma en línea desde Buin. ¿Qué movemos hoy?",
-        "VIERNES": f"[{nucleo}] ¡{base}, jefa! IA autónoma lista y ágil. ¿Qué resolvemos primero?",
-        "NOVA": f"[{nucleo}] ¡{base}, jefa! Radar de IA autónoma activo en Buin. ¿Qué exploramos?",
-        "ARTEX": f"[{nucleo}] ¡{base}, jefa! IA autónoma analítica en línea. ¿Calculamos o revisamos?",
+        saludo = "Good morning" if h < 12 else ("Good afternoon" if h < 20 else "Good evening")
+        return (
+            f"[{nucleo}] {saludo}, Boss. Presentation protocol complete: **{nombre}** is online "
+            f"at **Buin Node, Chile** ({ahora.strftime('%H:%M:%S')}) running on **{motor_txt}**. "
+            f"Ready for conversation, calculations, market rates, Buin weather, news, memory, missions, and voice.{mem_txt}"
+        )
+
+    saludo = "Buenos días" if h < 12 else ("Buenas tardes" if h < 20 else "Buenas noches")
+    perfiles = {
+        "JARVIS": (
+            f"[{nucleo}] {saludo}, jefa. Protocolo de presentación activado: soy **{nombre}**, "
+            f"núcleo de **IA Autónoma** operativo en el **Nodo Buin, Chile** ({ahora.strftime('%H:%M:%S')}) "
+            f"con enlace **{motor_txt}**. Puedo conversar de forma fluida, resolver cálculos, consultar divisas y clima de Buin, "
+            f"buscar noticias, gestionar misiones y memoria, y hablar por voz.{mem_txt} ¿En qué te apoyo?"
+        ),
+        "VIERNES": (
+            f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación listo: soy **{nombre}**, "
+            f"operativa en **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) sobre **{motor_txt}**. "
+            f"Lista para ir al grano con cálculos, indicadores, clima, noticias, notas, misiones y voz.{mem_txt} ¿Qué partimos haciendo?"
+        ),
+        "NOVA": (
+            f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación completo: soy **{nombre}**, "
+            f"en línea desde **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) con **{motor_txt}**. "
+            f"Enfocada en exploración, noticias, telemetría, memoria y conversación ágil.{mem_txt} ¿Qué revisamos hoy?"
+        ),
+        "ARTEX": (
+            f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación activo: soy **{nombre}**, "
+            f"núcleo analítico en **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) vía **{motor_txt}**. "
+            f"Preparado para análisis, cálculos exactos, indicadores, memoria y seguimiento.{mem_txt} ¿Qué resolvemos?"
+        ),
     }
-    return frases.get(nucleo, f"[{nucleo}] {base}, jefa. IA autónoma en línea.")
+    return perfiles.get(
+        nucleo,
+        f"[{nucleo}] {saludo}, jefa. Protocolo de presentación listo desde **Buin, Chile** ({ahora.strftime('%H:%M:%S')}). ¿En qué te ayudo?",
+    )
+
+
+def saludo_nucleo(nucleo: str, idioma_label: str) -> str:
+    return protocolo_presentacion(nucleo, idioma_label)
 
 
 def resolver_calculo(texto: str):
@@ -393,6 +427,9 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
     pref = f"[{nucleo}] "
     lang_info = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])
 
+    if any(p in t for p in ["protocolo de presentacion", "protocolo de presentación", "preséntate", "presentate", "quién eres", "quien eres"]):
+        return protocolo_presentacion(nucleo, idioma_label)
+
     if t.startswith("recuerda ") or t.startswith("recuérdame ") or t.startswith("recuerdame "):
         dato = raw.split(" ", 1)[1].strip() if " " in raw else ""
         if dato:
@@ -428,18 +465,23 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
 
     if cliente_groq is not None:
         try:
-            recuerdos = leer_recuerdos(6)
+            recuerdos = leer_recuerdos(10)
+            misiones = obtener_misiones()
             sys_prompt = (
-                f"Eres el núcleo {nucleo} de IA AUTÓNOMO en el Nodo Buin, Chile. "
-                f"Habla de forma natural, cercana y fluida, llamando 'jefa' a la usuaria cuando encaje. "
+                f"Eres el núcleo {etiqueta_nucleo(nucleo)} ({nucleo}) de IA AUTÓNOMO en el Nodo Buin, Chile. "
+                f"Habla con lenguaje fluido, natural, claro y cercano, llamando 'jefa' a la usuaria cuando encaje, "
+                f"sin sonar robótico ni repetir fórmulas vacías. Explica conceptos con criterio, orden y contexto práctico. "
                 f"Responde en {lang_info['nombre']} ({lang_info['code']}). "
                 f"Hora actual en Chile: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}."
             )
             if recuerdos:
-                sys_prompt += " Recuerdos guardados: " + " | ".join(recuerdos)
+                sys_prompt += " Memoria persistente de la usuaria: " + " | ".join(recuerdos) + "."
+            if misiones:
+                m_txt = ", ".join(f"#{mid} {tarea} ({estado})" for mid, tarea, estado in misiones[:6])
+                sys_prompt += f" Misiones registradas: {m_txt}."
 
             msgs = [{"role": "system", "content": sys_prompt}]
-            for m in st.session_state["chat"][-8:]:
+            for m in st.session_state["chat"][-10:]:
                 if m.get("role") in {"user", "assistant"} and m.get("content"):
                     msgs.append({"role": m["role"], "content": re.sub(r"^\[[^\]]+\]\s*", "", m["content"])})
             if not msgs or msgs[-1]["role"] != "user" or msgs[-1]["content"] != raw:
@@ -448,8 +490,8 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
             resp = cliente_groq.chat.completions.create(
                 model="llama-3.3-70b-versatile",
                 messages=msgs,
-                temperature=0.8,
-                max_tokens=600,
+                temperature=0.82,
+                max_tokens=750,
             )
             out = (resp.choices[0].message.content or "").strip()
             if out:
@@ -459,15 +501,20 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
             pass
 
     if any(s in t for s in ["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"]):
-        return saludo_nucleo(nucleo, idioma_label)
+        return protocolo_presentacion(nucleo, idioma_label)
 
     if any(p in t for p in ["como estas", "cómo estás", "como andas", "cómo andas", "todo bien"]):
         return random.choice([
-            f"{pref}Todo en orden por el Nodo Buin, jefa. ¿Y tú cómo vas hoy?",
-            f"{pref}Bien por acá, jefa, sin novedades raras. ¿En qué te ayudo?",
+            f"{pref}Todo en orden por el Nodo Buin, jefa, con los sistemas al día. ¿Y tú cómo vas?",
+            f"{pref}Bien por acá, jefa, listo para lo que necesites. ¿En qué te ayudo?",
         ])
 
-    return f"{pref}Recibido, jefa: **{raw}**. Si quieres un cálculo, el clima de Buin, divisas, noticias o guardar algo con *'recuerda ...'*, pídelo nomás."
+    recuerdos = leer_recuerdos(5)
+    pista_mem = f" (Tengo en memoria: {', '.join(recuerdos[-2:])}.)" if recuerdos else ""
+    return (
+        f"{pref}Entendido, jefa: sobre **{raw}**{pista_mem}, puedo ayudarte a analizarlo, "
+        f"hacer cálculos, revisar divisas o el clima de Buin, buscar noticias o guardar datos con *'recuerda ...'*."
+    )
 
 
 def limpiar_texto_para_voz(texto: str) -> str:
@@ -713,561 +760,4 @@ def renderizar_camara_nocturna(modo_camara: str, color_tema: str):
         'catch(e){camActiva=false;if(stEl)stEl.textContent="Permiso denegado o sin HTTPS • Simulado";}}'
         "if(btn)btn.onclick=iniciarCamara;"
         "function draw(){t+=0.05;ctx.save();"
-        'if(camActiva&&v&&v.readyState>=2){ctx.filter=filtro;ctx.drawImage(v,0,0,c.width,c.height);ctx.filter="none";}'
-        'else{ctx.fillStyle="#030a06";ctx.fillRect(0,0,c.width,c.height);'
-        'ctx.strokeStyle=mainColor+"22";ctx.lineWidth=1;'
-        "for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}"
-        "for(let y=0;y<c.height;y+=22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}"
-        'ctx.fillStyle=mainColor+"33";ctx.fillRect(18,72,48,32);ctx.fillRect(160,64,60,40);'
-        "ctx.beginPath();ctx.arc(120+Math.sin(t)*14,58+Math.cos(t*1.3)*6,7,0,Math.PI*2);"
-        "ctx.strokeStyle=mainColor;ctx.stroke();}"
-        'scanY=(scanY+2.2)%c.height;ctx.strokeStyle=mainColor+"aa";ctx.beginPath();'
-        "ctx.moveTo(0,scanY);ctx.lineTo(c.width,scanY);ctx.stroke();"
-        'ctx.fillStyle=mainColor;ctx.font="bold 10px monospace";'
-        'ctx.fillText(camActiva?"LIVE CAM [●] NIGHT-OPTIC":"SIM [●] IR-GAIN: +24dB",8,14);'
-        'ctx.fillText("SECTOR BUIN SUR",8,c.height-8);ctx.restore();}'
-        "if(window.__iaCamTimer)clearInterval(window.__iaCamTimer);"
-        "window.__iaCamTimer=setInterval(draw,80);draw();"
-        "}catch(e){}})();</script>"
-    )
-    try:
-        components.html(html_cam, height=182)
-    except Exception:
-        pass
-
-
-def convertir_imagen_a_jpg(archivo_subido) -> bytes:
-    if not PIL_AVAILABLE or archivo_subido is None:
-        return b""
-    try:
-        im = Image.open(archivo_subido)
-        if im.mode in ("RGBA", "P", "LA"):
-            fondo = Image.new("RGB", im.size, (5, 13, 18))
-            if im.mode == "P":
-                im = im.convert("RGBA")
-            fondo.paste(im, mask=im.split()[-1] if im.mode == "RGBA" else None)
-            im = fondo
-        else:
-            im = im.convert("RGB")
-        out = io.BytesIO()
-        im.save(out, format="JPEG", quality=92)
-        return out.getvalue()
-    except Exception:
-        return b""
-
-
-def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -> str:
-    return (
-        f'<svg width="{size}" height="{size}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">'
-        f'<circle cx="40" cy="40" r="35" fill="none" stroke="{color_primario}" stroke-width="2" stroke-dasharray="6 4"/>'
-        f'<circle cx="40" cy="40" r="27" fill="none" stroke="{color_acento}" stroke-width="1.6"/>'
-        f'<polygon points="20,27 60,27 40,62" fill="none" stroke="{color_primario}" stroke-width="3" stroke-linejoin="round"/>'
-        f'<polygon points="27,31 53,31 40,54" fill="{color_primario}" opacity="0.24"/>'
-        f'<circle cx="40" cy="37" r="4.5" fill="{color_acento}"/>'
-        f'</svg>'
-    )
-
-
-def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento: str, bg_color: str):
-    ahora = hora_chile()
-    logo_svg = construir_logo_svg(color_primario, color_acento, size=62)
-    nombre_n = etiqueta_nucleo(nucleo)
-    html_cabecera = (
-        f'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;'
-        f'background:{bg_color};border-left:5px solid {color_primario};border-right:5px solid {color_acento};'
-        f'border-radius:10px;padding:12px 16px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;">'
-        f'<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 340px;">'
-        f'{logo_svg}'
-        f'<div style="min-width:0;">'
-        f'<div style="font-size:1.25rem;letter-spacing:1px;color:{color_primario};font-weight:900;line-height:1.2;white-space:nowrap;">IA AUTÓNOMO • {nombre_n}</div>'
-        f'<div style="font-size:0.8rem;color:{color_acento};margin-top:3px;letter-spacing:1px;">BUIN, CHILE</div>'
-        f'</div></div>'
-        f'<div style="text-align:right;flex:0 0 auto;">'
-        f'<div id="segundero-buin" style="font-size:1.25rem;font-weight:bold;color:{color_primario};letter-spacing:1px;white-space:nowrap;">'
-        f'{ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>'
-        f'<div style="font-size:0.72rem;color:{color_acento};">SEGUNDERO ACTIVO</div>'
-        f'</div></div>'
-        "<script>(function(){try{"
-        'const el=document.getElementById("segundero-buin");'
-        "if(!el)return;"
-        "function pad(n){return String(n).padStart(2,'0');}"
-        "function tick(){"
-        "const now=new Date();"
-        "const utcMs=now.getTime()+(now.getTimezoneOffset()*60000);"
-        "const cl=new Date(utcMs-(3*3600000));"
-        "el.textContent=pad(cl.getDate())+'/'+pad(cl.getMonth()+1)+'/'+cl.getFullYear()+' '+pad(cl.getHours())+':'+pad(cl.getMinutes())+':'+pad(cl.getSeconds());"
-        "}"
-        "if(window.__iaAutonomoSegTimer)clearInterval(window.__iaAutonomoSegTimer);"
-        "tick();"
-        "window.__iaAutonomoSegTimer=setInterval(tick,1000);"
-        "}catch(e){}})();</script>"
-    )
-    try:
-        components.html(html_cabecera, height=102)
-    except Exception:
-        st.markdown(
-            f'<div class="cabecera-fallback">{logo_svg} <span style="font-size:1.25rem;font-weight:900;">IA AUTÓNOMO • {nombre_n}</span> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
-            unsafe_allow_html=True,
-        )
-
-
-def construir_reporte_txt(ind: dict, cl: dict) -> str:
-    misiones = obtener_misiones()
-    recuerdos = leer_recuerdos(20)
-    notas = st.session_state.get("notas", [])
-    lineas = [
-        f"REPORTE IA AUTONOMO // NUCLEO {etiqueta_nucleo(st.session_state.nucleo)}",
-        f"NODO: BUIN, CHILE ({BUIN_LAT}, {BUIN_LON})",
-        f"FECHA/HORA: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}",
-        f"DOLAR: {fmt_clp(ind['dolar'])} | EURO: {fmt_clp(ind['euro'])} | UF: {fmt_clp(ind['uf'])}",
-        f"CLIMA BUIN: {cl.get('temp_c', 'N/D')} C - {cl.get('condicion', 'N/D')}",
-        "",
-        "MISIONES:",
-    ]
-    lineas.extend([f"- #{mid}: {tarea} [{estado}]" for mid, tarea, estado in misiones] or ["- Ninguna"])
-    lineas.append("\nNOTAS:")
-    lineas.extend([f"- {n}" for n in notas] or ["- Ninguna"])
-    lineas.append("\nMEMORIA:")
-    lineas.extend([f"- {r}" for r in recuerdos] or ["- Ninguna"])
-    return "\n".join(lineas)
-
-
-def generar_pdf_bytes(texto: str) -> bytes:
-    def esc(s: str) -> str:
-        s_lat = s.encode("latin-1", "replace").decode("latin-1")
-        return s_lat.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-
-    lineas = []
-    for ln in (texto or "REPORTE IA AUTONOMO").splitlines():
-        if len(ln) <= 84:
-            lineas.append(ln)
-        else:
-            for i in range(0, len(ln), 84):
-                lineas.append(ln[i:i + 84])
-    lineas = lineas[:48]
-
-    ops = ["BT", "/F1 10 Tf", "40 755 Td", "14 TL"]
-    for idx, ln in enumerate(lineas):
-        ops.append(f"({esc(ln)}) Tj" if idx == 0 else f"T* ({esc(ln)}) Tj")
-    ops.append("ET")
-    stream = "\n".join(ops).encode("latin-1")
-
-    objs = [
-        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
-        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n",
-        f"5 0 obj\n<< /Length {len(stream)} >>\nstream\n".encode("latin-1") + stream + b"\nendstream\nendobj\n",
-    ]
-    buf = io.BytesIO()
-    buf.write(b"%PDF-1.4\n")
-    offsets = [0]
-    for obj in objs:
-        offsets.append(buf.tell())
-        buf.write(obj)
-    xref = buf.tell()
-    buf.write(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("latin-1"))
-    for off in offsets[1:]:
-        buf.write(f"{off:010d} 00000 n \n".encode("latin-1"))
-    buf.write(f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode("latin-1"))
-    return buf.getvalue()
-
-
-tema_cfg = TEMAS.get(st.session_state.tema, TEMAS["ESMERALDA TÁCTICO"])
-C_PRI = tema_cfg["primary"]
-C_ACC = tema_cfg["accent"]
-C_BG = tema_cfg["bg"]
-C_CARD = tema_cfg["card"]
-C_BTXT = tema_cfg["btn_text"]
-
-st.markdown(
-    f"""
-    <style>
-    .stApp {{
-        background-color: {C_BG};
-        color: {C_PRI};
-        font-family: monospace;
-    }}
-    section[data-testid="stSidebar"] {{
-        border-right: 3px solid {C_PRI};
-    }}
-    section[data-testid="stSidebar"] .stButton > button {{
-        border: 1px solid {C_PRI} !important;
-        background-color: {C_CARD} !important;
-        color: {C_PRI} !important;
-        font-weight: 700 !important;
-        border-radius: 8px !important;
-    }}
-    section[data-testid="stSidebar"] .stButton > button:hover {{
-        background-color: {C_PRI} !important;
-        color: {C_BTXT} !important;
-    }}
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] {{
-        border-left: 4px solid {C_PRI} !important;
-        border-right: 4px solid {C_ACC} !important;
-        border-top: 1px solid {C_PRI}66 !important;
-        border-bottom: 1px solid {C_ACC}66 !important;
-        background-color: {C_CARD} !important;
-        border-radius: 8px !important;
-        margin-bottom: 8px !important;
-    }}
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary,
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary span,
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary p {{
-        color: {C_PRI} !important;
-        font-weight: 700 !important;
-    }}
-    section[data-testid="stSidebar"] label,
-    section[data-testid="stSidebar"] label p {{
-        color: {C_ACC} !important;
-        font-weight: 600 !important;
-    }}
-    .login-box {{
-        max-width: 460px;
-        margin: 24px auto 14px auto;
-        text-align: center;
-        border-left: 4px solid {C_PRI};
-        border-right: 4px solid {C_ACC};
-        border-top: 1px solid {C_PRI}55;
-        border-bottom: 1px solid {C_ACC}55;
-        background: {C_CARD};
-        padding: 18px 20px;
-        border-radius: 10px;
-    }}
-    .login-logo {{
-        display: flex;
-        justify-content: center;
-        margin-bottom: 8px;
-    }}
-    div[data-testid="stForm"] {{
-        max-width: 460px !important;
-        margin: 0 auto !important;
-        text-align: center !important;
-    }}
-    div[data-testid="stForm"] label,
-    div[data-testid="stForm"] label p {{
-        text-align: center !important;
-        width: 100% !important;
-        color: {C_ACC} !important;
-    }}
-    div[data-testid="stForm"] input {{
-        text-align: center !important;
-    }}
-    .main .block-container {{
-        border-left: 3px solid {C_PRI};
-        border-right: 3px solid {C_ACC};
-        border-radius: 10px;
-    }}
-    .econ-box {{
-        border-left: 4px solid {C_PRI};
-        border-right: 4px solid {C_ACC};
-        border-top: 1px solid {C_PRI}55;
-        border-bottom: 1px solid {C_ACC}55;
-        background: {C_CARD};
-        border-radius: 8px;
-        padding: 8px 12px;
-        margin-bottom: 8px;
-    }}
-    .logo-sidebar {{
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 6px 0 10px 0;
-    }}
-    .link-btn {{
-        display: block;
-        text-align: center;
-        background: {C_PRI};
-        color: {C_BTXT} !important;
-        font-weight: bold;
-        padding: 6px 10px;
-        border-radius: 5px;
-        margin: 4px 0;
-        text-decoration: none;
-        font-size: 0.78rem;
-    }}
-    .cabecera-fallback {{
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        border-left: 4px solid {C_PRI};
-        border-right: 4px solid {C_ACC};
-        padding: 8px 12px;
-        border-radius: 8px;
-        margin-bottom: 10px;
-    }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-if not st.session_state.autorizado:
-    st.markdown(
-        f'<div class="login-box">'
-        f'<div class="login-logo">{construir_logo_svg(C_PRI, C_ACC, size=56)}</div>'
-        f'<div style="font-size:1.3rem;font-weight:900;color:{C_PRI};">IA AUTÓNOMO • J.A.R.V.I.S.</div>'
-        f'<div style="color:{C_ACC};font-size:0.82rem;margin-top:4px;">ACCESO RESTRINGIDO</div>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-    _, col_mid, _ = st.columns([1, 2, 1])
-    with col_mid:
-        with st.form("login_pin"):
-            pin = st.text_input("PIN Secreto", type="password", placeholder="••••")
-            if st.form_submit_button("Desbloquear Sistema", use_container_width=True):
-                if pin.strip() == PIN_SECRETO:
-                    st.session_state.autorizado = True
-                    ini = saludo_nucleo(st.session_state.nucleo, st.session_state.idioma)
-                    st.session_state.chat = [{"role": "assistant", "content": ini}]
-                    registrar_evento("Sistema desbloqueado")
-                    programar_voz(ini)
-                    st.rerun()
-                else:
-                    st.error("PIN incorrecto.")
-    reproducir_voz_pendiente()
-else:
-    indicadores = obtener_indicadores()
-    clima = obtener_clima()
-
-    with st.sidebar:
-        st.markdown(
-            f'<div class="logo-sidebar">{construir_logo_svg(C_PRI, C_ACC, size=68)}</div>',
-            unsafe_allow_html=True,
-        )
-        if st.button("🧹 Limpiar Chat", use_container_width=True):
-            st.session_state.chat = [
-                {"role": "assistant", "content": saludo_nucleo(st.session_state.nucleo, st.session_state.idioma)}
-            ]
-            st.session_state.pendiente_voz = None
-            registrar_evento("Chat limpiado")
-            st.rerun()
-
-        if st.button("🔒 Bloquear", use_container_width=True):
-            st.session_state.autorizado = False
-            registrar_evento("Sistema bloqueado")
-            st.rerun()
-
-        st.session_state.voz_activa = st.checkbox(
-            "🔊 Voz activa",
-            value=bool(st.session_state.voz_activa),
-        )
-
-        nuevo_nucleo = st.selectbox(
-            "Núcleo activo",
-            NUCLEOS,
-            index=NUCLEOS.index(st.session_state.nucleo) if st.session_state.nucleo in NUCLEOS else 0,
-        )
-        if nuevo_nucleo != st.session_state.nucleo:
-            st.session_state.nucleo = nuevo_nucleo
-            sal = saludo_nucleo(nuevo_nucleo, st.session_state.idioma)
-            st.session_state.chat.append({"role": "assistant", "content": sal})
-            registrar_evento(f"Núcleo: {nuevo_nucleo}")
-            programar_voz(sal)
-            st.rerun()
-
-        nuevo_idioma = st.selectbox(
-            "Idioma",
-            list(IDIOMAS.keys()),
-            index=list(IDIOMAS.keys()).index(st.session_state.idioma) if st.session_state.idioma in IDIOMAS else 0,
-        )
-        if nuevo_idioma != st.session_state.idioma:
-            st.session_state.idioma = nuevo_idioma
-            registrar_evento(f"Idioma: {nuevo_idioma}")
-            st.rerun()
-
-        nuevo_tema = st.selectbox(
-            "Tema visual",
-            list(TEMAS.keys()),
-            index=list(TEMAS.keys()).index(st.session_state.tema) if st.session_state.tema in TEMAS else 0,
-        )
-        if nuevo_tema != st.session_state.tema:
-            st.session_state.tema = nuevo_tema
-            registrar_evento(f"Tema: {nuevo_tema}")
-            st.rerun()
-
-        with st.expander("🌐 Globo Orbital Buin"):
-            renderizar_globo_orbital(st.session_state.capa_radar, color_main=C_PRI)
-
-        with st.expander("🛰️ Radar y Capas"):
-            capas = ["SATELITAL // BUIN", "METEOROLOGÍA // OPEN-METEO", "FINANZAS // MINDICADOR"]
-            capa_sel = st.selectbox(
-                "Capa activa",
-                capas,
-                index=capas.index(st.session_state.capa_radar) if st.session_state.capa_radar in capas else 0,
-            )
-            if capa_sel != st.session_state.capa_radar:
-                st.session_state.capa_radar = capa_sel
-                registrar_evento(f"Capa: {capa_sel}")
-                st.rerun()
-            st.markdown(
-                '<a class="link-btn" href="https://osirisai.live/" target="_blank">🌐 osirisai.live</a>'
-                '<a class="link-btn" href="https://finviz.com/" target="_blank">📈 Finviz</a>'
-                '<a class="link-btn" href="https://www.nasdaq.com/" target="_blank">📊 Nasdaq</a>'
-                '<a class="link-btn" href="https://mindicador.cl/" target="_blank">🇨🇱 Mindicador</a>',
-                unsafe_allow_html=True,
-            )
-
-        with st.expander("🌙 Cámara Nocturna"):
-            modos_cam = ["VISIÓN NOCTURNA", "INFRARROJO TÁCTICO"]
-            cam_sel = st.selectbox(
-                "Modo visor",
-                modos_cam,
-                index=modos_cam.index(st.session_state.modo_camara) if st.session_state.modo_camara in modos_cam else 0,
-            )
-            if cam_sel != st.session_state.modo_camara:
-                st.session_state.modo_camara = cam_sel
-                st.rerun()
-            renderizar_camara_nocturna(st.session_state.modo_camara, color_tema=C_PRI)
-
-        with st.expander("💱 Conversor CLP / Divisas"):
-            monto = st.number_input("Monto", min_value=0.0, value=100.0, step=10.0)
-            par = st.selectbox("Par", ["USD → CLP", "EUR → CLP", "UF → CLP", "CLP → USD", "CLP → UF"])
-            if par == "USD → CLP":
-                st.write(f"**Resultado:** {fmt_clp(monto * indicadores['dolar'])}")
-            elif par == "EUR → CLP":
-                st.write(f"**Resultado:** {fmt_clp(monto * indicadores['euro'])}")
-            elif par == "UF → CLP":
-                st.write(f"**Resultado:** {fmt_clp(monto * indicadores['uf'])}")
-            elif par == "CLP → USD":
-                st.write(f"**Resultado:** US$ {(monto / indicadores['dolar']) if indicadores['dolar'] else 0:,.2f}")
-            else:
-                st.write(f"**Resultado:** {(monto / indicadores['uf']) if indicadores['uf'] else 0:,.4f} UF")
-
-        with st.expander("🧮 Calculadora Táctil"):
-            ca1, ca2 = st.columns(2)
-            num_a = ca1.number_input("Valor A", value=0.0, step=1.0, format="%.2f", key="calc_a")
-            num_b = ca2.number_input("Valor B", value=0.0, step=1.0, format="%.2f", key="calc_b")
-            op_calc = st.selectbox("Operación", ["+", "-", "×", "÷", "^"], key="calc_op")
-            if st.button("⚡ Calcular", use_container_width=True, key="btn_calc_tactil"):
-                if op_calc == "+":
-                    res_c = num_a + num_b
-                elif op_calc == "-":
-                    res_c = num_a - num_b
-                elif op_calc == "×":
-                    res_c = num_a * num_b
-                elif op_calc == "÷":
-                    res_c = "Error: div/0" if num_b == 0 else num_a / num_b
-                else:
-                    res_c = num_a ** num_b
-                st.write(f"**Resultado:** `{res_c}`")
-
-        with st.expander("🎯 Misiones"):
-            nueva_m = st.text_input("Nueva misión", placeholder="Ej. Revisar cierre")
-            cm1, cm2 = st.columns(2)
-            if cm1.button("➕ Añadir", use_container_width=True):
-                agregar_mision(nueva_m)
-                st.rerun()
-            if cm2.button("🗑️ Borrar", use_container_width=True):
-                limpiar_misiones()
-                st.rerun()
-            for mid, tarea, estado in obtener_misiones():
-                st.markdown(f"- **#{mid}** {tarea} *({estado})*")
-
-        with st.expander("📝 Notas Rápidas"):
-            nota_in = st.text_input("Nota", placeholder="Escribe un apunte...")
-            cn1, cn2 = st.columns(2)
-            if cn1.button("💾 Guardar", use_container_width=True):
-                if nota_in.strip():
-                    st.session_state.notas.append(nota_in.strip())
-                    registrar_evento(f"Nota: {nota_in.strip()}")
-                    st.rerun()
-            if cn2.button("🧹 Limpiar", use_container_width=True):
-                st.session_state.notas = []
-                st.rerun()
-            for idx, n in enumerate(st.session_state.notas[-6:], 1):
-                st.markdown(f"- **{idx}.** {n}")
-
-        with st.expander("🧠 Memoria"):
-            for r in leer_recuerdos(6):
-                st.markdown(f"- {r}")
-            if st.button("🧹 Borrar Memoria", use_container_width=True):
-                borrar_recuerdos()
-                st.rerun()
-
-        with st.expander("📰 Noticias"):
-            q_news = st.text_input("Buscar tema", value="Chile tecnología", key="q_news_sb")
-            if st.button("🔍 Buscar", use_container_width=True):
-                st.session_state.noticias = obtener_noticias(q_news, limite=4)
-            if not st.session_state.noticias:
-                st.session_state.noticias = obtener_noticias("Chile tecnología", limite=4)
-            for it in st.session_state.noticias[:4]:
-                st.markdown(f"- [{it['titulo']}]({it['link']})")
-
-        with st.expander("⏰ Alertas y Recordatorios"):
-            st.session_state.alerta_dolar = st.number_input("Alerta Dólar > (CLP)", min_value=0.0, value=float(st.session_state.alerta_dolar), step=5.0)
-            st.session_state.alerta_uf = st.number_input("Alerta UF > (CLP)", min_value=0.0, value=float(st.session_state.alerta_uf), step=100.0)
-            st.session_state.recordatorio_hora = st.text_input("Hora recordatorio (HH:MM)", value=st.session_state.recordatorio_hora, placeholder="18:30")
-            st.session_state.recordatorio_msg = st.text_input("Aviso", value=st.session_state.recordatorio_msg, placeholder="Revisar cierre")
-
-        with st.expander("📥 Exportar"):
-            stamp = hora_chile().strftime("%Y%m%d_%H%M%S")
-            rep = construir_reporte_txt(indicadores, clima)
-            st.download_button("⬇️ Descargar TXT", data=rep.encode("utf-8"), file_name=f"ia_autonomo_{stamp}.txt", mime="text/plain", use_container_width=True)
-            st.download_button("⬇️ Descargar PDF", data=generar_pdf_bytes(rep), file_name=f"ia_autonomo_{stamp}.pdf", mime="application/pdf", use_container_width=True)
-            img_conv_up = st.file_uploader("Convertir imagen a JPG:", type=["png", "jpg", "jpeg", "webp"], key="up_jpg_sb")
-            if img_conv_up is not None:
-                jpg_bytes = convertir_imagen_a_jpg(img_conv_up)
-                if jpg_bytes:
-                    st.download_button("⬇️ Descargar JPG", data=jpg_bytes, file_name=f"ia_img_{stamp}.jpg", mime="image/jpeg", use_container_width=True)
-            respaldo_json = json.dumps(
-                {
-                    "nodo": "Buin, Chile",
-                    "nucleo": st.session_state.nucleo,
-                    "idioma": st.session_state.idioma,
-                    "tema": st.session_state.tema,
-                    "indicadores": indicadores,
-                    "clima": clima,
-                    "misiones": obtener_misiones(),
-                    "notas": st.session_state.notas,
-                    "memoria": leer_recuerdos(50),
-                },
-                ensure_ascii=False,
-                indent=2,
-            ).encode("utf-8")
-            st.download_button("⬇️ Respaldo JSON", data=respaldo_json, file_name=f"ia_backup_{stamp}.json", mime="application/json", use_container_width=True)
-
-        with st.expander("📜 Bitácora"):
-            for ev in reversed(st.session_state.bitacora[-8:]):
-                st.caption(ev)
-
-    renderizar_cabecera_segundero(st.session_state.nucleo, C_PRI, C_ACC, C_BG)
-
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        st.markdown(f'<div class="econ-box"><small>DÓLAR</small><br><b>{fmt_clp(indicadores["dolar"])}</b></div>', unsafe_allow_html=True)
-    with c2:
-        st.markdown(f'<div class="econ-box"><small>EURO</small><br><b>{fmt_clp(indicadores["euro"])}</b></div>', unsafe_allow_html=True)
-    with c3:
-        st.markdown(f'<div class="econ-box"><small>UF</small><br><b>{fmt_clp(indicadores["uf"])}</b></div>', unsafe_allow_html=True)
-    with c4:
-        t_lbl = f"{clima['temp_c']}°C • {clima['condicion']}" if clima.get("temp_c") is not None else clima["condicion"]
-        st.markdown(f'<div class="econ-box"><small>CLIMA BUIN</small><br><b>{t_lbl}</b></div>', unsafe_allow_html=True)
-
-    if st.session_state.alerta_dolar > 0 and indicadores["dolar"] >= st.session_state.alerta_dolar:
-        st.warning(f"⚠️ Alerta Dólar: {fmt_clp(indicadores['dolar'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_dolar)}.")
-    if st.session_state.alerta_uf > 0 and indicadores["uf"] >= st.session_state.alerta_uf:
-        st.warning(f"⚠️ Alerta UF: {fmt_clp(indicadores['uf'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_uf)}.")
-    hm_now = hora_chile().strftime("%H:%M")
-    if st.session_state.recordatorio_hora and st.session_state.recordatorio_hora == hm_now:
-        st.info(f"⏰ Recordatorio ({hm_now}): {st.session_state.recordatorio_msg or 'Aviso programado en Buin'}")
-
-    renderizar_microfono_voz(color_main=C_PRI, btn_text=C_BTXT)
-
-    if not st.session_state.chat:
-        st.session_state.chat.append(
-            {"role": "assistant", "content": saludo_nucleo(st.session_state.nucleo, st.session_state.idioma)}
-        )
-
-    for msg in st.session_state.chat:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
-    entrada = st.chat_input("Escribe tu orden o conversa con el núcleo activo...")
-    if entrada:
-        st.session_state.chat.append({"role": "user", "content": entrada})
-        resp = generar_respuesta(st.session_state.nucleo, entrada, st.session_state.idioma)
-        st.session_state.chat.append({"role": "assistant", "content": resp})
-        programar_voz(resp)
-        st.rerun()
-
-    reproducir_voz_pendiente()
+        'if(camActiva&&v&&
