@@ -254,7 +254,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.5", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.6", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -329,7 +329,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.5"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.6"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -636,6 +636,42 @@ def reproducir_voz_pendiente():
         pass
 
 
+def renderizar_reloj_vivo(color_primario: str, color_acento: str):
+    ahora = hora_chile()
+    fecha_init = ahora.strftime("%d/%m/%Y")
+    hora_init = ahora.strftime("%H:%M:%S")
+    js_reloj = f"""
+    <div style="text-align:right;font-family:'Consolas','Courier New',monospace;font-weight:bold;line-height:1.25;">
+        <div id="titan-fecha-vivo" style="font-size:0.86rem;color:{color_primario};">{fecha_init}</div>
+        <div id="titan-hora-vivo" style="font-size:1.05rem;color:{color_acento};letter-spacing:0.05em;">{hora_init}</div>
+    </div>
+    <script>
+    (function() {{
+        function pad(n) {{ return n < 10 ? '0' + n : '' + n; }}
+        function tick() {{
+            try {{
+                const now = new Date();
+                const chileMs = now.getTime() + (now.getTimezoneOffset() * 60000) + (-3 * 3600000);
+                const c = new Date(chileMs);
+                const fEl = document.getElementById('titan-fecha-vivo');
+                const hEl = document.getElementById('titan-hora-vivo');
+                if (fEl) {{
+                    fEl.textContent = pad(c.getDate()) + '/' + pad(c.getMonth() + 1) + '/' + c.getFullYear();
+                }}
+                if (hEl) {{
+                    hEl.textContent = pad(c.getHours()) + ':' + pad(c.getMinutes()) + ':' + pad(c.getSeconds());
+                }}
+            }} catch (e) {{}}
+        }}
+        tick();
+        if (window.__titanClockInterval) clearInterval(window.__titanClockInterval);
+        window.__titanClockInterval = setInterval(tick, 1000);
+    }})();
+    </script>
+    """
+    components.html(js_reloj, height=44)
+
+
 def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -> str:
     return (
         f'<svg width="{size}" height="{size}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">'
@@ -864,13 +900,10 @@ else:
         f'<div><div style="font-size:1.18rem;font-weight:900;color:{C_PRI};letter-spacing:0.05em;">TITAN OS • PROMETHEUS</div>'
         f'<div style="font-size:0.78rem;color:{C_ACC};">NODO BUIN, CHILE • MODO: {st.session_state.nucleo}</div>'
         f'<div class="status-pill">{estado_motor}</div></div></div>'
-        f'<div style="text-align:right;font-size:0.88rem;color:{C_PRI};font-weight:bold;">'
-        f'<div>{hora_chile().strftime("%d/%m/%Y")}</div>'
-        f'<div style="color:{C_ACC};font-size:1.05rem;">{hora_chile().strftime("%H:%M:%S")}</div>'
-        f'</div>'
         f'</div>',
         unsafe_allow_html=True,
     )
+    renderizar_reloj_vivo(C_PRI, C_ACC)
 
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown(f'<div class="kpi-hud"><small>DÓLAR</small><br><b>{fmt_clp(indicadores["dolar"])}</b></div>', unsafe_allow_html=True)
