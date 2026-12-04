@@ -1,5 +1,6 @@
 import datetime
 import io
+import json
 import math
 import os
 import random
@@ -18,6 +19,14 @@ try:
 except Exception:
     Groq = None
     GROQ_AVAILABLE = False
+
+try:
+    from PIL import Image, ImageDraw
+    PIL_AVAILABLE = True
+except Exception:
+    Image = None
+    ImageDraw = None
+    PIL_AVAILABLE = False
 
 st.set_page_config(
     page_title="IA AUTÓNOMO // NODO BUIN",
@@ -77,6 +86,12 @@ st.session_state.setdefault("autorizado", False)
 st.session_state.setdefault("nucleo", "JARVIS")
 st.session_state.setdefault("idioma", "Español (es-CL)")
 st.session_state.setdefault("tema", "ESMERALDA TÁCTICO")
+st.session_state.setdefault("voz_activa", True)
+st.session_state.setdefault("pendiente_voz", None)
+st.session_state.setdefault("capa_radar", "SATELITAL // BUIN")
+st.session_state.setdefault("modo_camara", "VISIÓN NOCTURNA")
+st.session_state.setdefault("panel_nota_voz", False)
+st.session_state.setdefault("borrador_nota_voz", "")
 st.session_state.setdefault("chat", [])
 st.session_state.setdefault("notas", [])
 st.session_state.setdefault("bitacora", [])
@@ -230,7 +245,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.2", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.3", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -301,7 +316,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.2"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.3"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -456,442 +471,109 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
     return f"{pref}Recibido, jefa: **{raw}**. Si quieres un cálculo, el clima de Buin, divisas, noticias o guardar algo con *'recuerda ...'*, pídelo nomás."
 
 
-def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -> str:
-    return (
-        f'<svg width="{size}" height="{size}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">'
-        f'<circle cx="40" cy="40" r="35" fill="none" stroke="{color_primario}" stroke-width="2" stroke-dasharray="6 4"/>'
-        f'<circle cx="40" cy="40" r="27" fill="none" stroke="{color_acento}" stroke-width="1.6"/>'
-        f'<polygon points="20,27 60,27 40,62" fill="none" stroke="{color_primario}" stroke-width="3" stroke-linejoin="round"/>'
-        f'<polygon points="27,31 53,31 40,54" fill="{color_primario}" opacity="0.24"/>'
-        f'<circle cx="40" cy="37" r="4.5" fill="{color_acento}"/>'
-        f'</svg>'
-    )
+def limpiar_texto_para_voz(texto: str) -> str:
+    limpio = re.sub(r"^\[[^\]]+\]\s*", "", texto or "")
+    limpio = re.sub(r"\[[^\]]+\]\([^)]+\)", " enlace ", limpio)
+    limpio = re.sub(r"https?://\S+", " enlace ", limpio)
+    limpio = re.sub(r"[*_`#>\[\]|]+", " ", limpio)
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    return limpio[:750]
 
 
-def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento: str, bg_color: str):
-    ahora = hora_chile()
-    logo_svg = construir_logo_svg(color_primario, color_acento, size=62)
-    nombre_n = etiqueta_nucleo(nucleo)
-    html_cabecera = (
-        f'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;'
-        f'background:{bg_color};border-left:5px solid {color_primario};border-right:5px solid {color_acento};'
-        f'border-radius:10px;padding:12px 16px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;">'
-        f'<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 340px;">'
-        f'{logo_svg}'
-        f'<div style="min-width:0;">'
-        f'<div style="font-size:1.25rem;letter-spacing:1px;color:{color_primario};font-weight:900;line-height:1.2;white-space:nowrap;">IA AUTÓNOMO • {nombre_n}</div>'
-        f'<div style="font-size:0.8rem;color:{color_acento};margin-top:3px;letter-spacing:1px;">BUIN, CHILE</div>'
-        f'</div></div>'
-        f'<div style="text-align:right;flex:0 0 auto;">'
-        f'<div id="segundero-buin" style="font-size:1.25rem;font-weight:bold;color:{color_primario};letter-spacing:1px;white-space:nowrap;">'
-        f'{ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>'
-        f'<div style="font-size:0.72rem;color:{color_acento};">SEGUNDERO ACTIVO</div>'
-        f'</div></div>'
-        "<script>(function(){try{"
-        'const el=document.getElementById("segundero-buin");'
-        "if(!el)return;"
-        "function pad(n){return String(n).padStart(2,'0');}"
-        "function tick(){"
-        "const now=new Date();"
-        "const utcMs=now.getTime()+(now.getTimezoneOffset()*60000);"
-        "const cl=new Date(utcMs-(3*3600000));"
-        "el.textContent=pad(cl.getDate())+'/'+pad(cl.getMonth()+1)+'/'+cl.getFullYear()+' '+pad(cl.getHours())+':'+pad(cl.getMinutes())+':'+pad(cl.getSeconds());"
-        "}"
-        "if(window.__iaAutonomoSegTimer)clearInterval(window.__iaAutonomoSegTimer);"
-        "tick();"
-        "window.__iaAutonomoSegTimer=setInterval(tick,1000);"
+def programar_voz(texto: str):
+    if st.session_state.get("voz_activa", True):
+        code = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
+        limpio = limpiar_texto_para_voz(texto)
+        if limpio:
+            st.session_state["pendiente_voz"] = {"texto": limpio, "idioma": code}
+
+
+def reproducir_voz_pendiente():
+    pendiente = st.session_state.get("pendiente_voz")
+    if not pendiente or not st.session_state.get("voz_activa", True):
+        return
+    st.session_state["pendiente_voz"] = None
+    txt_json = json.dumps(pendiente["texto"])
+    lang = pendiente["idioma"]
+    lang_prefix = lang.split("-")[0]
+    js_voz = (
+        "<script>(function(){try{if(!('speechSynthesis' in window))return;"
+        "window.speechSynthesis.cancel();"
+        "function elegirVoz(voices){"
+        "if(!voices||!voices.length)return null;"
+        f"const exactas=voices.filter(v=>new RegExp('^{lang}','i').test(v.lang||''));"
+        f"const familia=voices.filter(v=>new RegExp('^{lang_prefix}(-|_|$)','i').test(v.lang||''));"
+        "const pool=exactas.length?exactas:(familia.length?familia:voices);"
+        "return pool.find(v=>/jorge|diego|carlos|enrique|pablo|mateo|alonso|raul|daniel|david|thomas|pierre|lucas|marco|male|hombre|man/i.test(v.name||''))||pool[0]||voices[0];}"
+        "function hablar(){"
+        "window.speechSynthesis.cancel();"
+        f"const u=new SpeechSynthesisUtterance({txt_json});"
+        f"u.lang={json.dumps(lang)};u.rate=1.0;u.pitch=0.92;"
+        "const v=elegirVoz(window.speechSynthesis.getVoices());if(v)u.voice=v;"
+        "window.speechSynthesis.speak(u);}"
+        "if(window.speechSynthesis.getVoices().length){hablar();}"
+        "else{window.speechSynthesis.onvoiceschanged=function(){window.speechSynthesis.onvoiceschanged=null;hablar();};"
+        "setTimeout(hablar,150);}"
         "}catch(e){}})();</script>"
     )
     try:
-        components.html(html_cabecera, height=102)
+        components.html(js_voz, height=1)
     except Exception:
-        st.markdown(
-            f'<div class="cabecera-fallback">{logo_svg} <span style="font-size:1.25rem;font-weight:900;">IA AUTÓNOMO • {nombre_n}</span> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
-            unsafe_allow_html=True,
+        pass
+
+
+def transcribir_audio_con_groq(archivo_audio, etiquetar_hablantes=False) -> str:
+    if cliente_groq is None or archivo_audio is None:
+        return ""
+    try:
+        raw_bytes = archivo_audio.getvalue()
+        nombre = getattr(archivo_audio, "name", "nota_voz.wav")
+        tr = cliente_groq.audio.transcriptions.create(
+            file=(nombre, raw_bytes),
+            model="whisper-large-v3",
+            response_format="text",
         )
-
-
-def construir_reporte_txt(ind: dict, cl: dict) -> str:
-    misiones = obtener_misiones()
-    recuerdos = leer_recuerdos(20)
-    notas = st.session_state.get("notas", [])
-    lineas = [
-        f"REPORTE IA AUTONOMO // NUCLEO {etiqueta_nucleo(st.session_state.nucleo)}",
-        f"NODO: BUIN, CHILE ({BUIN_LAT}, {BUIN_LON})",
-        f"FECHA/HORA: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}",
-        f"DOLAR: {fmt_clp(ind['dolar'])} | EURO: {fmt_clp(ind['euro'])} | UF: {fmt_clp(ind['uf'])}",
-        f"CLIMA BUIN: {cl.get('temp_c', 'N/D')} C - {cl.get('condicion', 'N/D')}",
-        "",
-        "MISIONES:",
-    ]
-    lineas.extend([f"- #{mid}: {tarea} [{estado}]" for mid, tarea, estado in misiones] or ["- Ninguna"])
-    lineas.append("\nNOTAS:")
-    lineas.extend([f"- {n}" for n in notas] or ["- Ninguna"])
-    lineas.append("\nMEMORIA:")
-    lineas.extend([f"- {r}" for r in recuerdos] or ["- Ninguna"])
-    return "\n".join(lineas)
-
-
-def generar_pdf_bytes(texto: str) -> bytes:
-    def esc(s: str) -> str:
-        s_lat = s.encode("latin-1", "replace").decode("latin-1")
-        return s_lat.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-
-    lineas = []
-    for ln in (texto or "REPORTE IA AUTONOMO").splitlines():
-        if len(ln) <= 84:
-            lineas.append(ln)
-        else:
-            for i in range(0, len(ln), 84):
-                lineas.append(ln[i:i + 84])
-    lineas = lineas[:48]
-
-    ops = ["BT", "/F1 10 Tf", "40 755 Td", "14 TL"]
-    for idx, ln in enumerate(lineas):
-        ops.append(f"({esc(ln)}) Tj" if idx == 0 else f"T* ({esc(ln)}) Tj")
-    ops.append("ET")
-    stream = "\n".join(ops).encode("latin-1")
-
-    objs = [
-        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
-        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n",
-        f"5 0 obj\n<< /Length {len(stream)} >>\nstream\n".encode("latin-1") + stream + b"\nendstream\nendobj\n",
-    ]
-    buf = io.BytesIO()
-    buf.write(b"%PDF-1.4\n")
-    offsets = [0]
-    for obj in objs:
-        offsets.append(buf.tell())
-        buf.write(obj)
-    xref = buf.tell()
-    buf.write(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("latin-1"))
-    for off in offsets[1:]:
-        buf.write(f"{off:010d} 00000 n \n".encode("latin-1"))
-    buf.write(f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode("latin-1"))
-    return buf.getvalue()
-
-
-tema_cfg = TEMAS.get(st.session_state.tema, TEMAS["ESMERALDA TÁCTICO"])
-C_PRI = tema_cfg["primary"]
-C_ACC = tema_cfg["accent"]
-C_BG = tema_cfg["bg"]
-C_CARD = tema_cfg["card"]
-C_BTXT = tema_cfg["btn_text"]
-
-st.markdown(
-    f"""
-    <style>
-    .stApp {{
-        background-color: {C_BG};
-        color: {C_PRI};
-        font-family: monospace;
-    }}
-    section[data-testid="stSidebar"] {{
-        border-right: 3px solid {C_PRI};
-    }}
-    section[data-testid="stSidebar"] .stButton > button {{
-        border: 1px solid {C_PRI} !important;
-        background-color: {C_CARD} !important;
-        color: {C_PRI} !important;
-        font-weight: 700 !important;
-        border-radius: 8px !important;
-    }}
-    section[data-testid="stSidebar"] .stButton > button:hover {{
-        background-color: {C_PRI} !important;
-        color: {C_BTXT} !important;
-    }}
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] {{
-        border-left: 4px solid {C_PRI} !important;
-        border-right: 4px solid {C_ACC} !important;
-        border-top: 1px solid {C_PRI}66 !important;
-        border-bottom: 1px solid {C_ACC}66 !important;
-        background-color: {C_CARD} !important;
-        border-radius: 8px !important;
-        margin-bottom: 8px !important;
-    }}
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary,
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary span,
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary p {{
-        color: {C_PRI} !important;
-        font-weight: 700 !important;
-    }}
-    section[data-testid="stSidebar"] label,
-    section[data-testid="stSidebar"] label p {{
-        color: {C_ACC} !important;
-        font-weight: 600 !important;
-    }}
-    .login-box {{
-        max-width: 460px;
-        margin: 24px auto 14px auto;
-        text-align: center;
-        border-left: 4px solid {C_PRI};
-        border-right: 4px solid {C_ACC};
-        border-top: 1px solid {C_PRI}55;
-        border-bottom: 1px solid {C_ACC}55;
-        background: {C_CARD};
-        padding: 18px 20px;
-        border-radius: 10px;
-    }}
-    .login-logo {{
-        display: flex;
-        justify-content: center;
-        margin-bottom: 8px;
-    }}
-    div[data-testid="stForm"] {{
-        max-width: 460px !important;
-        margin: 0 auto !important;
-        text-align: center !important;
-    }}
-    div[data-testid="stForm"] label,
-    div[data-testid="stForm"] label p {{
-        text-align: center !important;
-        width: 100% !important;
-        color: {C_ACC} !important;
-    }}
-    div[data-testid="stForm"] input {{
-        text-align: center !important;
-    }}
-    .main .block-container {{
-        border-left: 3px solid {C_PRI};
-        border-right: 3px solid {C_ACC};
-        border-radius: 10px;
-    }}
-    .econ-box {{
-        border-left: 4px solid {C_PRI};
-        border-right: 4px solid {C_ACC};
-        border-top: 1px solid {C_PRI}55;
-        border-bottom: 1px solid {C_ACC}55;
-        background: {C_CARD};
-        border-radius: 8px;
-        padding: 8px 12px;
-        margin-bottom: 8px;
-    }}
-    .logo-sidebar {{
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 6px 0 10px 0;
-    }}
-    .link-btn {{
-        display: block;
-        text-align: center;
-        background: {C_PRI};
-        color: {C_BTXT} !important;
-        font-weight: bold;
-        padding: 6px 10px;
-        border-radius: 5px;
-        margin: 4px 0;
-        text-decoration: none;
-        font-size: 0.78rem;
-    }}
-    .cabecera-fallback {{
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        border-left: 4px solid {C_PRI};
-        border-right: 4px solid {C_ACC};
-        padding: 8px 12px;
-        border-radius: 8px;
-        margin-bottom: 10px;
-    }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-if not st.session_state.autorizado:
-    st.markdown(
-        f'<div class="login-box">'
-        f'<div class="login-logo">{construir_logo_svg(C_PRI, C_ACC, size=56)}</div>'
-        f'<div style="font-size:1.3rem;font-weight:900;color:{C_PRI};">IA AUTÓNOMO • J.A.R.V.I.S.</div>'
-        f'<div style="color:{C_ACC};font-size:0.82rem;margin-top:4px;">ACCESO RESTRINGIDO</div>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-    _, col_mid, _ = st.columns([1, 2, 1])
-    with col_mid:
-        with st.form("login_pin"):
-            pin = st.text_input("PIN Secreto", type="password", placeholder="••••")
-            if st.form_submit_button("Desbloquear Sistema", use_container_width=True):
-                if pin.strip() == PIN_SECRETO:
-                    st.session_state.autorizado = True
-                    st.session_state.chat = [
-                        {"role": "assistant", "content": saludo_nucleo(st.session_state.nucleo, st.session_state.idioma)}
-                    ]
-                    registrar_evento("Sistema desbloqueado")
-                    st.rerun()
-                else:
-                    st.error("PIN incorrecto.")
-else:
-    indicadores = obtener_indicadores()
-    clima = obtener_clima()
-
-    with st.sidebar:
-        st.markdown(
-            f'<div class="logo-sidebar">{construir_logo_svg(C_PRI, C_ACC, size=68)}</div>',
-            unsafe_allow_html=True,
-        )
-        if st.button("🧹 Limpiar Chat", use_container_width=True):
-            st.session_state.chat = [
-                {"role": "assistant", "content": saludo_nucleo(st.session_state.nucleo, st.session_state.idioma)}
-            ]
-            registrar_evento("Chat limpiado")
-            st.rerun()
-
-        if st.button("🔒 Bloquear", use_container_width=True):
-            st.session_state.autorizado = False
-            registrar_evento("Sistema bloqueado")
-            st.rerun()
-
-        nuevo_nucleo = st.selectbox(
-            "Núcleo activo",
-            NUCLEOS,
-            index=NUCLEOS.index(st.session_state.nucleo) if st.session_state.nucleo in NUCLEOS else 0,
-        )
-        if nuevo_nucleo != st.session_state.nucleo:
-            st.session_state.nucleo = nuevo_nucleo
-            st.session_state.chat.append(
-                {"role": "assistant", "content": saludo_nucleo(nuevo_nucleo, st.session_state.idioma)}
+        texto = (tr if isinstance(tr, str) else getattr(tr, "text", "") or "").strip()
+        if not texto:
+            return ""
+        if etiquetar_hablantes:
+            sys_fmt = (
+                "Formatea esta transcripción como nota clara. Si hay distintos turnos o hablantes, "
+                "etiquétalos como [Hablante 1] / [Hablante 2] o [Jefa] cuando sea evidente, "
+                "sin inventar nombres ni alterar el sentido."
             )
-            registrar_evento(f"Núcleo: {nuevo_nucleo}")
-            st.rerun()
-
-        nuevo_idioma = st.selectbox(
-            "Idioma",
-            list(IDIOMAS.keys()),
-            index=list(IDIOMAS.keys()).index(st.session_state.idioma) if st.session_state.idioma in IDIOMAS else 0,
-        )
-        if nuevo_idioma != st.session_state.idioma:
-            st.session_state.idioma = nuevo_idioma
-            registrar_evento(f"Idioma: {nuevo_idioma}")
-            st.rerun()
-
-        nuevo_tema = st.selectbox(
-            "Tema visual",
-            list(TEMAS.keys()),
-            index=list(TEMAS.keys()).index(st.session_state.tema) if st.session_state.tema in TEMAS else 0,
-        )
-        if nuevo_tema != st.session_state.tema:
-            st.session_state.tema = nuevo_tema
-            registrar_evento(f"Tema: {nuevo_tema}")
-            st.rerun()
-
-        with st.expander("💱 Conversor CLP / Divisas"):
-            monto = st.number_input("Monto", min_value=0.0, value=100.0, step=10.0)
-            par = st.selectbox("Par", ["USD → CLP", "EUR → CLP", "UF → CLP", "CLP → USD", "CLP → UF"])
-            if par == "USD → CLP":
-                st.write(f"**Resultado:** {fmt_clp(monto * indicadores['dolar'])}")
-            elif par == "EUR → CLP":
-                st.write(f"**Resultado:** {fmt_clp(monto * indicadores['euro'])}")
-            elif par == "UF → CLP":
-                st.write(f"**Resultado:** {fmt_clp(monto * indicadores['uf'])}")
-            elif par == "CLP → USD":
-                st.write(f"**Resultado:** US$ {(monto / indicadores['dolar']) if indicadores['dolar'] else 0:,.2f}")
-            else:
-                st.write(f"**Resultado:** {(monto / indicadores['uf']) if indicadores['uf'] else 0:,.4f} UF")
-
-        with st.expander("🎯 Misiones"):
-            nueva_m = st.text_input("Nueva misión", placeholder="Ej. Revisar cierre")
-            cm1, cm2 = st.columns(2)
-            if cm1.button("➕ Añadir", use_container_width=True):
-                agregar_mision(nueva_m)
-                st.rerun()
-            if cm2.button("🗑️ Borrar", use_container_width=True):
-                limpiar_misiones()
-                st.rerun()
-            for mid, tarea, estado in obtener_misiones():
-                st.markdown(f"- **#{mid}** {tarea} *({estado})*")
-
-        with st.expander("📝 Notas Rápidas"):
-            nota_in = st.text_input("Nota", placeholder="Escribe un apunte...")
-            cn1, cn2 = st.columns(2)
-            if cn1.button("💾 Guardar", use_container_width=True):
-                if nota_in.strip():
-                    st.session_state.notas.append(nota_in.strip())
-                    registrar_evento(f"Nota: {nota_in.strip()}")
-                    st.rerun()
-            if cn2.button("🧹 Limpiar", use_container_width=True):
-                st.session_state.notas = []
-                st.rerun()
-            for idx, n in enumerate(st.session_state.notas[-6:], 1):
-                st.markdown(f"- **{idx}.** {n}")
-
-        with st.expander("🧠 Memoria"):
-            for r in leer_recuerdos(6):
-                st.markdown(f"- {r}")
-            if st.button("🧹 Borrar Memoria", use_container_width=True):
-                borrar_recuerdos()
-                st.rerun()
-
-        with st.expander("📰 Noticias"):
-            q_news = st.text_input("Buscar tema", value="Chile tecnología", key="q_news_sb")
-            if st.button("🔍 Buscar", use_container_width=True):
-                st.session_state.noticias = obtener_noticias(q_news, limite=4)
-            if not st.session_state.noticias:
-                st.session_state.noticias = obtener_noticias("Chile tecnología", limite=4)
-            for it in st.session_state.noticias[:4]:
-                st.markdown(f"- [{it['titulo']}]({it['link']})")
-
-        with st.expander("⏰ Alertas y Recordatorios"):
-            st.session_state.alerta_dolar = st.number_input("Alerta Dólar > (CLP)", min_value=0.0, value=float(st.session_state.alerta_dolar), step=5.0)
-            st.session_state.alerta_uf = st.number_input("Alerta UF > (CLP)", min_value=0.0, value=float(st.session_state.alerta_uf), step=100.0)
-            st.session_state.recordatorio_hora = st.text_input("Hora recordatorio (HH:MM)", value=st.session_state.recordatorio_hora, placeholder="18:30")
-            st.session_state.recordatorio_msg = st.text_input("Aviso", value=st.session_state.recordatorio_msg, placeholder="Revisar cierre")
-
-        with st.expander("🛰️ Radar y Enlaces"):
-            st.markdown(
-                '<a class="link-btn" href="https://osirisai.live/" target="_blank">🌐 osirisai.live</a>'
-                '<a class="link-btn" href="https://finviz.com/" target="_blank">📈 Finviz</a>'
-                '<a class="link-btn" href="https://www.nasdaq.com/" target="_blank">📊 Nasdaq</a>'
-                '<a class="link-btn" href="https://mindicador.cl/" target="_blank">🇨🇱 Mindicador</a>',
-                unsafe_allow_html=True,
+            resp = cliente_groq.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[
+                    {"role": "system", "content": sys_fmt},
+                    {"role": "user", "content": texto},
+                ],
+                temperature=0.3,
+                max_tokens=500,
             )
+            formateado = (resp.choices[0].message.content or "").strip()
+            return formateado or texto
+        return texto
+    except Exception:
+        return ""
 
-        with st.expander("📥 Exportar"):
-            stamp = hora_chile().strftime("%Y%m%d_%H%M%S")
-            rep = construir_reporte_txt(indicadores, clima)
-            st.download_button("⬇️ Descargar TXT", data=rep.encode("utf-8"), file_name=f"ia_autonomo_{stamp}.txt", mime="text/plain", use_container_width=True)
-            st.download_button("⬇️ Descargar PDF", data=generar_pdf_bytes(rep), file_name=f"ia_autonomo_{stamp}.pdf", mime="application/pdf", use_container_width=True)
 
-        with st.expander("📜 Bitácora"):
-            for ev in reversed(st.session_state.bitacora[-8:]):
-                st.caption(ev)
-
-    renderizar_cabecera_segundero(st.session_state.nucleo, C_PRI, C_ACC, C_BG)
-
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        st.markdown(f'<div class="econ-box"><small>DÓLAR</small><br><b>{fmt_clp(indicadores["dolar"])}</b></div>', unsafe_allow_html=True)
-    with c2:
-        st.markdown(f'<div class="econ-box"><small>EURO</small><br><b>{fmt_clp(indicadores["euro"])}</b></div>', unsafe_allow_html=True)
-    with c3:
-        st.markdown(f'<div class="econ-box"><small>UF</small><br><b>{fmt_clp(indicadores["uf"])}</b></div>', unsafe_allow_html=True)
-    with c4:
-        t_lbl = f"{clima['temp_c']}°C • {clima['condicion']}" if clima.get("temp_c") is not None else clima["condicion"]
-        st.markdown(f'<div class="econ-box"><small>CLIMA BUIN</small><br><b>{t_lbl}</b></div>', unsafe_allow_html=True)
-
-    if st.session_state.alerta_dolar > 0 and indicadores["dolar"] >= st.session_state.alerta_dolar:
-        st.warning(f"⚠️ Alerta Dólar: {fmt_clp(indicadores['dolar'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_dolar)}.")
-    if st.session_state.alerta_uf > 0 and indicadores["uf"] >= st.session_state.alerta_uf:
-        st.warning(f"⚠️ Alerta UF: {fmt_clp(indicadores['uf'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_uf)}.")
-    hm_now = hora_chile().strftime("%H:%M")
-    if st.session_state.recordatorio_hora and st.session_state.recordatorio_hora == hm_now:
-        st.info(f"⏰ Recordatorio ({hm_now}): {st.session_state.recordatorio_msg or 'Aviso programado en Buin'}")
-
-    if not st.session_state.chat:
-        st.session_state.chat.append(
-            {"role": "assistant", "content": saludo_nucleo(st.session_state.nucleo, st.session_state.idioma)}
-        )
-
-    for msg in st.session_state.chat:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
-    entrada = st.chat_input("Escribe tu orden o conversa con el núcleo activo...")
-    if entrada:
-        st.session_state.chat.append({"role": "user", "content": entrada})
-        resp = generar_respuesta(st.session_state.nucleo, entrada, st.session_state.idioma)
-        st.session_state.chat.append({"role": "assistant", "content": resp})
-        st.rerun()
+def renderizar_microfono_voz(color_main: str, btn_text: str):
+    lang_mic = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
+    js_mic = (
+        '<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px 0;flex-wrap:wrap;">'
+        f'<button id="btn-mic-jarvis" type="button" style="background:{color_main};color:{btn_text};'
+        f'border:1.5px solid {color_main};border-radius:6px;padding:6px 12px;font-family:monospace;'
+        'font-weight:bold;font-size:0.78rem;cursor:pointer;">🎤 Hablar por Voz</button>'
+        f'<span id="estado-mic-jarvis" style="color:{color_main};font-family:monospace;'
+        f'font-size:0.75rem;opacity:0.88;">Micrófono listo ({lang_mic})</span></div>'
+        "<script>(function(){try{"
+        'const btn=document.getElementById("btn-mic-jarvis");'
+        'const stEl=document.getElementById("estado-mic-jarvis");'
+        "if(!btn||!stEl)return;"
+        "const SR=window.SpeechRecognition||window.webkitSpeechRecognition;"
+        'if(!SR){stEl.textContent="Dictado no soportado en este navegador";return;}'
+        "btn.onclick=function(){try{const rec=new SR();rec.lang=" + json.dumps(lang_mic) + ";"
+        "rec.interimResults=false;rec.maxAlternatives=1;"
+        'stEl.textContent="Escuchando, jefa...";'
+        "rec.
