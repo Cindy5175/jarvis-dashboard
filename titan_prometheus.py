@@ -254,7 +254,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.6", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.7", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -329,7 +329,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.6"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.7"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -419,20 +419,34 @@ router_prometheus = PrometheusRouter()
 def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
     ahora = hora_chile()
     code = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])["code"]
-    motor_txt = "Groq LLM + Agentes" if cliente_groq is not None else "núcleo local multi-agente"
-    recuerdos = leer_recuerdos(5)
-    mem_txt = f" Tengo {len(recuerdos)} recuerdo(s) activo(s)." if recuerdos else ""
+    motor_txt = "Groq LLM en línea" if cliente_groq is not None else "núcleo local multi-agente"
+    recuerdos = leer_recuerdos(6)
+    misiones = obtener_misiones()
+    pendientes = [t for _, t, e in misiones if e != "Completada"]
 
     if code.startswith("en"):
+        estado_line = (
+            f"• **Status:** Online at **Buin Node, Chile** ({ahora.strftime('%H:%M:%S')} CLT) • **{motor_txt}**\n"
+            f"• **Sub-agents:** Anticipation, Research, Operations, and Analysis\n"
+            f"• **Active state:** {len(recuerdos)} memory item(s) • {len(pendientes)} open mission(s)"
+        )
         return (
-            f"[{nucleo}] Boss, **TITAN OS • PROMETHEUS** is online at **Buin Node, Chile** "
-            f"({ahora.strftime('%H:%M:%S')}) with **{motor_txt}** (Anticipation, Research, Operations, and Analysis).{mem_txt}"
+            f"[{nucleo}] **TITAN OS • PROMETHEUS — PRESENTATION PROTOCOL**\n"
+            f"At your service, Boss. All core systems are initialized and synchronized.\n"
+            f"{estado_line}\n"
+            f"Ready when you are — what are we tackling today?"
         )
 
+    estado_line = (
+        f"• **Enlace y hora:** Operativo en **Nodo Buin, Chile** ({ahora.strftime('%H:%M:%S')} hora local) • **{motor_txt}**\n"
+        f"• **Escuadrón interno:** **Anticipación**, **Investigación**, **Operación** y **Análisis**\n"
+        f"• **Estado de contexto:** **{len(recuerdos)}** recuerdo(s) en memoria • **{len(pendientes)}** misión(es) pendiente(s)"
+    )
     return (
-        f"[{nucleo}] Jefa, **TITAN OS • PROMETHEUS** en línea desde el **Nodo Buin, Chile** "
-        f"({ahora.strftime('%H:%M:%S')}) con **{motor_txt}** y sub-agentes de "
-        f"**Anticipación**, **Investigación**, **Operación** y **Análisis**.{mem_txt} ¿Qué armamos o revisamos?"
+        f"[{nucleo}] **PROTOCOLO DE PRESENTACIÓN — TITAN OS • PROMETHEUS**\n"
+        f"A sus órdenes, jefa. Sistemas en línea, simetría activa y telemetría sincronizada en el **Nodo Buin**.\n"
+        f"{estado_line}\n"
+        f"Puedo proyectar escenarios, cruzar indicadores o noticias, gestionar misiones y recuerdos, y acompañarte con claridad. ¿Por dónde arrancamos hoy?"
     )
 
 
@@ -836,8 +850,10 @@ if not st.session_state.autorizado:
             if st.form_submit_button("Iniciar TITAN OS", use_container_width=True):
                 if pin.strip() == PIN_SECRETO:
                     st.session_state.autorizado = True
-                    st.session_state.chat = []
-                    registrar_evento("TITAN OS • PROMETHEUS iniciado")
+                    intro = protocolo_presentacion(st.session_state.nucleo, st.session_state.idioma)
+                    st.session_state.chat = [{"role": "assistant", "content": intro}]
+                    registrar_evento("TITAN OS • PROMETHEUS iniciado con protocolo de presentación")
+                    programar_voz(intro)
                     st.rerun()
                 else:
                     st.error("PIN incorrecto.")
