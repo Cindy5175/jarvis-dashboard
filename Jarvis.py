@@ -280,7 +280,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.2", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.3", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -351,7 +351,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.2"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.3"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -1234,9 +1234,23 @@ st.markdown(
     .econ-box, .econ-box small, .econ-box b {{
         color: {C_PRI} !important;
     }}
+    .mod-item {{
+        border-left: 3px solid {C_ACC};
+        background: {C_CARD};
+        color: {C_PRI} !important;
+        padding: 5px 8px;
+        border-radius: 6px;
+        margin: 4px 0;
+        font-size: 0.78rem;
+        word-break: break-word;
+    }}
+    .mod-item a, .mod-item strong, .mod-item em {{
+        color: {C_ACC} !important;
+    }}
     section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] p,
     section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] li,
-    section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] span {{
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] span,
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] a {{
         color: {C_PRI} !important;
     }}
     </style>
@@ -1405,9 +1419,12 @@ else:
                 st.rerun()
             for mid, tarea, estado in obtener_misiones():
                 hecha = estado == "Completada"
-                etiqueta_m = f"~~#{mid} {tarea}~~ *(Completada)*" if hecha else f"**#{mid}** {tarea} *({estado})*"
+                estilo_t = "text-decoration:line-through;opacity:0.75;" if hecha else ""
                 mc1, mc2, mc3 = st.columns([5, 1.2, 1.2])
-                mc1.markdown(f"- {etiqueta_m}")
+                mc1.markdown(
+                    f'<div class="mod-item" style="{estilo_t}"><strong>#{mid}</strong> {tarea} <em>({estado})</em></div>',
+                    unsafe_allow_html=True,
+                )
                 if mc2.button("✔", key=f"m_done_{mid}", use_container_width=True):
                     alternar_mision(mid)
                     st.rerun()
@@ -1427,11 +1444,17 @@ else:
                 st.session_state.notas = []
                 st.rerun()
             for idx, n in enumerate(st.session_state.notas[-6:], 1):
-                st.markdown(f"- **{idx}.** {n}")
+                st.markdown(
+                    f'<div class="mod-item"><strong>{idx}.</strong> {n}</div>',
+                    unsafe_allow_html=True,
+                )
 
         with st.expander("🧠 Memoria"):
             for r in leer_recuerdos(6):
-                st.markdown(f"- {r}")
+                st.markdown(
+                    f'<div class="mod-item">• {r}</div>',
+                    unsafe_allow_html=True,
+                )
             if st.button("🧹 Borrar Memoria", use_container_width=True):
                 borrar_recuerdos()
                 st.rerun()
@@ -1443,7 +1466,10 @@ else:
             if not st.session_state.noticias:
                 st.session_state.noticias = obtener_noticias("Chile tecnología", limite=4)
             for it in st.session_state.noticias[:4]:
-                st.markdown(f"- [{it['titulo']}]({it['link']})")
+                st.markdown(
+                    f'<div class="mod-item"><a href="{it["link"]}" target="_blank" style="text-decoration:none;">• {it["titulo"]}</a></div>',
+                    unsafe_allow_html=True,
+                )
 
         with st.expander("⏰ Alertas y Recordatorios"):
             st.session_state.alerta_dolar = st.number_input("Alerta Dólar > (CLP)", min_value=0.0, value=float(st.session_state.alerta_dolar), step=5.0)
