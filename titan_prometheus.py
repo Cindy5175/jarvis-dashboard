@@ -254,7 +254,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.3", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.5", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -329,7 +329,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.3"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.5"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -666,7 +666,7 @@ st.markdown(
     }}
     .block-container {{
         padding-top: 2.8rem !important;
-        padding-bottom: 1.5rem !important;
+        padding-bottom: 5.5rem !important;
     }}
     section[data-testid="stSidebar"] {{
         background-color: {C_SIDE} !important;
@@ -676,6 +676,19 @@ st.markdown(
     section[data-testid="stSidebar"] p,
     section[data-testid="stSidebar"] span {{
         color: {C_PRI} !important;
+    }}
+    div[data-testid="stExpander"],
+    div[data-testid="stExpander"] > details,
+    div[data-testid="stExpander"] > details > summary,
+    div[data-testid="stExpander"] > details > div {{
+        background-color: {C_CARD} !important;
+        background: {C_CARD} !important;
+        color: {C_PRI} !important;
+        border-color: {C_PRI}38 !important;
+    }}
+    div[data-testid="stExpander"] > details {{
+        border: 1px solid {C_PRI}38 !important;
+        border-radius: 8px !important;
     }}
     .titan-hud {{
         border: 1px solid {C_PRI}55;
@@ -732,16 +745,24 @@ st.markdown(
         color: {C_PRI} !important;
         opacity: 1 !important;
     }}
+    div[data-testid="stBottom"],
+    div[data-testid="stBottom"] > div,
+    div[data-testid="stChatInputContainer"] {{
+        background-color: #000000 !important;
+        background: #000000 !important;
+    }}
     div[data-testid="stChatInput"],
     div[data-testid="stChatInput"] > div,
     div[data-testid="stChatInput"] > div > div {{
-        background-color: {C_SIDE} !important;
-        border-color: {C_PRI}77 !important;
+        background-color: #ffffff !important;
+        background: #ffffff !important;
+        border: 2px solid {C_PRI} !important;
+        border-radius: 10px !important;
         color: #000000 !important;
     }}
     div[data-testid="stChatInput"] textarea,
     div[data-testid="stChatInput"] input {{
-        background-color: #050d12 !important;
+        background-color: #ffffff !important;
         color: #000000 !important;
         -webkit-text-fill-color: #000000 !important;
         caret-color: #000000 !important;
@@ -749,10 +770,10 @@ st.markdown(
     }}
     div[data-testid="stChatInput"] textarea::placeholder,
     div[data-testid="stChatInput"] input::placeholder {{
-        color: {C_ACC} !important;
-        -webkit-text-fill-color: {C_ACC} !important;
-        opacity: 0.85 !important;
-        font-weight: 400 !important;
+        color: #334155 !important;
+        -webkit-text-fill-color: #334155 !important;
+        opacity: 1 !important;
+        font-weight: 500 !important;
     }}
     div[data-testid="stChatInput"] button {{
         background-color: {C_PRI} !important;
