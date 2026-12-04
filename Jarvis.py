@@ -280,7 +280,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.5", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.6", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -327,4 +327,260 @@ def obtener_clima():
         if resp.status_code == 200:
             current = resp.json().get("current") or {}
             temp = current.get("temperature_2m")
-            code = int(current.get
+            code = int(current.get("weather_code", 0))
+            if temp is not None:
+                return {
+                    "temp_c": round(float(temp), 1),
+                    "condicion": describir_clima(code),
+                    "fuente": "Open-Meteo",
+                    "live": True,
+                }
+    except Exception:
+        pass
+
+    try:
+        req = urllib.request.Request("https://wttr.in/Buin?format=%C+%t", headers={"User-Agent": "curl/7.68.0"})
+        with urllib.request.urlopen(req, timeout=4) as r:
+            txt = r.read().decode("utf-8", errors="ignore").strip()
+            if txt and "<html" not in txt.lower() and len(txt) < 80:
+                return {"temp_c": None, "condicion": txt, "fuente": "wttr.in", "live": True}
+    except Exception:
+        pass
+
+    return {"temp_c": None, "condicion": "sin lectura en vivo", "fuente": "local", "live": False}
+
+
+@st.cache_data(ttl=600)
+def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
+    q = urllib.parse.quote((tema or "Chile tecnología").strip())
+    url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
+    items = []
+    try:
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.6"}, timeout=4)
+        if resp.status_code == 200 and resp.content:
+            root = ET.fromstring(resp.content)
+            for item in root.findall(".//item")[:limite]:
+                t_el = item.find("title")
+                l_el = item.find("link")
+                titulo = (t_el.text or "").strip() if t_el is not None else ""
+                link = (l_el.text or "").strip() if l_el is not None else ""
+                if titulo and link:
+                    items.append({"titulo": titulo, "link": link})
+    except Exception:
+        pass
+    return items
+
+
+def construir_resumen_buin(nucleo: str) -> str:
+    ahora = hora_chile()
+    ind = obtener_indicadores()
+    cl = obtener_clima()
+    misiones = obtener_misiones()
+    pendientes = [f"#{mid} {tarea}" for mid, tarea, estado in misiones if estado != "Completada"]
+    noticias = obtener_noticias("Chile tecnología", limite=2)
+
+    temp_txt = f"{cl['temp_c']}°C • {cl['condicion']}" if cl.get("temp_c") is not None else cl["condicion"]
+    m_line = ", ".join(pendientes[:4]) if pendientes else "ninguna pendiente"
+    n_lines = "\n".join(f"  - [{it['titulo']}]({it['link']})" for it in noticias) if noticias else "  - Sin titulares en este momento"
+
+    return (
+        f"[{nucleo}] **Resumen del Nodo Buin** ({ahora.strftime('%d/%m/%Y %H:%M:%S')}):\n"
+        f"- **Clima Buin:** {temp_txt}\n"
+        f"- **Divisas:** Dólar {fmt_clp(ind['dolar'])} | Euro {fmt_clp(ind['euro'])} | UF {fmt_clp(ind['uf'])}\n"
+        f"- **Misiones pendientes:** {m_line}\n"
+        f"- **Titulares:**\n{n_lines}"
+    )
+
+
+def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
+    ahora = hora_chile()
+    nombre = etiqueta_nucleo(nucleo)
+    code = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])["code"]
+    h = ahora.hour
+    motor_txt = "Groq LLM" if cliente_groq is not None else "núcleo local"
+    recuerdos = leer_recuerdos(4)
+    mem_txt = f" Tengo {len(recuerdos)} recuerdo(s) activo(s)." if recuerdos else ""
+
+    if code.startswith("en"):
+        saludo = "Good morning" if h < 12 else ("Good afternoon" if h < 20 else "Good evening")
+        return (
+            f"[{nucleo}] {saludo}, Boss. Presentation protocol complete: **{nombre}** is online "
+            f"at **Buin Node, Chile** ({ahora.strftime('%H:%M:%S')}) running on **{motor_txt}**. "
+            f"Ready for conversation, science, history, math, physics, chemistry, market rates, Buin weather, news, memory, missions, and voice.{mem_txt}"
+        )
+
+    saludo = "Buenos días" if h < 12 else ("Buenas tardes" if h < 20 else "Buenas noches")
+    perfiles = {
+        "JARVIS": (
+            f"[{nucleo}] {saludo}, jefa. Protocolo de presentación activado: soy **{nombre}**, "
+            f"núcleo de **IA Autónoma** operativo en el **Nodo Buin, Chile** ({ahora.strftime('%H:%M:%S')}) "
+            f"con enlace **{motor_txt}**. Domino conversación fluida, ciencia, biología, historia, matemática, física y química, "
+            f"además de divisas, clima de Buin, noticias, misiones, memoria y voz.{mem_txt} ¿En qué te apoyo?"
+        ),
+        "VIERNES": (
+            f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación listo: soy **{nombre}**, "
+            f"operativa en **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) sobre **{motor_txt}**. "
+            f"Lista para ciencia, historia, cálculo, química, física, indicadores, clima, noticias, misiones y voz.{mem_txt} ¿Qué partimos haciendo?"
+        ),
+        "NOVA": (
+            f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación completo: soy **{nombre}**, "
+            f"en línea desde **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) con **{motor_txt}**. "
+            f"Enfocada en exploración, ciencia, historia, noticias, telemetría, memoria y conversación ágil.{mem_txt} ¿Qué revisamos hoy?"
+        ),
+        "ARTEX": (
+            f"[{nucleo}] ¡{saludo}, jefa! Protocolo de presentación activo: soy **{nombre}**, "
+            f"núcleo analítico en **Buin, Chile** ({ahora.strftime('%H:%M:%S')}) vía **{motor_txt}**. "
+            f"Preparado para matemática, física, química, biología, historia, indicadores y seguimiento.{mem_txt} ¿Qué resolvemos?"
+        ),
+    }
+    return perfiles.get(
+        nucleo,
+        f"[{nucleo}] {saludo}, jefa. Protocolo de presentación listo desde **Buin, Chile** ({ahora.strftime('%H:%M:%S')}). ¿En qué te ayudo?",
+    )
+
+
+def saludo_nucleo(nucleo: str, idioma_label: str) -> str:
+    return protocolo_presentacion(nucleo, idioma_label)
+
+
+def resolver_calculo(texto: str):
+    t = (texto or "").strip().lower()
+    mp = re.search(r"(\d+(?:[.,]\d+)?)\s*%\s*(?:de|del)\s*(\d+(?:[.,]\d+)?)", t)
+    if mp:
+        pct = float(mp.group(1).replace(",", "."))
+        base = float(mp.group(2).replace(",", "."))
+        val = (pct / 100.0) * base
+        res = int(val) if float(val).is_integer() else round(val, 6)
+        return f"**{pct}%** de **{base}** = **{res}**."
+
+    expr = t
+    for pref in ["calcula", "calcular", "cuanto es", "cuánto es", "resuelve", "="]:
+        if expr.startswith(pref):
+            expr = expr[len(pref):].strip()
+    expr = expr.replace("×", "*").replace("÷", "/").replace("^", "**").replace(",", ".")
+    if re.search(r"\d", expr) and re.fullmatch(r"[0-9+\-*/().%\s,a-z_]+", expr):
+        env = {
+            "__builtins__": {},
+            "abs": abs,
+            "round": round,
+            "min": min,
+            "max": max,
+            "pow": pow,
+            "sqrt": math.sqrt,
+            "sin": math.sin,
+            "cos": math.cos,
+            "tan": math.tan,
+            "pi": math.pi,
+            "e": math.e,
+        }
+        try:
+            res = eval(expr, env, {})
+            if isinstance(res, (int, float)) and not isinstance(res, bool):
+                out = int(res) if isinstance(res, float) and res.is_integer() else (round(res, 6) if isinstance(res, float) else res)
+                return f"`{expr}` = **{out}**."
+        except Exception:
+            return None
+    return None
+
+
+def conocimiento_rapido(texto: str, nucleo: str):
+    t = (texto or "").strip().lower()
+    pref = f"[{nucleo}] "
+    if ("patas" in t or "patas tiene" in t) and ("mosca" in t or "insecto" in t):
+        return (
+            f"{pref}Una mosca tiene **6 patas** (3 pares articulados unidos al tórax), "
+            f"como todo insecto adulto, y en sus extremos tiene almohadillas adhesivas que le permiten caminar incluso boca abajo."
+        )
+    if "velocidad de la luz" in t:
+        return f"{pref}En el vacío, la luz viaja a unos **299.792 km/s** (aproximadamente **300.000 km/s**)."
+    if "agua" in t and ("fórmula" in t or "formula" in t or "química" in t or "quimica" in t):
+        return f"{pref}La fórmula química del agua es **H₂O**: dos átomos de hidrógeno unidos covalentemente a un átomo de oxígeno."
+    if "independencia de chile" in t:
+        return f"{pref}El proceso de independencia de Chile se inició con la **Primera Junta Nacional de Gobierno el 18 de septiembre de 1810** y se consolidó en **1818**."
+    if "gravedad" in t and ("tierra" in t or "aceleración" in t or "aceleracion" in t):
+        return f"{pref}La aceleración estándar de gravedad cerca de la superficie terrestre es de aproximadamente **9,81 m/s²**."
+    return None
+
+
+def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
+    raw = (texto or "").strip()
+    t = raw.lower()
+    pref = f"[{nucleo}] "
+    lang_info = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])
+
+    if any(p in t for p in ["protocolo de presentacion", "protocolo de presentación", "preséntate", "presentate", "quién eres", "quien eres"]):
+        return protocolo_presentacion(nucleo, idioma_label)
+
+    if any(p in t for p in ["resumen del día", "resumen del dia", "resumen buin", "resumen"]):
+        return construir_resumen_buin(nucleo)
+
+    if t in {"misiones", "ver misiones", "mis misiones"}:
+        ms = obtener_misiones()
+        if not ms:
+            return f"{pref}No tienes misiones registradas ahora mismo, jefa."
+        lineas = "\n".join(f"- **#{mid}** {tarea} *({estado})*" for mid, tarea, estado in ms)
+        return f"{pref}Misiones actuales:\n{lineas}"
+
+    if t in {"notas", "ver notas", "mis notas"}:
+        ns = st.session_state.get("notas", [])
+        if not ns:
+            return f"{pref}No tienes notas rápidas guardadas en esta sesión, jefa."
+        lineas = "\n".join(f"- **{i}.** {n}" for i, n in enumerate(ns, 1))
+        return f"{pref}Notas rápidas:\n{lineas}"
+
+    if any(p in t for p in ["limpia memoria", "borrar memoria", "borra memoria"]):
+        borrar_recuerdos()
+        return f"{pref}Memoria persistente limpiada, jefa."
+
+    if t.startswith("recuerda ") or t.startswith("recuérdame ") or t.startswith("recuerdame "):
+        dato = raw.split(" ", 1)[1].strip() if " " in raw else ""
+        if dato:
+            guardar_recuerdo(dato)
+            return f"{pref}Anotado, jefa: guardé **{dato}** en memoria."
+
+    if t.startswith("noticias") or t.startswith("busca noticias") or t.startswith("titulares"):
+        tema = re.sub(r"^(busca\s+)?(noticias|titulares)\s*(de|sobre)?\s*", "", raw, flags=re.IGNORECASE).strip()
+        items = obtener_noticias(tema or "Chile tecnología", limite=4)
+        if items:
+            lineas = "\n".join(f"- [{it['titulo']}]({it['link']})" for it in items)
+            return f"{pref}Titulares sobre **{tema or 'Chile tecnología'}**:\n{lineas}"
+        return f"{pref}No pude obtener titulares en vivo ahora mismo."
+
+    if any(k in t for k in ["dólar", "dolar", "euro", "uf", "divisa", "moneda"]):
+        ind = obtener_indicadores()
+        nota = " (respaldo)" if ind.get("respaldo") else ""
+        return f"{pref}Indicadores{nota}: Dólar **{fmt_clp(ind['dolar'])}**, Euro **{fmt_clp(ind['euro'])}**, UF **{fmt_clp(ind['uf'])}**."
+
+    if any(k in t for k in ["clima", "temperatura", "lluvia", "tiempo"]):
+        cl = obtener_clima()
+        temp = f" **{cl['temp_c']}°C**," if cl.get("temp_c") is not None else ""
+        return f"{pref}En Buin:{temp} **{cl['condicion']}**."
+
+    if any(k in t for k in ["hora", "fecha", "día de hoy", "dia de hoy", "segundero"]):
+        ahora = hora_chile()
+        return f"{pref}Son las **{ahora.strftime('%H:%M:%S')}** del **{ahora.strftime('%d/%m/%Y')}** (hora de Chile)."
+
+    calc = resolver_calculo(raw)
+    if calc:
+        registrar_evento(f"Cálculo: {raw}")
+        return f"{pref}{calc}"
+
+    dato_rapido = conocimiento_rapido(raw, nucleo)
+    if dato_rapido and cliente_groq is None:
+        return dato_rapido
+
+    if cliente_groq is not None:
+        try:
+            recuerdos = leer_recuerdos(10)
+            misiones = obtener_misiones()
+            sys_prompt = (
+                f"Eres el núcleo {etiqueta_nucleo(nucleo)} ({nucleo}) de IA AUTÓNOMO en el Nodo Buin, Chile. "
+                f"Habla con lenguaje fluido, natural, claro y cercano, llamando 'jefa' a la usuaria cuando encaje, "
+                f"sin sonar robótico ni repetir fórmulas vacías. Tienes sólido conocimiento general en ciencia, biología, "
+                f"historia, matemática, física y química, y respondes con precisión y claridad. "
+                f"Responde en {lang_info['nombre']} ({lang_info['code']}). "
+                f"Hora actual en Chile: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}."
+            )
+            if recuerdos:
+                sys_prompt += " Memoria persistente de la usuaria: " + " | ".join(recuerdos) + "."
+            if m
