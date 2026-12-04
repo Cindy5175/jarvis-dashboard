@@ -1,6 +1,5 @@
 import datetime
 import io
-import json
 import math
 import os
 import random
@@ -48,28 +47,28 @@ TEMAS = {
         "primary": "#00f5a0",
         "accent": "#00d9f5",
         "bg": "#050d12",
-        "card": "rgba(0, 245, 160, 0.06)",
+        "card": "rgba(0, 245, 160, 0.08)",
         "btn_text": "#050d12",
     },
     "VIOLETA NEÓN": {
         "primary": "#c77dff",
         "accent": "#4cc9f0",
         "bg": "#0b0614",
-        "card": "rgba(199, 125, 255, 0.07)",
+        "card": "rgba(199, 125, 255, 0.09)",
         "btn_text": "#0b0614",
     },
     "CORAL SOLAR": {
         "primary": "#ff7b54",
         "accent": "#ffd166",
         "bg": "#120806",
-        "card": "rgba(255, 123, 84, 0.07)",
+        "card": "rgba(255, 123, 84, 0.09)",
         "btn_text": "#120806",
     },
     "AZUL ELÉCTRICO": {
         "primary": "#38bdf8",
         "accent": "#34d399",
         "bg": "#050b16",
-        "card": "rgba(56, 189, 248, 0.06)",
+        "card": "rgba(56, 189, 248, 0.08)",
         "btn_text": "#050b16",
     },
 }
@@ -101,6 +100,10 @@ def registrar_evento(detalle: str):
 
 def fmt_clp(valor: float) -> str:
     return "$" + f"{float(valor):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def etiqueta_nucleo(nucleo: str) -> str:
+    return "J.A.R.V.I.S." if nucleo == "JARVIS" else nucleo
 
 
 def obtener_cliente_groq():
@@ -227,7 +230,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.0", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.1", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -298,7 +301,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.0"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.1"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -467,21 +470,22 @@ def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -
 
 def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento: str, bg_color: str):
     ahora = hora_chile()
-    logo_svg = construir_logo_svg(color_primario, color_acento, size=62)
+    logo_svg = construir_logo_svg(color_primario, color_acento, size=68)
+    nombre_n = etiqueta_nucleo(nucleo)
     html_cabecera = (
         f'<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;'
         f'background:{bg_color};border-left:5px solid {color_primario};border-right:5px solid {color_acento};'
-        f'border-radius:10px;padding:12px 18px;margin-bottom:10px;font-family:monospace;">'
+        f'border-radius:10px;padding:12px 18px;margin-bottom:8px;font-family:monospace;">'
         f'<div style="display:flex;align-items:center;gap:14px;">'
         f'{logo_svg}'
         f'<div>'
-        f'<div style="font-size:0.74rem;letter-spacing:2px;color:{color_acento};font-weight:bold;">IA AUTÓNOMO • {nucleo}</div>'
-        f'<div style="font-size:0.84rem;color:{color_primario};opacity:0.9;margin-top:2px;">BUIN, CHILE</div>'
+        f'<div style="font-size:1.55rem;letter-spacing:1.5px;color:{color_primario};font-weight:900;line-height:1.15;">IA AUTÓNOMO • {nombre_n}</div>'
+        f'<div style="font-size:0.84rem;color:{color_acento};margin-top:3px;letter-spacing:1px;">BUIN, CHILE</div>'
         f'</div></div>'
         f'<div style="text-align:right;">'
-        f'<div id="segundero-buin" style="font-size:1.35rem;font-weight:bold;color:{color_primario};letter-spacing:1px;">'
+        f'<div id="segundero-buin" style="font-size:1.4rem;font-weight:bold;color:{color_primario};letter-spacing:1px;">'
         f'{ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>'
-        f'<div style="font-size:0.72rem;color:{color_acento};">SEGUNDERO ACTIVO</div>'
+        f'<div style="font-size:0.74rem;color:{color_acento};">SEGUNDERO ACTIVO</div>'
         f'</div></div>'
         "<script>(function(){try{"
         'const el=document.getElementById("segundero-buin");'
@@ -499,10 +503,10 @@ def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento
         "}catch(e){}})();</script>"
     )
     try:
-        components.html(html_cabecera, height=96)
+        components.html(html_cabecera, height=104)
     except Exception:
         st.markdown(
-            f'<div class="cabecera-fallback">{logo_svg} <b>IA AUTÓNOMO</b> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
+            f'<div class="cabecera-fallback">{logo_svg} <span style="font-size:1.45rem;font-weight:900;">IA AUTÓNOMO • {nombre_n}</span> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
             unsafe_allow_html=True,
         )
 
@@ -512,7 +516,7 @@ def construir_reporte_txt(ind: dict, cl: dict) -> str:
     recuerdos = leer_recuerdos(20)
     notas = st.session_state.get("notas", [])
     lineas = [
-        f"REPORTE IA AUTONOMO // NUCLEO {st.session_state.nucleo}",
+        f"REPORTE IA AUTONOMO // NUCLEO {etiqueta_nucleo(st.session_state.nucleo)}",
         f"NODO: BUIN, CHILE ({BUIN_LAT}, {BUIN_LON})",
         f"FECHA/HORA: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}",
         f"DOLAR: {fmt_clp(ind['dolar'])} | EURO: {fmt_clp(ind['euro'])} | UF: {fmt_clp(ind['uf'])}",
@@ -587,6 +591,37 @@ st.markdown(
     section[data-testid="stSidebar"] {{
         border-right: 3px solid {C_PRI};
     }}
+    section[data-testid="stSidebar"] .stButton > button {{
+        border: 1px solid {C_PRI} !important;
+        background-color: {C_CARD} !important;
+        color: {C_PRI} !important;
+        font-weight: 700 !important;
+        border-radius: 8px !important;
+    }}
+    section[data-testid="stSidebar"] .stButton > button:hover {{
+        background-color: {C_PRI} !important;
+        color: {C_BTXT} !important;
+    }}
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] {{
+        border-left: 4px solid {C_PRI} !important;
+        border-right: 4px solid {C_ACC} !important;
+        border-top: 1px solid {C_PRI}66 !important;
+        border-bottom: 1px solid {C_ACC}66 !important;
+        background-color: {C_CARD} !important;
+        border-radius: 8px !important;
+        margin-bottom: 8px !important;
+    }}
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary,
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary span,
+    section[data-testid="stSidebar"] div[data-testid="stExpander"] summary p {{
+        color: {C_PRI} !important;
+        font-weight: 700 !important;
+    }}
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] label p {{
+        color: {C_ACC} !important;
+        font-weight: 600 !important;
+    }}
     .main .block-container {{
         border-left: 3px solid {C_PRI};
         border-right: 3px solid {C_ACC};
@@ -638,8 +673,8 @@ st.markdown(
 if not st.session_state.autorizado:
     st.markdown(
         f'<div style="display:flex;align-items:center;gap:12px;border-left:4px solid {C_PRI};border-right:4px solid {C_ACC};padding:10px 14px;border-radius:8px;margin-bottom:12px;">'
-        f'{construir_logo_svg(C_PRI, C_ACC, size=48)}'
-        f'<div><b>IA AUTÓNOMO</b> • ACCESO RESTRINGIDO</div>'
+        f'{construir_logo_svg(C_PRI, C_ACC, size=52)}'
+        f'<div><span style="font-size:1.35rem;font-weight:900;color:{C_PRI};">IA AUTÓNOMO • J.A.R.V.I.S.</span><br><span style="color:{C_ACC};font-size:0.82rem;">ACCESO RESTRINGIDO</span></div>'
         f'</div>',
         unsafe_allow_html=True,
     )
@@ -663,7 +698,7 @@ else:
 
     with st.sidebar:
         st.markdown(
-            f'<div class="logo-sidebar">{construir_logo_svg(C_PRI, C_ACC, size=66)}</div>',
+            f'<div class="logo-sidebar">{construir_logo_svg(C_PRI, C_ACC, size=68)}</div>',
             unsafe_allow_html=True,
         )
         if st.button("🧹 Limpiar Chat", use_container_width=True):
