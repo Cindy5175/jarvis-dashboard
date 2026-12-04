@@ -280,7 +280,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.3", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.4", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -351,7 +351,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.3"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.4"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -1091,6 +1091,41 @@ st.markdown(
     .main .stButton > button:hover {{
         background-color: {C_PRI} !important;
         color: {C_BTXT} !important;
+    }}
+    /* Color de los 3 selectores superiores y menús desplegables */
+    section[data-testid="stSidebar"] div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {{
+        background-color: {C_CARD} !important;
+        border: 1px solid {C_PRI} !important;
+        border-left: 4px solid {C_PRI} !important;
+        border-right: 4px solid {C_ACC} !important;
+        border-radius: 8px !important;
+        color: {C_PRI} !important;
+    }}
+    section[data-testid="stSidebar"] div[data-testid="stSelectbox"] div[data-baseweb="select"] span,
+    section[data-testid="stSidebar"] div[data-testid="stSelectbox"] div[data-baseweb="select"] div,
+    section[data-testid="stSidebar"] div[data-testid="stSelectbox"] svg {{
+        color: {C_PRI} !important;
+        fill: {C_PRI} !important;
+        font-weight: 700 !important;
+    }}
+    div[data-baseweb="popover"],
+    div[data-baseweb="popover"] > div,
+    ul[role="listbox"] {{
+        background-color: {C_BG} !important;
+        border: 1px solid {C_PRI} !important;
+        border-radius: 8px !important;
+    }}
+    ul[role="listbox"] li[role="option"] {{
+        background-color: {C_BG} !important;
+        color: {C_PRI} !important;
+        font-family: monospace !important;
+        font-weight: 600 !important;
+    }}
+    ul[role="listbox"] li[role="option"]:hover,
+    ul[role="listbox"] li[role="option"][aria-selected="true"] {{
+        background-color: {C_CARD} !important;
+        color: {C_ACC} !important;
+        border-left: 3px solid {C_PRI} !important;
     }}
     section[data-testid="stSidebar"] div[data-testid="stExpander"] {{
         border-left: 4px solid {C_PRI} !important;
