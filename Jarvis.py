@@ -11,6 +11,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 
 try:
     from groq import Groq
@@ -20,8 +21,8 @@ except Exception:
     GROQ_AVAILABLE = False
 
 st.set_page_config(
-    page_title="J.A.R.V.I.S. // NODO BUIN",
-    page_icon="⚡",
+    page_title="IA AUTÓNOMO // NODO BUIN",
+    page_icon="🔺",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -43,16 +44,40 @@ IDIOMAS = {
 }
 
 TEMAS = {
-    "CIAN TÁCTICO": {"primary": "#00f3ff", "bg": "#060913", "card": "rgba(0, 243, 255, 0.06)", "btn_text": "#060913"},
-    "ALERTA ROJA": {"primary": "#ff3b3b", "bg": "#120507", "card": "rgba(255, 59, 59, 0.08)", "btn_text": "#120507"},
-    "SIGILO VERDE": {"primary": "#39ff14", "bg": "#040d06", "card": "rgba(57, 255, 20, 0.06)", "btn_text": "#040d06"},
-    "ÁMBAR NOCTURNO": {"primary": "#ffb000", "bg": "#120b03", "card": "rgba(255, 176, 0, 0.07)", "btn_text": "#120b03"},
+    "ESMERALDA TÁCTICO": {
+        "primary": "#00f5a0",
+        "accent": "#00d9f5",
+        "bg": "#050d12",
+        "card": "rgba(0, 245, 160, 0.06)",
+        "btn_text": "#050d12",
+    },
+    "VIOLETA NEÓN": {
+        "primary": "#c77dff",
+        "accent": "#4cc9f0",
+        "bg": "#0b0614",
+        "card": "rgba(199, 125, 255, 0.07)",
+        "btn_text": "#0b0614",
+    },
+    "CORAL SOLAR": {
+        "primary": "#ff7b54",
+        "accent": "#ffd166",
+        "bg": "#120806",
+        "card": "rgba(255, 123, 84, 0.07)",
+        "btn_text": "#120806",
+    },
+    "AZUL ELÉCTRICO": {
+        "primary": "#38bdf8",
+        "accent": "#34d399",
+        "bg": "#050b16",
+        "card": "rgba(56, 189, 248, 0.06)",
+        "btn_text": "#050b16",
+    },
 }
 
 st.session_state.setdefault("autorizado", False)
 st.session_state.setdefault("nucleo", "JARVIS")
 st.session_state.setdefault("idioma", "Español (es-CL)")
-st.session_state.setdefault("tema", "CIAN TÁCTICO")
+st.session_state.setdefault("tema", "ESMERALDA TÁCTICO")
 st.session_state.setdefault("chat", [])
 st.session_state.setdefault("notas", [])
 st.session_state.setdefault("bitacora", [])
@@ -202,7 +227,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 JARVIS-Buin/2.0", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/3.0", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -273,7 +298,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "JARVIS-Buin/2.0"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/3.0"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -294,15 +319,15 @@ def saludo_nucleo(nucleo: str, idioma_label: str) -> str:
     h = ahora.hour
     if code.startswith("en"):
         base = "Good morning" if h < 12 else ("Good afternoon" if h < 20 else "Good evening")
-        return f"[{nucleo}] {base}, Boss. Ready at Buin Node."
+        return f"[{nucleo}] {base}, Boss. Autonomous AI active at Buin Node."
     base = "Buenos días" if h < 12 else ("Buenas tardes" if h < 20 else "Buenas noches")
     frases = {
-        "JARVIS": f"[{nucleo}] {base}, jefa. En línea desde Buin, con los sistemas listos. ¿Qué movemos hoy?",
-        "VIERNES": f"[{nucleo}] ¡{base}, jefa! Todo andando rápido por acá. ¿Qué resolvemos primero?",
-        "NOVA": f"[{nucleo}] ¡{base}, jefa! Radar activo desde Buin. ¿Qué tema exploramos?",
-        "ARTEX": f"[{nucleo}] ¡{base}, jefa! Núcleo analítico listo. ¿Calculamos, revisamos o conversamos?",
+        "JARVIS": f"[{nucleo}] {base}, jefa. IA autónoma en línea desde Buin. ¿Qué movemos hoy?",
+        "VIERNES": f"[{nucleo}] ¡{base}, jefa! IA autónoma lista y ágil. ¿Qué resolvemos primero?",
+        "NOVA": f"[{nucleo}] ¡{base}, jefa! Radar de IA autónoma activo en Buin. ¿Qué exploramos?",
+        "ARTEX": f"[{nucleo}] ¡{base}, jefa! IA autónoma analítica en línea. ¿Calculamos o revisamos?",
     }
-    return frases.get(nucleo, f"[{nucleo}] {base}, jefa. En línea.")
+    return frases.get(nucleo, f"[{nucleo}] {base}, jefa. IA autónoma en línea.")
 
 
 def resolver_calculo(texto: str):
@@ -375,9 +400,9 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
         temp = f" **{cl['temp_c']}°C**," if cl.get("temp_c") is not None else ""
         return f"{pref}En Buin:{temp} **{cl['condicion']}**."
 
-    if any(k in t for k in ["hora", "fecha", "día de hoy", "dia de hoy"]):
+    if any(k in t for k in ["hora", "fecha", "día de hoy", "dia de hoy", "segundero"]):
         ahora = hora_chile()
-        return f"{pref}Son las **{ahora.strftime('%H:%M')}** del **{ahora.strftime('%d/%m/%Y')}** (hora de Chile)."
+        return f"{pref}Son las **{ahora.strftime('%H:%M:%S')}** del **{ahora.strftime('%d/%m/%Y')}** (hora de Chile)."
 
     calc = resolver_calculo(raw)
     if calc:
@@ -388,7 +413,7 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
         try:
             recuerdos = leer_recuerdos(6)
             sys_prompt = (
-                f"Eres el núcleo {nucleo} de J.A.R.V.I.S. en el Nodo Buin, Chile. "
+                f"Eres el núcleo {nucleo} de IA AUTÓNOMO en el Nodo Buin, Chile. "
                 f"Habla de forma natural, cercana y fluida, llamando 'jefa' a la usuaria cuando encaje. "
                 f"Responde en {lang_info['nombre']} ({lang_info['code']}). "
                 f"Hora actual en Chile: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}."
@@ -428,12 +453,66 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
     return f"{pref}Recibido, jefa: **{raw}**. Si quieres un cálculo, el clima de Buin, divisas, noticias o guardar algo con *'recuerda ...'*, pídelo nomás."
 
 
+def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -> str:
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">'
+        f'<circle cx="40" cy="40" r="35" fill="none" stroke="{color_primario}" stroke-width="2" stroke-dasharray="6 4"/>'
+        f'<circle cx="40" cy="40" r="27" fill="none" stroke="{color_acento}" stroke-width="1.6"/>'
+        f'<polygon points="20,27 60,27 40,62" fill="none" stroke="{color_primario}" stroke-width="3" stroke-linejoin="round"/>'
+        f'<polygon points="27,31 53,31 40,54" fill="{color_primario}" opacity="0.24"/>'
+        f'<circle cx="40" cy="37" r="4.5" fill="{color_acento}"/>'
+        f'</svg>'
+    )
+
+
+def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento: str, bg_color: str):
+    ahora = hora_chile()
+    logo_svg = construir_logo_svg(color_primario, color_acento, size=62)
+    html_cabecera = (
+        f'<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;'
+        f'background:{bg_color};border-left:5px solid {color_primario};border-right:5px solid {color_acento};'
+        f'border-radius:10px;padding:12px 18px;margin-bottom:10px;font-family:monospace;">'
+        f'<div style="display:flex;align-items:center;gap:14px;">'
+        f'{logo_svg}'
+        f'<div>'
+        f'<div style="font-size:0.74rem;letter-spacing:2px;color:{color_acento};font-weight:bold;">IA AUTÓNOMO • {nucleo}</div>'
+        f'<div style="font-size:0.84rem;color:{color_primario};opacity:0.9;margin-top:2px;">BUIN, CHILE</div>'
+        f'</div></div>'
+        f'<div style="text-align:right;">'
+        f'<div id="segundero-buin" style="font-size:1.35rem;font-weight:bold;color:{color_primario};letter-spacing:1px;">'
+        f'{ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>'
+        f'<div style="font-size:0.72rem;color:{color_acento};">SEGUNDERO ACTIVO</div>'
+        f'</div></div>'
+        "<script>(function(){try{"
+        'const el=document.getElementById("segundero-buin");'
+        "if(!el)return;"
+        "function pad(n){return String(n).padStart(2,'0');}"
+        "function tick(){"
+        "const now=new Date();"
+        "const utcMs=now.getTime()+(now.getTimezoneOffset()*60000);"
+        "const cl=new Date(utcMs-(3*3600000));"
+        "el.textContent=pad(cl.getDate())+'/'+pad(cl.getMonth()+1)+'/'+cl.getFullYear()+' '+pad(cl.getHours())+':'+pad(cl.getMinutes())+':'+pad(cl.getSeconds());"
+        "}"
+        "if(window.__iaAutonomoSegTimer)clearInterval(window.__iaAutonomoSegTimer);"
+        "tick();"
+        "window.__iaAutonomoSegTimer=setInterval(tick,1000);"
+        "}catch(e){}})();</script>"
+    )
+    try:
+        components.html(html_cabecera, height=96)
+    except Exception:
+        st.markdown(
+            f'<div class="cabecera-fallback">{logo_svg} <b>IA AUTÓNOMO</b> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
+            unsafe_allow_html=True,
+        )
+
+
 def construir_reporte_txt(ind: dict, cl: dict) -> str:
     misiones = obtener_misiones()
     recuerdos = leer_recuerdos(20)
     notas = st.session_state.get("notas", [])
     lineas = [
-        f"REPORTE J.A.R.V.I.S. // NUCLEO {st.session_state.nucleo}",
+        f"REPORTE IA AUTONOMO // NUCLEO {st.session_state.nucleo}",
         f"NODO: BUIN, CHILE ({BUIN_LAT}, {BUIN_LON})",
         f"FECHA/HORA: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}",
         f"DOLAR: {fmt_clp(ind['dolar'])} | EURO: {fmt_clp(ind['euro'])} | UF: {fmt_clp(ind['uf'])}",
@@ -455,7 +534,7 @@ def generar_pdf_bytes(texto: str) -> bytes:
         return s_lat.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
     lineas = []
-    for ln in (texto or "REPORTE JARVIS").splitlines():
+    for ln in (texto or "REPORTE IA AUTONOMO").splitlines():
         if len(ln) <= 84:
             lineas.append(ln)
         else:
@@ -490,8 +569,9 @@ def generar_pdf_bytes(texto: str) -> bytes:
     return buf.getvalue()
 
 
-tema_cfg = TEMAS.get(st.session_state.tema, TEMAS["CIAN TÁCTICO"])
+tema_cfg = TEMAS.get(st.session_state.tema, TEMAS["ESMERALDA TÁCTICO"])
 C_PRI = tema_cfg["primary"]
+C_ACC = tema_cfg["accent"]
 C_BG = tema_cfg["bg"]
 C_CARD = tema_cfg["card"]
 C_BTXT = tema_cfg["btn_text"]
@@ -504,12 +584,29 @@ st.markdown(
         color: {C_PRI};
         font-family: monospace;
     }}
+    section[data-testid="stSidebar"] {{
+        border-right: 3px solid {C_PRI};
+    }}
+    .main .block-container {{
+        border-left: 3px solid {C_PRI};
+        border-right: 3px solid {C_ACC};
+        border-radius: 10px;
+    }}
     .econ-box {{
-        border: 1px solid {C_PRI};
+        border-left: 4px solid {C_PRI};
+        border-right: 4px solid {C_ACC};
+        border-top: 1px solid {C_PRI}55;
+        border-bottom: 1px solid {C_ACC}55;
         background: {C_CARD};
-        border-radius: 6px;
+        border-radius: 8px;
         padding: 8px 12px;
         margin-bottom: 8px;
+    }}
+    .logo-sidebar {{
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 6px 0 10px 0;
     }}
     .link-btn {{
         display: block;
@@ -523,14 +620,29 @@ st.markdown(
         text-decoration: none;
         font-size: 0.78rem;
     }}
+    .cabecera-fallback {{
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-left: 4px solid {C_PRI};
+        border-right: 4px solid {C_ACC};
+        padding: 8px 12px;
+        border-radius: 8px;
+        margin-bottom: 10px;
+    }}
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 if not st.session_state.autorizado:
-    st.title("ACCESO RESTRINGIDO // NODO BUIN")
-    st.caption("Ingresa tu PIN para desbloquear J.A.R.V.I.S.")
+    st.markdown(
+        f'<div style="display:flex;align-items:center;gap:12px;border-left:4px solid {C_PRI};border-right:4px solid {C_ACC};padding:10px 14px;border-radius:8px;margin-bottom:12px;">'
+        f'{construir_logo_svg(C_PRI, C_ACC, size=48)}'
+        f'<div><b>IA AUTÓNOMO</b> • ACCESO RESTRINGIDO</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
     _, col_mid, _ = st.columns([1, 2, 1])
     with col_mid:
         with st.form("login_pin"):
@@ -550,7 +662,10 @@ else:
     clima = obtener_clima()
 
     with st.sidebar:
-        st.header("⚡ NODO BUIN // IA")
+        st.markdown(
+            f'<div class="logo-sidebar">{construir_logo_svg(C_PRI, C_ACC, size=66)}</div>',
+            unsafe_allow_html=True,
+        )
         if st.button("🧹 Limpiar Chat", use_container_width=True):
             st.session_state.chat = [
                 {"role": "assistant", "content": saludo_nucleo(st.session_state.nucleo, st.session_state.idioma)}
@@ -563,7 +678,6 @@ else:
             registrar_evento("Sistema bloqueado")
             st.rerun()
 
-        st.divider()
         nuevo_nucleo = st.selectbox(
             "Núcleo activo",
             NUCLEOS,
@@ -597,7 +711,6 @@ else:
             registrar_evento(f"Tema: {nuevo_tema}")
             st.rerun()
 
-        st.divider()
         with st.expander("💱 Conversor CLP / Divisas"):
             monto = st.number_input("Monto", min_value=0.0, value=100.0, step=10.0)
             par = st.selectbox("Par", ["USD → CLP", "EUR → CLP", "UF → CLP", "CLP → USD", "CLP → UF"])
@@ -672,18 +785,14 @@ else:
         with st.expander("📥 Exportar"):
             stamp = hora_chile().strftime("%Y%m%d_%H%M%S")
             rep = construir_reporte_txt(indicadores, clima)
-            st.download_button("⬇️ Descargar TXT", data=rep.encode("utf-8"), file_name=f"jarvis_buin_{stamp}.txt", mime="text/plain", use_container_width=True)
-            st.download_button("⬇️ Descargar PDF", data=generar_pdf_bytes(rep), file_name=f"jarvis_buin_{stamp}.pdf", mime="application/pdf", use_container_width=True)
+            st.download_button("⬇️ Descargar TXT", data=rep.encode("utf-8"), file_name=f"ia_autonomo_{stamp}.txt", mime="text/plain", use_container_width=True)
+            st.download_button("⬇️ Descargar PDF", data=generar_pdf_bytes(rep), file_name=f"ia_autonomo_{stamp}.pdf", mime="application/pdf", use_container_width=True)
 
         with st.expander("📜 Bitácora"):
             for ev in reversed(st.session_state.bitacora[-8:]):
                 st.caption(ev)
 
-    st.title(f"J.A.R.V.I.S. // {st.session_state.nucleo}")
-    st.caption(
-        f"Buin, Chile • {hora_chile().strftime('%d/%m/%Y %H:%M:%S')} • "
-        f"Motor: {'Groq ONLINE' if cliente_groq is not None else 'Modo Local'}"
-    )
+    renderizar_cabecera_segundero(st.session_state.nucleo, C_PRI, C_ACC, C_BG)
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
