@@ -41,6 +41,13 @@ BUIN_LON = -70.7422
 
 NUCLEOS = ["JARVIS", "VIERNES", "NOVA", "ARTEX"]
 
+PERFILES_VOZ = {
+    "JARVIS": {"rate": 0.98, "pitch": 0.88},
+    "VIERNES": {"rate": 1.05, "pitch": 1.04},
+    "NOVA": {"rate": 1.02, "pitch": 1.00},
+    "ARTEX": {"rate": 0.96, "pitch": 0.92},
+}
+
 IDIOMAS = {
     "Español (es-CL)": {"code": "es-CL", "nombre": "español (Chile)"},
     "English (en-US)": {"code": "en-US", "nombre": "English"},
@@ -87,6 +94,7 @@ st.session_state.setdefault("idioma", "Español (es-CL)")
 st.session_state.setdefault("tema", "ESMERALDA TÁCTICO")
 st.session_state.setdefault("voz_activa", True)
 st.session_state.setdefault("pendiente_voz", None)
+st.session_state.setdefault("ultima_respuesta_voz", "")
 st.session_state.setdefault("capa_radar", "SATELITAL // BUIN")
 st.session_state.setdefault("modo_camara", "VISIÓN NOCTURNA")
 st.session_state.setdefault("panel_nota_voz", False)
@@ -218,6 +226,34 @@ def agregar_mision(tarea: str):
         pass
 
 
+def alternar_mision(mid: int):
+    try:
+        conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5)
+        cur = conn.cursor()
+        cur.execute("SELECT estado FROM misiones WHERE id = ?", (mid,))
+        row = cur.fetchone()
+        if row:
+            nuevo = "Completada" if row[0] != "Completada" else "Pendiente"
+            cur.execute("UPDATE misiones SET estado = ? WHERE id = ?", (nuevo, mid))
+            conn.commit()
+            registrar_evento(f"Misión #{mid}: {nuevo}")
+        conn.close()
+    except Exception:
+        pass
+
+
+def eliminar_mision(mid: int):
+    try:
+        conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5)
+        cur = conn.cursor()
+        cur.execute("DELETE FROM misiones WHERE id = ?", (mid,))
+        conn.commit()
+        conn.close()
+        registrar_evento(f"Misión #{mid} eliminada")
+    except Exception:
+        pass
+
+
 def obtener_misiones():
     try:
         conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5)
@@ -244,7 +280,7 @@ def limpiar_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores():
-    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.0", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 IA-Autonomo-Buin/4.1", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -293,7 +329,7 @@ def obtener_clima():
             temp = current.get("temperature_2m")
             code = int(current.get("weather_code", 0))
             if temp is not None:
-                return {"temp_c": round(float(temp), 1), "condicion": describir_clima(code), "fuente": "Open-Meteo"}
+                return {"temp_c": round(float(temp), 1), "condicion": describir_clima(code), "fuente": "Open-Meteo", "live": True}
     except Exception:
         pass
 
@@ -302,11 +338,11 @@ def obtener_clima():
         with urllib.request.urlopen(req, timeout=4) as r:
             txt = r.read().decode("utf-8", errors="ignore").strip()
             if txt and "<html" not in txt.lower() and len(txt) < 80:
-                return {"temp_c": None, "condicion": txt, "fuente": "wttr.in"}
+                return {"temp_c": None, "condicion": txt, "fuente": "wttr.in", "live": True}
     except Exception:
         pass
 
-    return {"temp_c": None, "condicion": "sin lectura en vivo", "fuente": "local"}
+    return {"temp_c": None, "condicion": "sin lectura en vivo", "fuente": "local", "live": False}
 
 
 @st.cache_data(ttl=600)
@@ -315,7 +351,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.0"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "IA-Autonomo-Buin/4.1"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -328,6 +364,27 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 5):
     except Exception:
         pass
     return items
+
+
+def construir_resumen_buin(nucleo: str) -> str:
+    ahora = hora_chile()
+    ind = obtener_indicadores()
+    cl = obtener_clima()
+    misiones = obtener_misiones()
+    pendientes = [f"#{mid} {tarea}" for mid, tarea, estado in misiones if estado != "Completada"]
+    noticias = obtener_noticias("Chile tecnología", limite=2)
+
+    temp_txt = f"{cl['temp_c']}°C • {cl['condicion']}" if cl.get("temp_c") is not None else cl["condicion"]
+    m_line = ", ".join(pendientes[:4]) if pendientes else "ninguna pendiente"
+    n_lines = "\n".join(f"  - [{it['titulo']}]({it['link']})" for it in noticias) if noticias else "  - Sin titulares en este momento"
+
+    return (
+        f"[{nucleo}] **Resumen del Nodo Buin** ({ahora.strftime('%d/%m/%Y %H:%M:%S')}):\n"
+        f"- **Clima Buin:** {temp_txt}\n"
+        f"- **Divisas:** Dólar {fmt_clp(ind['dolar'])} | Euro {fmt_clp(ind['euro'])} | UF {fmt_clp(ind['uf'])}\n"
+        f"- **Misiones pendientes:** {m_line}\n"
+        f"- **Titulares:**\n{n_lines}"
+    )
 
 
 def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
@@ -430,6 +487,27 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
     if any(p in t for p in ["protocolo de presentacion", "protocolo de presentación", "preséntate", "presentate", "quién eres", "quien eres"]):
         return protocolo_presentacion(nucleo, idioma_label)
 
+    if any(p in t for p in ["resumen del día", "resumen del dia", "resumen buin", "resumen"]):
+        return construir_resumen_buin(nucleo)
+
+    if t in {"misiones", "ver misiones", "mis misiones"}:
+        ms = obtener_misiones()
+        if not ms:
+            return f"{pref}No tienes misiones registradas ahora mismo, jefa."
+        lineas = "\n".join(f"- **#{mid}** {tarea} *({estado})*" for mid, tarea, estado in ms)
+        return f"{pref}Misiones actuales:\n{lineas}"
+
+    if t in {"notas", "ver notas", "mis notas"}:
+        ns = st.session_state.get("notas", [])
+        if not ns:
+            return f"{pref}No tienes notas rápidas guardadas en esta sesión, jefa."
+        lineas = "\n".join(f"- **{i}.** {n}" for i, n in enumerate(ns, 1))
+        return f"{pref}Notas rápidas:\n{lineas}"
+
+    if any(p in t for p in ["limpia memoria", "borrar memoria", "borra memoria"]):
+        borrar_recuerdos()
+        return f"{pref}Memoria persistente limpiada, jefa."
+
     if t.startswith("recuerda ") or t.startswith("recuérdame ") or t.startswith("recuerdame "):
         dato = raw.split(" ", 1)[1].strip() if " " in raw else ""
         if dato:
@@ -527,20 +605,42 @@ def limpiar_texto_para_voz(texto: str) -> str:
 
 
 def programar_voz(texto: str):
-    if st.session_state.get("voz_activa", True):
+    limpio = limpiar_texto_para_voz(texto)
+    if limpio:
+        st.session_state["ultima_respuesta_voz"] = limpio
+    if st.session_state.get("voz_activa", True) and limpio:
         code = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
-        limpio = limpiar_texto_para_voz(texto)
-        if limpio:
-            st.session_state["pendiente_voz"] = {"texto": limpio, "idioma": code}
+        perfil = PERFILES_VOZ.get(st.session_state.get("nucleo", "JARVIS"), {"rate": 1.0, "pitch": 0.92})
+        st.session_state["pendiente_voz"] = {
+            "texto": limpio,
+            "idioma": code,
+            "rate": perfil["rate"],
+            "pitch": perfil["pitch"],
+        }
+
+
+def repetir_ultima_voz():
+    limpio = st.session_state.get("ultima_respuesta_voz", "").strip()
+    if limpio:
+        code = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
+        perfil = PERFILES_VOZ.get(st.session_state.get("nucleo", "JARVIS"), {"rate": 1.0, "pitch": 0.92})
+        st.session_state["pendiente_voz"] = {
+            "texto": limpio,
+            "idioma": code,
+            "rate": perfil["rate"],
+            "pitch": perfil["pitch"],
+        }
 
 
 def reproducir_voz_pendiente():
     pendiente = st.session_state.get("pendiente_voz")
-    if not pendiente or not st.session_state.get("voz_activa", True):
+    if not pendiente:
         return
     st.session_state["pendiente_voz"] = None
     txt_json = json.dumps(pendiente["texto"])
     lang = pendiente["idioma"]
+    rate_val = float(pendiente.get("rate", 1.0))
+    pitch_val = float(pendiente.get("pitch", 0.92))
     lang_prefix = lang.split("-")[0]
     js_voz = "\n".join([
         "<script>(function(){try{if(!('speechSynthesis' in window))return;",
@@ -554,7 +654,7 @@ def reproducir_voz_pendiente():
         "function hablar(){",
         "window.speechSynthesis.cancel();",
         f"const u=new SpeechSynthesisUtterance({txt_json});",
-        f"u.lang={json.dumps(lang)};u.rate=1.0;u.pitch=0.92;",
+        f"u.lang={json.dumps(lang)};u.rate={rate_val};u.pitch={pitch_val};",
         "const v=elegirVoz(window.speechSynthesis.getVoices());if(v)u.voice=v;",
         "window.speechSynthesis.speak(u);}",
         "if(window.speechSynthesis.getVoices().length){hablar();}",
@@ -604,15 +704,15 @@ def transcribir_audio_con_groq(archivo_audio, etiquetar_hablantes=False) -> str:
         return ""
 
 
-def renderizar_microfono_voz(color_main: str, btn_text: str):
+def renderizar_microfono_voz(color_main: str, color_acc: str, btn_text: str):
     lang_mic = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
     js_mic = "\n".join([
         '<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px 0;flex-wrap:wrap;">',
         f'<button id="btn-mic-jarvis" type="button" style="background:{color_main};color:{btn_text};',
-        f'border:1.5px solid {color_main};border-radius:6px;padding:6px 12px;font-family:monospace;',
+        f'border:1.5px solid {color_acc};border-radius:6px;padding:6px 12px;font-family:monospace;',
         'font-weight:bold;font-size:0.78rem;cursor:pointer;">🎤 Hablar por Voz</button>',
-        f'<span id="estado-mic-jarvis" style="color:{color_main};font-family:monospace;',
-        f'font-size:0.75rem;opacity:0.88;">Micrófono listo ({lang_mic})</span></div>',
+        f'<span id="estado-mic-jarvis" style="color:{color_acc};font-family:monospace;',
+        f'font-size:0.75rem;opacity:0.92;">Micrófono listo ({lang_mic})</span></div>',
         "<script>(function(){try{",
         'const btn=document.getElementById("btn-mic-jarvis");',
         'const stEl=document.getElementById("estado-mic-jarvis");',
@@ -645,15 +745,25 @@ def renderizar_microfono_voz(color_main: str, btn_text: str):
         "rec.start();}catch(e){stEl.textContent='No se pudo iniciar el micrófono';}};",
         "}catch(e){}})();</script>",
     ])
-    col_b1, col_b2 = st.columns([2, 1])
+    col_b1, col_b2, col_b3, col_b4 = st.columns([2.2, 1.1, 1.3, 1.2])
     with col_b1:
         try:
             components.html(js_mic, height=42)
         except Exception:
             pass
     with col_b2:
-        if st.button("📝 Nota de Voz / Transcribir", key="btn_nota_voz_toggle", use_container_width=True):
+        if st.button("🔁 Repetir Voz", key="btn_repetir_voz", use_container_width=True):
+            repetir_ultima_voz()
+            st.rerun()
+    with col_b3:
+        if st.button("📝 Nota / Audio", key="btn_nota_voz_toggle", use_container_width=True):
             st.session_state["panel_nota_voz"] = not st.session_state.get("panel_nota_voz", False)
+            st.rerun()
+    with col_b4:
+        if st.button("⚡ Resumen Buin", key="btn_resumen_rapido", use_container_width=True):
+            res = construir_resumen_buin(st.session_state.nucleo)
+            st.session_state.chat.append({"role": "assistant", "content": res})
+            programar_voz(res)
             st.rerun()
 
     if st.session_state.get("panel_nota_voz", False):
@@ -692,55 +802,58 @@ def renderizar_microfono_voz(color_main: str, btn_text: str):
                 st.rerun()
 
 
-def renderizar_globo_orbital(capa_actual: str, color_main: str):
+def renderizar_globo_orbital(capa_actual: str, color_main: str, color_acc: str):
     html_globo = "\n".join([
-        f'<div style="border:1px solid {color_main};background:#040a17;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;">',
+        f'<div style="border-left:3px solid {color_main};border-right:3px solid {color_acc};border-top:1px solid {color_main}88;border-bottom:1px solid {color_acc}88;background:#040a17;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;">',
         '<canvas id="holo-globe-canvas" width="240" height="100" style="width:100%;height:100px;border-radius:4px;display:block;"></canvas>',
-        f'<div style="font-size:0.65rem;margin-top:4px;">ORBITAL LINK • {capa_actual}</div>',
-        '<div style="font-size:0.59rem;opacity:0.75;">TELEMETRÍA • -33.73°S, -70.74°W</div>',
+        f'<div style="font-size:0.65rem;margin-top:4px;color:{color_main};font-weight:bold;">ORBITAL LINK • {capa_actual}</div>',
+        f'<div style="font-size:0.59rem;color:{color_acc};opacity:0.9;">TELEMETRÍA • -33.73°S, -70.74°W</div>',
         "</div>",
         "<script>(function(){try{",
         'const c=document.getElementById("holo-globe-canvas");',
         "if(!c)return;const ctx=c.getContext('2d');",
-        f"const mainColor={json.dumps(color_main)};",
+        f"const mainColor={json.dumps(color_main)};const accColor={json.dumps(color_acc)};",
         "let ang=0;",
         "function step(){ang+=0.04;ctx.clearRect(0,0,c.width,c.height);",
         "const cx=c.width/2,cy=c.height/2,r=32;",
-        "ctx.strokeStyle=mainColor+'66';ctx.lineWidth=1;",
+        "ctx.strokeStyle=mainColor+'88';ctx.lineWidth=1.1;",
         "ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();",
+        "ctx.strokeStyle=accColor+'aa';",
         "ctx.beginPath();ctx.ellipse(cx,cy,r*Math.cos(ang*0.4)||5,r,0,0,Math.PI*2);ctx.stroke();",
+        "ctx.strokeStyle=mainColor+'aa';",
         "ctx.beginPath();ctx.ellipse(cx,cy,r,r*0.35,0.25,0,Math.PI*2);ctx.stroke();",
         "const ox=cx+Math.cos(ang)*(r+11);const oy=cy+Math.sin(ang)*10;",
-        "ctx.fillStyle='#39ff14';ctx.beginPath();ctx.arc(ox,oy,3,0,Math.PI*2);ctx.fill();",
+        "ctx.fillStyle=accColor;ctx.beginPath();ctx.arc(ox,oy,3.2,0,Math.PI*2);ctx.fill();",
         "ctx.fillStyle=mainColor;ctx.font='9px monospace';",
-        "ctx.fillText('BUIN -33.73°S',6,11);ctx.fillText('SAT-07 [LOCK]',c.width-76,c.height-6);}",
+        "ctx.fillText('BUIN -33.73°S',6,11);",
+        "ctx.fillStyle=accColor;ctx.fillText('SAT-07 [LOCK]',c.width-76,c.height-6);}",
         "if(window.__iaGloboTimer)clearInterval(window.__iaGloboTimer);",
         "window.__iaGloboTimer=setInterval(step,70);step();",
         "}catch(e){}})();</script>",
     ])
     try:
-        components.html(html_globo, height=156)
+        components.html(html_globo, height=158)
     except Exception:
         pass
 
 
-def renderizar_camara_nocturna(modo_camara: str, color_tema: str):
+def renderizar_camara_nocturna(modo_camara: str, color_tema: str, color_acc: str):
     es_ir = "INFRARROJO" in modo_camara
-    color_main = color_tema if es_ir else "#39ff14"
+    color_main = color_acc if es_ir else color_tema
     filtro_css = (
         "grayscale(100%) contrast(155%) brightness(115%) sepia(100%) hue-rotate(155deg) saturate(320%)"
         if es_ir
         else "grayscale(100%) contrast(150%) brightness(120%) sepia(100%) hue-rotate(68deg) saturate(350%)"
     )
     html_cam = "\n".join([
-        f'<div style="border:1px solid {color_main};background:#030906;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};">',
+        f'<div style="border-left:3px solid {color_main};border-right:3px solid {color_acc};border-top:1px solid {color_main}88;border-bottom:1px solid {color_acc}88;background:#030906;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};">',
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:0.70rem;font-weight:bold;margin-bottom:4px;">',
-        "<span>● CAM-01 // BUIN</span>",
-        f'<button id="btn-cam-real" type="button" style="background:{color_main};color:#040a07;border:none;border-radius:4px;padding:2px 6px;font-family:monospace;font-size:0.65rem;font-weight:bold;cursor:pointer;">Activar Cámara</button>',
+        f'<span style="color:{color_main};">● CAM-01 // BUIN</span>',
+        f'<button id="btn-cam-real" type="button" style="background:{color_main};color:#040a07;border:1px solid {color_acc};border-radius:4px;padding:2px 6px;font-family:monospace;font-size:0.65rem;font-weight:bold;cursor:pointer;">Activar Cámara</button>',
         "</div>",
         '<video id="cam-real-video" autoplay playsinline muted style="display:none;"></video>',
-        '<canvas id="cam-nocturna-canvas" width="240" height="125" style="width:100%;height:125px;border-radius:4px;background:#020704;"></canvas>',
-        '<div id="estado-cam-jarvis" style="font-size:0.66rem;opacity:0.85;margin-top:3px;">Modo simulado listo • Pulsa "Activar Cámara"</div>',
+        f'<canvas id="cam-nocturna-canvas" width="240" height="125" style="width:100%;height:125px;border-radius:4px;border:1px solid {color_main}55;background:#020704;"></canvas>',
+        f'<div id="estado-cam-jarvis" style="font-size:0.66rem;color:{color_acc};opacity:0.92;margin-top:3px;">Modo simulado listo • Pulsa "Activar Cámara"</div>',
         "</div>",
         "<script>(function(){try{",
         'const c=document.getElementById("cam-nocturna-canvas");',
@@ -748,7 +861,7 @@ def renderizar_camara_nocturna(modo_camara: str, color_tema: str):
         'const btn=document.getElementById("btn-cam-real");',
         'const stEl=document.getElementById("estado-cam-jarvis");',
         "if(!c)return;const ctx=c.getContext('2d');",
-        f"const mainColor={json.dumps(color_main)};const filtro={json.dumps(filtro_css)};",
+        f"const mainColor={json.dumps(color_main)};const accColor={json.dumps(color_acc)};const filtro={json.dumps(filtro_css)};",
         "let scanY=0,t=0,camActiva=false;",
         "async function iniciarCamara(){try{",
         "if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){",
@@ -762,23 +875,23 @@ def renderizar_camara_nocturna(modo_camara: str, color_tema: str):
         "function draw(){t+=0.05;ctx.save();",
         'if(camActiva&&v&&v.readyState>=2){ctx.filter=filtro;ctx.drawImage(v,0,0,c.width,c.height);ctx.filter="none";}',
         'else{ctx.fillStyle="#030a06";ctx.fillRect(0,0,c.width,c.height);',
-        'ctx.strokeStyle=mainColor+"22";ctx.lineWidth=1;',
+        'ctx.strokeStyle=mainColor+"28";ctx.lineWidth=1;',
         "for(let x=0;x<c.width;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}",
         "for(let y=0;y<c.height;y+=22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}",
         'ctx.fillStyle=mainColor+"33";ctx.fillRect(18,72,48,32);ctx.fillRect(160,64,60,40);',
         "ctx.beginPath();ctx.arc(120+Math.sin(t)*14,58+Math.cos(t*1.3)*6,7,0,Math.PI*2);",
-        "ctx.strokeStyle=mainColor;ctx.stroke();}",
-        'scanY=(scanY+2.2)%c.height;ctx.strokeStyle=mainColor+"aa";ctx.beginPath();',
+        "ctx.strokeStyle=accColor;ctx.stroke();}",
+        'scanY=(scanY+2.2)%c.height;ctx.strokeStyle=accColor+"bb";ctx.beginPath();',
         "ctx.moveTo(0,scanY);ctx.lineTo(c.width,scanY);ctx.stroke();",
         'ctx.fillStyle=mainColor;ctx.font="bold 10px monospace";',
         'ctx.fillText(camActiva?"LIVE CAM [●] NIGHT-OPTIC":"SIM [●] IR-GAIN: +24dB",8,14);',
-        'ctx.fillText("SECTOR BUIN SUR",8,c.height-8);ctx.restore();}',
+        'ctx.fillStyle=accColor;ctx.fillText("SECTOR BUIN SUR",8,c.height-8);ctx.restore();}',
         "if(window.__iaCamTimer)clearInterval(window.__iaCamTimer);",
         "window.__iaCamTimer=setInterval(draw,80);draw();",
         "}catch(e){}})();</script>",
     ])
     try:
-        components.html(html_cam, height=182)
+        components.html(html_cam, height=184)
     except Exception:
         pass
 
@@ -822,17 +935,17 @@ def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento
     html_cabecera = "\n".join([
         f'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;',
         f'background:{bg_color};border-left:5px solid {color_primario};border-right:5px solid {color_acento};',
-        f'border-radius:10px;padding:12px 16px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;">',
-        f'<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 340px;">',
+        f'border-radius:10px;padding:12px 18px 12px 16px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;">',
+        f'<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 320px;">',
         f'{logo_svg}',
         f'<div style="min-width:0;">',
-        f'<div style="font-size:1.25rem;letter-spacing:1px;color:{color_primario};font-weight:900;line-height:1.2;white-space:nowrap;">IA AUTÓNOMO • {nombre_n}</div>',
-        f'<div style="font-size:0.8rem;color:{color_acento};margin-top:3px;letter-spacing:1px;">BUIN, CHILE</div>',
+        f'<div style="font-size:1.2rem;letter-spacing:1px;color:{color_primario};font-weight:900;line-height:1.2;white-space:nowrap;">IA AUTÓNOMO • {nombre_n}</div>',
+        f'<div style="font-size:0.78rem;color:{color_acento};margin-top:3px;letter-spacing:1px;">BUIN, CHILE</div>',
         f'</div></div>',
-        f'<div style="text-align:right;flex:0 0 auto;">',
-        f'<div id="segundero-buin" style="font-size:1.25rem;font-weight:bold;color:{color_primario};letter-spacing:1px;white-space:nowrap;">',
+        f'<div style="text-align:right;flex:0 0 auto;padding-right:4px;">',
+        f'<div id="segundero-buin" style="font-size:1.12rem;font-weight:bold;color:{color_primario};letter-spacing:0.8px;white-space:nowrap;">',
         f'{ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
-        f'<div style="font-size:0.72rem;color:{color_acento};">SEGUNDERO ACTIVO</div>',
+        f'<div style="font-size:0.68rem;color:{color_acento};letter-spacing:0.6px;">SEGUNDERO ACTIVO</div>',
         f'</div></div>',
         "<script>(function(){try{",
         'const el=document.getElementById("segundero-buin");',
@@ -853,7 +966,7 @@ def renderizar_cabecera_segundero(nucleo: str, color_primario: str, color_acento
         components.html(html_cabecera, height=102)
     except Exception:
         st.markdown(
-            f'<div class="cabecera-fallback">{logo_svg} <span style="font-size:1.25rem;font-weight:900;">IA AUTÓNOMO • {nombre_n}</span> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
+            f'<div class="cabecera-fallback">{logo_svg} <span style="font-size:1.2rem;font-weight:900;">IA AUTÓNOMO • {nombre_n}</span> • {ahora.strftime("%d/%m/%Y %H:%M:%S")}</div>',
             unsafe_allow_html=True,
         )
 
@@ -952,8 +1065,8 @@ st.markdown(
     section[data-testid="stSidebar"] div[data-testid="stExpander"] {{
         border-left: 4px solid {C_PRI} !important;
         border-right: 4px solid {C_ACC} !important;
-        border-top: 1px solid {C_PRI}66 !important;
-        border-bottom: 1px solid {C_ACC}66 !important;
+        border-top: 1px solid {C_PRI}77 !important;
+        border-bottom: 1px solid {C_ACC}77 !important;
         background-color: {C_CARD} !important;
         border-radius: 8px !important;
         margin-bottom: 8px !important;
@@ -1015,6 +1128,12 @@ st.markdown(
         padding: 8px 12px;
         margin-bottom: 8px;
     }}
+    .econ-tag {{
+        float: right;
+        font-size: 0.65rem;
+        color: {C_ACC} !important;
+        font-weight: 700;
+    }}
     .logo-sidebar {{
         display: flex;
         justify-content: center;
@@ -1024,14 +1143,21 @@ st.markdown(
     .link-btn {{
         display: block;
         text-align: center;
-        background: {C_PRI};
-        color: {C_BTXT} !important;
+        background: {C_CARD};
+        border: 1px solid {C_PRI};
+        border-left: 4px solid {C_PRI};
+        border-right: 4px solid {C_ACC};
+        color: {C_PRI} !important;
         font-weight: bold;
         padding: 6px 10px;
-        border-radius: 5px;
-        margin: 4px 0;
+        border-radius: 6px;
+        margin: 5px 0;
         text-decoration: none;
         font-size: 0.78rem;
+    }}
+    .link-btn:hover {{
+        background: {C_PRI};
+        color: {C_BTXT} !important;
     }}
     .cabecera-fallback {{
         display: flex;
@@ -1050,10 +1176,6 @@ st.markdown(
     section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] li,
     section[data-testid="stSidebar"] div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] span {{
         color: {C_PRI} !important;
-    }}
-    .link-btn {{
-        border-left: 3px solid {C_ACC} !important;
-        border-right: 3px solid {C_ACC} !important;
     }}
     </style>
     """,
@@ -1145,7 +1267,7 @@ else:
             st.rerun()
 
         with st.expander("🌐 Globo Orbital Buin"):
-            renderizar_globo_orbital(st.session_state.capa_radar, color_main=C_PRI)
+            renderizar_globo_orbital(st.session_state.capa_radar, color_main=C_PRI, color_acc=C_ACC)
 
         with st.expander("🛰️ Radar y Capas"):
             capas = ["SATELITAL // BUIN", "METEOROLOGÍA // OPEN-METEO", "FINANZAS // MINDICADOR"]
@@ -1176,7 +1298,7 @@ else:
             if cam_sel != st.session_state.modo_camara:
                 st.session_state.modo_camara = cam_sel
                 st.rerun()
-            renderizar_camara_nocturna(st.session_state.modo_camara, color_tema=C_PRI)
+            renderizar_camara_nocturna(st.session_state.modo_camara, color_tema=C_PRI, color_acc=C_ACC)
 
         with st.expander("💱 Conversor CLP / Divisas"):
             monto = st.number_input("Monto", min_value=0.0, value=100.0, step=10.0)
@@ -1216,11 +1338,20 @@ else:
             if cm1.button("➕ Añadir", use_container_width=True):
                 agregar_mision(nueva_m)
                 st.rerun()
-            if cm2.button("🗑️ Borrar", use_container_width=True):
+            if cm2.button("🗑️ Borrar Todo", use_container_width=True):
                 limpiar_misiones()
                 st.rerun()
             for mid, tarea, estado in obtener_misiones():
-                st.markdown(f"- **#{mid}** {tarea} *({estado})*")
+                hecha = estado == "Completada"
+                etiqueta_m = f"~~#{mid} {tarea}~~ *(Completada)*" if hecha else f"**#{mid}** {tarea} *({estado})*"
+                mc1, mc2, mc3 = st.columns([5, 1.2, 1.2])
+                mc1.markdown(f"- {etiqueta_m}")
+                if mc2.button("✔", key=f"m_done_{mid}", use_container_width=True):
+                    alternar_mision(mid)
+                    st.rerun()
+                if mc3.button("✕", key=f"m_del_{mid}", use_container_width=True):
+                    eliminar_mision(mid)
+                    st.rerun()
 
         with st.expander("📝 Notas Rápidas"):
             nota_in = st.text_input("Nota", placeholder="Escribe un apunte...")
@@ -1291,16 +1422,18 @@ else:
 
     renderizar_cabecera_segundero(st.session_state.nucleo, C_PRI, C_ACC, C_BG)
 
+    estado_div = "RESPALDO" if indicadores.get("respaldo") else "LIVE"
+    estado_cli = "LIVE" if clima.get("live") else "RESPALDO"
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        st.markdown(f'<div class="econ-box"><small>DÓLAR</small><br><b>{fmt_clp(indicadores["dolar"])}</b></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="econ-box"><small>DÓLAR</small><span class="econ-tag">{estado_div}</span><br><b>{fmt_clp(indicadores["dolar"])}</b></div>', unsafe_allow_html=True)
     with c2:
-        st.markdown(f'<div class="econ-box"><small>EURO</small><br><b>{fmt_clp(indicadores["euro"])}</b></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="econ-box"><small>EURO</small><span class="econ-tag">{estado_div}</span><br><b>{fmt_clp(indicadores["euro"])}</b></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown(f'<div class="econ-box"><small>UF</small><br><b>{fmt_clp(indicadores["uf"])}</b></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="econ-box"><small>UF</small><span class="econ-tag">{estado_div}</span><br><b>{fmt_clp(indicadores["uf"])}</b></div>', unsafe_allow_html=True)
     with c4:
         t_lbl = f"{clima['temp_c']}°C • {clima['condicion']}" if clima.get("temp_c") is not None else clima["condicion"]
-        st.markdown(f'<div class="econ-box"><small>CLIMA BUIN</small><br><b>{t_lbl}</b></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="econ-box"><small>CLIMA BUIN</small><span class="econ-tag">{estado_cli}</span><br><b>{t_lbl}</b></div>', unsafe_allow_html=True)
 
     if st.session_state.alerta_dolar > 0 and indicadores["dolar"] >= st.session_state.alerta_dolar:
         st.warning(f"⚠️ Alerta Dólar: {fmt_clp(indicadores['dolar'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_dolar)}.")
@@ -1310,7 +1443,7 @@ else:
     if st.session_state.recordatorio_hora and st.session_state.recordatorio_hora == hm_now:
         st.info(f"⏰ Recordatorio ({hm_now}): {st.session_state.recordatorio_msg or 'Aviso programado en Buin'}")
 
-    renderizar_microfono_voz(color_main=C_PRI, btn_text=C_BTXT)
+    renderizar_microfono_voz(color_main=C_PRI, color_acc=C_ACC, btn_text=C_BTXT)
 
     if not st.session_state.chat:
         st.session_state.chat.append(
