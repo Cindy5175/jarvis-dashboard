@@ -53,30 +53,34 @@ TEMAS = {
     "ESMERALDA TÁCTICO": {
         "primary": "#00f5a0",
         "accent": "#00d9f5",
-        "bg": "#050d12",
-        "card": "rgba(0, 245, 160, 0.08)",
-        "btn_text": "#050d12",
+        "bg": "#040b10",
+        "sidebar": "#061118",
+        "card": "rgba(0, 245, 160, 0.06)",
+        "btn_text": "#040b10",
     },
     "VIOLETA NEÓN": {
         "primary": "#c77dff",
         "accent": "#4cc9f0",
-        "bg": "#0b0614",
-        "card": "rgba(199, 125, 255, 0.09)",
-        "btn_text": "#0b0614",
+        "bg": "#090512",
+        "sidebar": "#0e081c",
+        "card": "rgba(199, 125, 255, 0.07)",
+        "btn_text": "#090512",
     },
     "CORAL SOLAR": {
         "primary": "#ff7b54",
         "accent": "#ffd166",
-        "bg": "#120806",
-        "card": "rgba(255, 123, 84, 0.09)",
-        "btn_text": "#120806",
+        "bg": "#100705",
+        "sidebar": "#180b08",
+        "card": "rgba(255, 123, 84, 0.07)",
+        "btn_text": "#100705",
     },
     "AZUL ELÉCTRICO": {
         "primary": "#38bdf8",
         "accent": "#34d399",
-        "bg": "#050b16",
-        "card": "rgba(56, 189, 248, 0.08)",
-        "btn_text": "#050b16",
+        "bg": "#040a14",
+        "sidebar": "#071020",
+        "card": "rgba(56, 189, 248, 0.06)",
+        "btn_text": "#040a14",
     },
 }
 
@@ -250,7 +254,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.1", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.2", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -325,7 +329,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.1"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.2"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -375,7 +379,7 @@ class PrometheusRouter:
     def _agente_anticipacion(self, prompt: str, ctx: dict) -> AgentResponse:
         escenarios = [
             "Escenario base: continuidad operativa en el nodo Buin con parámetros estables.",
-            "Escenario favorable: condiciones favorables permiten adelantar objetivos con margen.",
+            "Escenario favorable: condiciones favorables permiten adelantar tareas y optimizar recursos.",
             "Escenario de tensión: surge un desvío inesperado; conviene activar margen de seguridad y revisión temprana.",
         ]
         cuerpo = (
@@ -405,9 +409,7 @@ class PrometheusRouter:
         return AgentResponse(agent="OPERACIÓN", content=cuerpo, scenarios=[])
 
     def _agente_analisis(self, prompt: str, ctx: dict) -> AgentResponse:
-        cuerpo = (
-            f"Revisando *{prompt.strip()}* con claridad y pasos prácticos."
-        )
+        cuerpo = f"Revisando *{prompt.strip()}* con claridad y pasos prácticos."
         return AgentResponse(agent="ANÁLISIS", content=cuerpo, scenarios=[])
 
 
@@ -479,6 +481,7 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
     t = raw.lower()
     pref = f"[{nucleo}] "
     lang_info = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])
+    es_escenario = any(k in t for k in ["escenario", "riesgo", "qué pasa si", "que pasa si", "anticipa", "proyección", "proyeccion"])
 
     if any(p in t for p in ["protocolo de presentacion", "protocolo de presentación", "preséntate", "presentate", "quién eres", "quien eres"]):
         return protocolo_presentacion(nucleo, idioma_label)
@@ -501,11 +504,11 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
             return f"{pref}Titulares sobre **{tema or 'Chile tecnología'}**:\n{lineas}"
         return f"{pref}No pude obtener titulares en vivo ahora mismo."
 
-    if any(k in t for k in ["dólar", "dolar", "euro", "uf", "divisa", "moneda"]):
+    if not es_escenario and any(k in t for k in ["dólar", "dolar", "euro", "uf", "divisa", "moneda"]):
         ind = obtener_indicadores()
         return f"{pref}Dólar **{fmt_clp(ind['dolar'])}** | Euro **{fmt_clp(ind['euro'])}** | UF **{fmt_clp(ind['uf'])}**."
 
-    if any(k in t for k in ["clima", "temperatura", "lluvia", "tiempo"]):
+    if not es_escenario and any(k in t for k in ["clima", "temperatura", "lluvia", "tiempo"]):
         cl = obtener_clima()
         temp = f" **{cl['temp_c']}°C**," if cl.get("temp_c") is not None else ""
         return f"{pref}Nodo Buin:{temp} **{cl['condicion']}**."
@@ -637,9 +640,9 @@ def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -
     return (
         f'<svg width="{size}" height="{size}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">'
         f'<circle cx="40" cy="40" r="35" fill="none" stroke="{color_primario}" stroke-width="2" stroke-dasharray="6 4"/>'
-        f'<circle cx="40" cy="40" r="27" fill="none" stroke="{color_acento}" stroke-width="1.6"/>'
+        f'<circle cx="40" cy="40" r="27" fill="none" stroke="{color_acento}" stroke-width="1.5"/>'
         f'<polygon points="20,27 60,27 40,62" fill="none" stroke="{color_primario}" stroke-width="3" stroke-linejoin="round"/>'
-        f'<polygon points="27,31 53,31 40,54" fill="{color_primario}" opacity="0.24"/>'
+        f'<polygon points="27,31 53,31 40,54" fill="{color_primario}" opacity="0.26"/>'
         f'<circle cx="40" cy="37" r="4.5" fill="{color_acento}"/>'
         f'</svg>'
     )
@@ -649,41 +652,76 @@ tema_cfg = TEMAS.get(st.session_state.tema, TEMAS["ESMERALDA TÁCTICO"])
 C_PRI = tema_cfg["primary"]
 C_ACC = tema_cfg["accent"]
 C_BG = tema_cfg["bg"]
+C_SIDE = tema_cfg["sidebar"]
 C_CARD = tema_cfg["card"]
 C_BTXT = tema_cfg["btn_text"]
 
 st.markdown(
     f"""
     <style>
-    .stApp {{ background-color: {C_BG}; color: {C_PRI}; font-family: monospace; }}
-    .titan-box {{
-        border-left: 3px solid {C_PRI};
-        border-right: 3px solid {C_ACC};
-        border-top: 1px solid {C_PRI}66;
-        border-bottom: 1px solid {C_ACC}66;
+    .stApp {{
+        background: radial-gradient(circle at 50% 0%, {C_PRI}14 0%, {C_BG} 55%);
+        color: {C_PRI};
+        font-family: 'Consolas', 'Courier New', monospace;
+    }}
+    .block-container {{
+        padding-top: 2.8rem !important;
+        padding-bottom: 1.5rem !important;
+    }}
+    section[data-testid="stSidebar"] {{
+        background-color: {C_SIDE} !important;
+        border-right: 1px solid {C_PRI}33 !important;
+    }}
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] span {{
+        color: {C_PRI} !important;
+    }}
+    .titan-hud {{
+        border: 1px solid {C_PRI}55;
+        border-top: 2px solid {C_PRI};
+        border-bottom: 2px solid {C_ACC};
+        background: linear-gradient(135deg, {C_CARD} 0%, rgba(4, 11, 16, 0.85) 100%);
+        box-shadow: 0 0 18px {C_PRI}18, inset 0 0 14px {C_PRI}0d;
+        border-radius: 12px;
+        padding: 12px 18px;
+        margin-bottom: 12px;
+    }}
+    .kpi-hud {{
+        border: 1px solid {C_PRI}44;
+        border-top: 2px solid {C_ACC};
         background: {C_CARD};
+        box-shadow: 0 0 12px {C_PRI}12;
         border-radius: 10px;
         padding: 10px 14px;
         margin-bottom: 10px;
+        text-align: center;
     }}
-    .econ-box {{
-        border-left: 3px solid {C_PRI};
-        border-right: 3px solid {C_ACC};
-        border-top: 1px solid {C_PRI}55;
-        border-bottom: 1px solid {C_ACC}55;
-        background: {C_CARD};
-        border-radius: 8px;
-        padding: 8px 12px;
-        margin-bottom: 8px;
+    .kpi-hud small {{
+        color: {C_ACC} !important;
+        letter-spacing: 0.08em;
+        font-size: 0.72rem;
     }}
-    .econ-box, .econ-box small, .econ-box b {{
+    .kpi-hud b {{
         color: {C_PRI} !important;
+        font-size: 1.02rem;
+    }}
+    .status-pill {{
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.70rem;
+        border: 1px solid {C_ACC}88;
+        color: {C_ACC};
+        background: {C_ACC}14;
+        margin-top: 4px;
     }}
     div[data-testid="stChatMessage"] {{
         background-color: {C_CARD} !important;
+        border: 1px solid {C_PRI}44 !important;
         border-left: 3px solid {C_PRI} !important;
-        border-right: 3px solid {C_ACC} !important;
         border-radius: 10px !important;
+        box-shadow: 0 0 10px {C_PRI}10;
     }}
     div[data-testid="stChatMessage"] p,
     div[data-testid="stChatMessage"] li,
@@ -701,10 +739,10 @@ st.markdown(
 
 if not st.session_state.autorizado:
     st.markdown(
-        f'<div class="titan-box" style="max-width:460px;margin:28px auto;text-align:center;">'
-        f'<div style="display:flex;justify-content:center;margin-bottom:8px;">{construir_logo_svg(C_PRI, C_ACC, 58)}</div>'
-        f'<div style="font-size:1.25rem;font-weight:900;color:{C_PRI};">TITAN OS • PROMETHEUS</div>'
-        f'<div style="color:{C_ACC};font-size:0.82rem;">NODO BUIN • ACCESO RESTRINGIDO</div>'
+        f'<div class="titan-hud" style="max-width:440px;margin:28px auto;text-align:center;">'
+        f'<div style="display:flex;justify-content:center;margin-bottom:8px;">{construir_logo_svg(C_PRI, C_ACC, 62)}</div>'
+        f'<div style="font-size:1.25rem;font-weight:900;color:{C_PRI};letter-spacing:0.06em;">TITAN OS • PROMETHEUS</div>'
+        f'<div style="color:{C_ACC};font-size:0.80rem;margin-top:2px;">NODO BUIN • ACCESO RESTRINGIDO</div>'
         f'</div>',
         unsafe_allow_html=True,
     )
@@ -724,10 +762,11 @@ if not st.session_state.autorizado:
 else:
     indicadores = obtener_indicadores()
     clima = obtener_clima()
+    estado_motor = "GROQ LLM: EN LÍNEA" if cliente_groq is not None else "MOTOR LOCAL (SIN GROQ KEY)"
 
     with st.sidebar:
         st.markdown(
-            f'<div style="display:flex;justify-content:center;padding:6px 0 10px 0;">{construir_logo_svg(C_PRI, C_ACC, 66)}</div>',
+            f'<div style="display:flex;justify-content:center;padding:4px 0 10px 0;">{construir_logo_svg(C_PRI, C_ACC, 68)}</div>',
             unsafe_allow_html=True,
         )
         if st.button("🧹 Limpiar Chat", use_container_width=True):
@@ -772,22 +811,26 @@ else:
                 st.caption(ev)
 
     st.markdown(
-        f'<div class="titan-box" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">'
-        f'<div style="display:flex;align-items:center;gap:12px;">'
-        f'{construir_logo_svg(C_PRI, C_ACC, 56)}'
-        f'<div><div style="font-size:1.15rem;font-weight:900;color:{C_PRI};">TITAN OS • PROMETHEUS</div>'
-        f'<div style="font-size:0.78rem;color:{C_ACC};">NODO BUIN, CHILE • MODO: {st.session_state.nucleo}</div></div></div>'
-        f'<div style="text-align:right;font-size:0.88rem;color:{C_PRI};font-weight:bold;">{hora_chile().strftime("%d/%m/%Y %H:%M:%S")}</div>'
+        f'<div class="titan-hud" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">'
+        f'<div style="display:flex;align-items:center;gap:14px;">'
+        f'{construir_logo_svg(C_PRI, C_ACC, 58)}'
+        f'<div><div style="font-size:1.18rem;font-weight:900;color:{C_PRI};letter-spacing:0.05em;">TITAN OS • PROMETHEUS</div>'
+        f'<div style="font-size:0.78rem;color:{C_ACC};">NODO BUIN, CHILE • MODO: {st.session_state.nucleo}</div>'
+        f'<div class="status-pill">{estado_motor}</div></div></div>'
+        f'<div style="text-align:right;font-size:0.88rem;color:{C_PRI};font-weight:bold;">'
+        f'<div>{hora_chile().strftime("%d/%m/%Y")}</div>'
+        f'<div style="color:{C_ACC};font-size:1.05rem;">{hora_chile().strftime("%H:%M:%S")}</div>'
+        f'</div>'
         f'</div>',
         unsafe_allow_html=True,
     )
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.markdown(f'<div class="econ-box"><small>DÓLAR</small><br><b>{fmt_clp(indicadores["dolar"])}</b></div>', unsafe_allow_html=True)
-    k2.markdown(f'<div class="econ-box"><small>EURO</small><br><b>{fmt_clp(indicadores["euro"])}</b></div>', unsafe_allow_html=True)
-    k3.markdown(f'<div class="econ-box"><small>UF</small><br><b>{fmt_clp(indicadores["uf"])}</b></div>', unsafe_allow_html=True)
+    k1.markdown(f'<div class="kpi-hud"><small>DÓLAR</small><br><b>{fmt_clp(indicadores["dolar"])}</b></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="kpi-hud"><small>EURO</small><br><b>{fmt_clp(indicadores["euro"])}</b></div>', unsafe_allow_html=True)
+    k3.markdown(f'<div class="kpi-hud"><small>UF</small><br><b>{fmt_clp(indicadores["uf"])}</b></div>', unsafe_allow_html=True)
     t_lbl = f"{clima['temp_c']}°C • {clima['condicion']}" if clima.get("temp_c") is not None else clima["condicion"]
-    k4.markdown(f'<div class="econ-box"><small>CLIMA BUIN</small><br><b>{t_lbl}</b></div>', unsafe_allow_html=True)
+    k4.markdown(f'<div class="kpi-hud"><small>CLIMA BUIN</small><br><b>{t_lbl}</b></div>', unsafe_allow_html=True)
 
     for msg in st.session_state.chat:
         with st.chat_message(msg["role"]):
