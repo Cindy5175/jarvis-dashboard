@@ -328,7 +328,6 @@ def limpiar_misiones():
     except Exception:
         pass
 
-
 @st.cache_data(ttl=300)
 def obtener_indicadores_chile():
     headers = {
