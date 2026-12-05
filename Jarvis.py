@@ -155,6 +155,14 @@ def obtener_voice_id_por_nucleo(nucleo: str) -> str:
     return ULTRON_VOICE_ID
 
 
+DEFAULT_JARVIS_VOICE_ID = "IKne3meq5aSn9XLyUdCD"
+JARVIS_VOICE_ID = leer_secreto(["JARVIS_VOICE_ID"]) or DEFAULT_JARVIS_VOICE_ID
+
+
+def obtener_voice_id_por_nucleo(nucleo: str) -> str:
+    return JARVIS_VOICE_ID if nucleo == "JARVIS" else ULTRON_VOICE_ID
+
+
 def sintetizar_elevenlabs(texto: str, nucleo: str = "ULTRÓN") -> Optional[str]:
     if not ELEVENLABS_KEY or not texto:
         return None
