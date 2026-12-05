@@ -144,7 +144,7 @@ if GROQ_AVAILABLE and API_KEY_GROQ:
         client_groq = Groq(api_key=API_KEY_GROQ)
     except Exception:
         client_groq = None
-       ELEVENLABS_API_KEY = ""
+ ELEVENLABS_API_KEY = ""
 try:
     if "ELEVENLABS_API_KEY" in st.secrets:
         ELEVENLABS_API_KEY = str(st.secrets["ELEVENLABS_API_KEY"]).strip()
@@ -172,7 +172,7 @@ JARVIS_VOICE_ID = os.environ.get("JARVIS_VOICE_ID", JARVIS_VOICE_ID).strip() or 
 def voice_id_por_nucleo(nucleo: str) -> str:
     if (nucleo or "").strip().upper() == "JARVIS":
         return JARVIS_VOICE_ID
-    return ULTRON_VOICE_ID 
+    return ULTRON_VOICE_ID
 
 
 def obtener_tema_actual():
