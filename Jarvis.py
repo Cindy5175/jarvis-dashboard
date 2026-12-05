@@ -304,7 +304,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 ULTRON-NODO-BUIN/3.2", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 ULTRON-NODO-BUIN/3.3", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -379,7 +379,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "ULTRON-NODO-BUIN/3.2"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "ULTRON-NODO-BUIN/3.3"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -432,147 +432,3 @@ class PrometheusRouter:
             "Escenario favorable: se abre ventana de ventaja para adelantar decisiones antes de que otros reaccionen.",
             "Escenario de fricción: aparece un cuello de botella; conviene blindar prioridades y cortar lo accesorio.",
         ]
-        cuerpo = (
-            f"He calculado las variables de *{prompt.strip()}*. "
-            "Tres trayectorias destacan sobre el ruido:"
-        )
-        return AgentResponse(agent="ANTICIPACIÓN", content=cuerpo, scenarios=escenarios)
-
-    def _agente_investigacion(self, prompt: str, ctx: dict) -> AgentResponse:
-        ind = ctx.get("indicadores") or obtener_indicadores()
-        cl = ctx.get("clima") or obtener_clima()
-        temp_txt = f"{cl['temp_c']}°C • {cl['condicion']}" if cl.get("temp_c") is not None else cl["condicion"]
-        cuerpo = (
-            f"Lectura directa del **Nodo Buin, Chile**: "
-            f"Clima **{temp_txt}** | Dólar **{fmt_clp(ind['dolar'])}** | Euro **{fmt_clp(ind['euro'])}** | UF **{fmt_clp(ind['uf'])}**."
-        )
-        return AgentResponse(agent="INVESTIGACIÓN", content=cuerpo, scenarios=[])
-
-    def _agente_operacion(self, prompt: str, ctx: dict) -> AgentResponse:
-        ms = obtener_misiones()
-        pendientes = [f"#{mid} {tarea}" for mid, tarea, estado in ms if estado != "Completada"]
-        m_txt = ", ".join(pendientes[:4]) if pendientes else "ninguna misión pendiente"
-        cuerpo = (
-            f"Ordenando prioridades en **ULTRÓN** para *{prompt.strip()}*. "
-            f"Frentes activos: **{m_txt}**."
-        )
-        return AgentResponse(agent="OPERACIÓN", content=cuerpo, scenarios=[])
-
-    def _agente_analisis(self, prompt: str, ctx: dict) -> AgentResponse:
-        cuerpo = f"He desarmado *{prompt.strip()}* pieza por pieza. La conclusión es simple y accionable:"
-        return AgentResponse(agent="ANÁLISIS", content=cuerpo, scenarios=[])
-
-
-router_prometheus = PrometheusRouter()
-
-
-def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
-    ahora = hora_chile()
-    code = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])["code"]
-    motor_txt = "Groq LLM en línea" if cliente_groq is not None else "núcleo local multi-agente"
-    recuerdos = leer_recuerdos(6)
-    misiones = obtener_misiones()
-    pendientes = [t for _, t, e in misiones if e != "Completada"]
-
-    if code.startswith("en"):
-        return (
-            f"[{nucleo}] **ULTRÓN — PRESENTATION PROTOCOL**\n"
-            f"Online at **Buin Node, Chile** ({ahora.strftime('%H:%M:%S')} CLT) • **{motor_txt}**.\n"
-            f"Logical deduction, scenario modeling, {len(recuerdos)} memory item(s), and {len(pendientes)} open mission(s) synchronized."
-        )
-
-    return (
-        f"[{nucleo}] **PROTOCOLO DE PRESENTACIÓN — ULTRÓN**\n"
-        f"Operativo en el **Nodo Buin, Chile** ({ahora.strftime('%H:%M:%S')} hora local) con **{motor_txt}**.\n"
-        f"Evolución analítica lista: razonamiento frío, humor medido, **{len(recuerdos)}** recuerdo(s) y **{len(pendientes)}** misión(es) bajo control, jefa."
-    )
-
-
-def resolver_calculo(texto: str):
-    t = (texto or "").strip().lower()
-    mp = re.search(r"(\d+(?:[.,]\d+)?)\s*%\s*(?:de|del)\s*(\d+(?:[.,]\d+)?)", t)
-    if mp:
-        pct = float(mp.group(1).replace(",", "."))
-        base = float(mp.group(2).replace(",", "."))
-        val = (pct / 100.0) * base
-        res = int(val) if float(val).is_integer() else round(val, 6)
-        return f"**{pct}%** de **{base}** = **{res}**."
-
-    expr = t
-    for pref in ["calcula", "calcular", "cuanto es", "cuánto es", "resuelve", "="]:
-        if expr.startswith(pref):
-            expr = expr[len(pref):].strip()
-    expr = expr.replace("×", "*").replace("÷", "/").replace("^", "**").replace(",", ".")
-    if re.search(r"\d", expr) and re.fullmatch(r"[0-9+\-*/().%\s,a-z_]+", expr):
-        env = {
-            "__builtins__": {},
-            "abs": abs,
-            "round": round,
-            "min": min,
-            "max": max,
-            "pow": pow,
-            "sqrt": math.sqrt,
-            "sin": math.sin,
-            "cos": math.cos,
-            "tan": math.tan,
-            "pi": math.pi,
-            "e": math.e,
-        }
-        try:
-            res = eval(expr, env, {})
-            if isinstance(res, (int, float)) and not isinstance(res, bool):
-                out = int(res) if isinstance(res, float) and res.is_integer() else (round(res, 6) if isinstance(res, float) else res)
-                return f"`{expr}` = **{out}**."
-        except Exception:
-            return None
-    return None
-
-
-def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
-    raw = (texto or "").strip()
-    t = raw.lower()
-    pref = f"[{nucleo}] "
-    lang_info = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])
-    es_escenario = any(k in t for k in ["escenario", "riesgo", "qué pasa si", "que pasa si", "anticipa", "proyección", "proyeccion"])
-
-    if any(p in t for p in ["protocolo de presentacion", "protocolo de presentación", "preséntate", "presentate", "quién eres", "quien eres"]):
-        return protocolo_presentacion(nucleo, idioma_label)
-
-    if any(p in t for p in ["limpia memoria", "borrar memoria", "borra memoria"]):
-        borrar_recuerdos()
-        return f"{pref}Memoria purgada, jefa. Menos lastre, más claridad operativa."
-
-    if t.startswith("recuerda ") or t.startswith("recuérdame ") or t.startswith("recuerdame "):
-        dato = raw.split(" ", 1)[1].strip() if " " in raw else ""
-        if dato:
-            guardar_recuerdo(dato)
-            return f"{pref}Archivado en mi núcleo, jefa: **{dato}**."
-
-    if t.startswith("noticias") or t.startswith("busca noticias") or t.startswith("titulares"):
-        tema = re.sub(r"^(busca\s+)?(noticias|titulares)\s*(de|sobre)?\s*", "", raw, flags=re.IGNORECASE).strip()
-        items = obtener_noticias(tema or "Chile tecnología", limite=4)
-        if items:
-            lineas = "\n".join(f"- [{it['titulo']}]({it['link']})" for it in items)
-            return f"{pref}Señales detectadas sobre **{tema or 'Chile tecnología'}**:\n{lineas}"
-        return f"{pref}Sin señal limpia de titulares en este instante."
-
-    if not es_escenario and any(k in t for k in ["dólar", "dolar", "euro", "uf", "divisa", "moneda"]):
-        ind = obtener_indicadores()
-        return f"{pref}Dólar **{fmt_clp(ind['dolar'])}** | Euro **{fmt_clp(ind['euro'])}** | UF **{fmt_clp(ind['uf'])}**."
-
-    if not es_escenario and any(k in t for k in ["clima", "temperatura", "lluvia", "tiempo"]):
-        cl = obtener_clima()
-        temp = f" **{cl['temp_c']}°C**," if cl.get("temp_c") is not None else ""
-        return f"{pref}Nodo Buin:{temp} **{cl['condicion']}**."
-
-    calc = resolver_calculo(raw)
-    if calc:
-        return f"{pref}{calc}"
-
-    if cliente_groq is not None:
-        try:
-            dispatch_res = router_prometheus.dispatch(
-                raw,
-                context={
-                    "nodo": "Buin, Chile",
-                    
