@@ -304,7 +304,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 ULTRON-NODO-BUIN/2.3", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 ULTRON-NODO-BUIN/2.4", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -379,7 +379,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "ULTRON-NODO-BUIN/2.3"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "ULTRON-NODO-BUIN/2.4"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -483,4 +483,11 @@ def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
 
     return (
         f"[{nucleo}] **PROTOCOLO DE PRESENTACIÓN — ULTRÓN**\n"
-        f"Operativo en el **Nodo Buin, Chile** ({ahora.strftime('%H:%
+        f"Operativo en el **Nodo Buin, Chile** ({ahora.strftime('%H:%M:%S')} hora local) con **{motor_txt}**.\n"
+        f"Evolución analítica lista: razonamiento frío, humor medido, **{len(recuerdos)}** recuerdo(s) y **{len(pendientes)}** misión(es) bajo control, jefa."
+    )
+
+
+def resolver_calculo(texto: str):
+    t = (texto or "").strip().lower()
+    mp = re.search(r"(\d+(?:[.,]\d+)?)\s*%\s*(?:de|del)\s*(\d+(?:[.,]\
