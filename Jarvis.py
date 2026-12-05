@@ -328,6 +328,7 @@ def limpiar_misiones():
     except Exception:
         pass
 
+
 @st.cache_data(ttl=300)
 def obtener_indicadores_chile():
     headers = {
@@ -389,4 +390,15 @@ def obtener_clima_buin():
     )
     try:
         resp = requests.get(url, timeout=4)
-        if resp.status_code == 200
+        if resp.status_code == 200:
+            current = resp.json().get("current") or {}
+            temp = current.get("temperature_2m")
+            code = int(current.get("weather_code", 0))
+            if temp is not None:
+                return {
+                    "temp_c": round(float(temp), 1),
+                    "condicion": describir_clima_codigo(code),
+                }
+    except Exception:
+        pass
+    return {"temp_c": None, "condicion": "sin lectura en vivo"}
