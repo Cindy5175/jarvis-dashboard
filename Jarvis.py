@@ -144,6 +144,35 @@ if GROQ_AVAILABLE and API_KEY_GROQ:
         client_groq = Groq(api_key=API_KEY_GROQ)
     except Exception:
         client_groq = None
+       ELEVENLABS_API_KEY = ""
+try:
+    if "ELEVENLABS_API_KEY" in st.secrets:
+        ELEVENLABS_API_KEY = str(st.secrets["ELEVENLABS_API_KEY"]).strip()
+except Exception:
+    ELEVENLABS_API_KEY = ""
+
+if not ELEVENLABS_API_KEY:
+    ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+
+ULTRON_VOICE_ID = "N21VS1w4EtoT3dr4e0WO"
+JARVIS_VOICE_ID = "IKne3meq5aSn9XLyUdCD"
+
+try:
+    if "ULTRON_VOICE_ID" in st.secrets and str(st.secrets["ULTRON_VOICE_ID"]).strip():
+        ULTRON_VOICE_ID = str(st.secrets["ULTRON_VOICE_ID"]).strip()
+    if "JARVIS_VOICE_ID" in st.secrets and str(st.secrets["JARVIS_VOICE_ID"]).strip():
+        JARVIS_VOICE_ID = str(st.secrets["JARVIS_VOICE_ID"]).strip()
+except Exception:
+    pass
+
+ULTRON_VOICE_ID = os.environ.get("ULTRON_VOICE_ID", ULTRON_VOICE_ID).strip() or "N21VS1w4EtoT3dr4e0WO"
+JARVIS_VOICE_ID = os.environ.get("JARVIS_VOICE_ID", JARVIS_VOICE_ID).strip() or "IKne3meq5aSn9XLyUdCD"
+
+
+def voice_id_por_nucleo(nucleo: str) -> str:
+    if (nucleo or "").strip().upper() == "JARVIS":
+        return JARVIS_VOICE_ID
+    return ULTRON_VOICE_ID 
 
 
 def obtener_tema_actual():
