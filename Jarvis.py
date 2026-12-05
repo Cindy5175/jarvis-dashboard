@@ -337,8 +337,8 @@ def obtener_indicadores_chile():
     }
     for _ in range(2):
         try:
-                resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
-                if resp.status_code == 200:
+               resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
+            if resp.status_code == 200:
                 data = resp.json()
                 dolar = data.get("dolar", {}).get("valor")
                 euro = data.get("euro", {}).get("valor")
