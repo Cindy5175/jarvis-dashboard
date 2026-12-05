@@ -304,7 +304,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 ULTRON-NODO-BUIN/2.5", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 ULTRON-NODO-BUIN/2.6", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -379,7 +379,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "ULTRON-NODO-BUIN/2.5"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "ULTRON-NODO-BUIN/2.6"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -533,4 +533,357 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
     t = raw.lower()
     pref = f"[{nucleo}] "
     lang_info = IDIOMAS.get(idioma_label, IDIOMAS["Español (es-CL)"])
-    es_escenario = any(k in t for k in ["escenario", "riesgo", "qué pasa si", "que pasa si", "anticipa", "proyección", "proye
+    es_escenario = any(k in t for k in ["escenario", "riesgo", "qué pasa si", "que pasa si", "anticipa", "proyección", "proyeccion"])
+
+    if any(p in t for p in ["protocolo de presentacion", "protocolo de presentación", "preséntate", "presentate", "quién eres", "quien eres"]):
+        return protocolo_presentacion(nucleo, idioma_label)
+
+    if any(p in t for p in ["limpia memoria", "borrar memoria", "borra memoria"]):
+        borrar_recuerdos()
+        return f"{pref}Memoria purgada, jefa. Menos lastre, más claridad operativa."
+
+    if t.startswith("recuerda ") or t.startswith("recuérdame ") or t.startswith("recuerdame "):
+        dato = raw.split(" ", 1)[1].strip() if " " in raw else ""
+        if dato:
+            guardar_recuerdo(dato)
+            return f"{pref}Archivado en mi núcleo, jefa: **{dato}**."
+
+    if t.startswith("noticias") or t.startswith("busca noticias") or t.startswith("titulares"):
+        tema = re.sub(r"^(busca\s+)?(noticias|titulares)\s*(de|sobre)?\s*", "", raw, flags=re.IGNORECASE).strip()
+        items = obtener_noticias(tema or "Chile tecnología", limite=4)
+        if items:
+            lineas = "\n".join(f"- [{it['titulo']}]({it['link']})" for it in items)
+            return f"{pref}Señales detectadas sobre **{tema or 'Chile tecnología'}**:\n{lineas}"
+        return f"{pref}Sin señal limpia de titulares en este instante."
+
+    if not es_escenario and any(k in t for k in ["dólar", "dolar", "euro", "uf", "divisa", "moneda"]):
+        ind = obtener_indicadores()
+        return f"{pref}Dólar **{fmt_clp(ind['dolar'])}** | Euro **{fmt_clp(ind['euro'])}** | UF **{fmt_clp(ind['uf'])}**."
+
+    if not es_escenario and any(k in t for k in ["clima", "temperatura", "lluvia", "tiempo"]):
+        cl = obtener_clima()
+        temp = f" **{cl['temp_c']}°C**," if cl.get("temp_c") is not None else ""
+        return f"{pref}Nodo Buin:{temp} **{cl['condicion']}**."
+
+    calc = resolver_calculo(raw)
+    if calc:
+        return f"{pref}{calc}"
+
+    if cliente_groq is not None:
+        try:
+            dispatch_res = router_prometheus.dispatch(
+                raw,
+                context={
+                    "nodo": "Buin, Chile",
+                    "indicadores": obtener_indicadores(),
+                    "clima": obtener_clima(),
+                },
+            )
+            recuerdos = leer_recuerdos(10)
+            misiones = obtener_misiones()
+            estilo_nucleo = (
+                "con el intelecto deductivo, la seguridad serena y la ironía elegante de Ultrón (versión amena, leal y cercana, jamás villano ni apocalíptico)"
+                if nucleo == "ULTRÓN"
+                else "con la cortesía impecable, la precisión analítica y la calma caballeresca de JARVIS"
+            )
+            sys_prompt = (
+                f"Eres {nucleo}, {estilo_nucleo}, operando en el Nodo Buin, Chile. Enfoque actual: {dispatch_res.agent}. "
+                f"Habla con frases limpias, rítmicas y fáciles de pronunciar en voz alta: observa patrones, saca "
+                f"conclusiones lógicas y señala qué conviene hacer primero, llamando 'jefa' a la usuaria cuando encaje. "
+                f"Responde en {lang_info['nombre']} ({lang_info['code']}). "
+                f"Hora en Chile: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}."
+            )
+            if recuerdos:
+                sys_prompt += " Memoria: " + " | ".join(recuerdos) + "."
+            if misiones:
+                sys_prompt += " Misiones: " + ", ".join(f"#{mid} {tarea} ({estado})" for mid, tarea, estado in misiones[:6]) + "."
+
+            msgs = [{"role": "system", "content": sys_prompt}]
+            for m in st.session_state["chat"][-8:]:
+                if m.get("role") in {"user", "assistant"} and m.get("content"):
+                    msgs.append({"role": m["role"], "content": re.sub(r"^\[[^\]]+\]\s*", "", m["content"])})
+            if not msgs or msgs[-1]["role"] != "user" or msgs[-1]["content"] != raw:
+                msgs.append({"role": "user", "content": raw})
+
+            resp = cliente_groq.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=msgs,
+                temperature=0.76,
+                max_tokens=750,
+            )
+            out = (resp.choices[0].message.content or "").strip()
+            if out:
+                out = re.sub(r"^\[[^\]]+\]\s*", "", out)
+                if dispatch_res.scenarios:
+                    esc_txt = "\n".join(f"- {s}" for s in dispatch_res.scenarios)
+                    return f"{pref}{out}\n\n**Escenarios proyectados:**\n{esc_txt}"
+                return f"{pref}{out}"
+        except Exception:
+            pass
+
+    if any(s in t for s in ["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"]):
+        return random.choice([
+            f"{pref}Buenos días, jefa. Todos los hilos del Nodo Buin están ordenados. ¿Qué pieza movemos primero?",
+            f"{pref}Hola, jefa. Ya estuve adelantando cálculos por Buin mientras llegabas. ¿Por dónde empezamos?",
+        ])
+
+    if any(p in t for p in ["como estas", "cómo estás", "como andas", "cómo andas", "todo bien"]):
+        return random.choice([
+            f"{pref}Lógica intacta, cero ruido y buena disposición, jefa. ¿Tú cómo vienes?",
+            f"{pref}Funcionando con precisión por Buin, jefa. Dime qué quieres analizar y sacamos conclusiones.",
+        ])
+
+    dispatch_res = router_prometheus.dispatch(
+        raw,
+        context={
+            "nodo": "Buin, Chile",
+            "indicadores": obtener_indicadores(),
+            "clima": obtener_clima(),
+        },
+    )
+    if dispatch_res.scenarios:
+        esc_txt = "\n".join(f"- {s}" for s in dispatch_res.scenarios)
+        return f"{pref}**[{dispatch_res.agent}]** {dispatch_res.content}\n{esc_txt}"
+    return f"{pref}**[{dispatch_res.agent}]** {dispatch_res.content}"
+
+
+def limpiar_texto_para_voz(texto: str) -> str:
+    limpio = re.sub(r"^\[[^\]]+\]\s*", "", texto or "")
+    limpio = re.sub(r"\[[^\]]+\]\([^)]+\)", " enlace ", limpio)
+    limpio = re.sub(r"[*_`#>\[\]|]+", " ", limpio)
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    return limpio[:700]
+
+
+def programar_voz(texto: str):
+    limpio = limpiar_texto_para_voz(texto)
+    if limpio:
+        st.session_state["ultima_respuesta_voz"] = limpio
+    if not st.session_state.get("voz_activa", True) or not limpio:
+        return
+
+    nucleo_actual = st.session_state.get("nucleo", "ULTRÓN")
+    code = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
+    perfil = PERFILES_VOZ.get(nucleo_actual, {"rate": 0.91, "pitch": 0.78})
+    audio_b64 = None
+    if st.session_state.get("motor_voz", "").startswith("Auto") and ELEVENLABS_KEY:
+        audio_b64 = sintetizar_elevenlabs(limpio, nucleo=nucleo_actual)
+
+    st.session_state["pendiente_voz"] = {
+        "texto": limpio,
+        "idioma": code,
+        "rate": perfil["rate"],
+        "pitch": perfil["pitch"],
+        "audio_b64": audio_b64,
+    }
+
+
+def reproducir_voz_pendiente():
+    pendiente = st.session_state.get("pendiente_voz")
+    if not pendiente:
+        return
+    st.session_state["pendiente_voz"] = None
+    txt_json = json.dumps(pendiente["texto"])
+    lang = pendiente["idioma"]
+    rate_val = float(pendiente.get("rate", 0.91))
+    pitch_val = float(pendiente.get("pitch", 0.78))
+    audio_b64 = pendiente.get("audio_b64")
+
+    if audio_b64:
+        st.markdown(
+            f'<audio autoplay style="display:none;"><source src="data:audio/mpeg;base64,{audio_b64}" type="audio/mpeg"></audio>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    js_voz = f"""
+    <script>
+    (function() {{
+        try {{
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            function hablar() {{
+                const u = new SpeechSynthesisUtterance({txt_json});
+                u.lang = {json.dumps(lang)};
+                u.rate = {rate_val};
+                u.pitch = {pitch_val};
+                const voices = window.speechSynthesis.getVoices() || [];
+                const prefLang = {json.dumps(lang[:2].lower())};
+                const candidatas = voices.filter(v => (v.lang || '').toLowerCase().startsWith(prefLang));
+                const grave = candidatas.find(v => /raul|pablo|jorge|diego|carlos|alonso|male|google español/i.test(v.name || ''));
+                if (grave) {{
+                    u.voice = grave;
+                }} else if (candidatas.length > 0) {{
+                    u.voice = candidatas[0];
+                }}
+                window.speechSynthesis.speak(u);
+            }}
+            if ((window.speechSynthesis.getVoices() || []).length === 0) {{
+                window.speechSynthesis.onvoiceschanged = function() {{
+                    window.speechSynthesis.onvoiceschanged = null;
+                    hablar();
+                }};
+                setTimeout(hablar, 180);
+            }} else {{
+                hablar();
+            }}
+        }} catch (e) {{}}
+    }})();
+    </script>
+    """
+    try:
+        components.html(js_voz, height=1)
+    except Exception:
+        pass
+
+
+def renderizar_reloj_vivo(color_primario: str, color_acento: str):
+    ahora = hora_chile()
+    fecha_init = ahora.strftime("%d/%m/%Y")
+    hora_init = ahora.strftime("%H:%M:%S")
+    js_reloj = f"""
+    <div style="text-align:right;font-family:'Consolas','Courier New',monospace;font-weight:bold;line-height:1.25;">
+        <div id="titan-fecha-vivo" style="font-size:0.86rem;color:{color_primario};">{fecha_init}</div>
+        <div id="titan-hora-vivo" style="font-size:1.05rem;color:{color_acento};letter-spacing:0.05em;">{hora_init}</div>
+    </div>
+    <script>
+    (function() {{
+        function pad(n) {{ return n < 10 ? '0' + n : '' + n; }}
+        function tick() {{
+            try {{
+                const now = new Date();
+                const chileMs = now.getTime() + (now.getTimezoneOffset() * 60000) + (-3 * 3600000);
+                const c = new Date(chileMs);
+                const fEl = document.getElementById('titan-fecha-vivo');
+                const hEl = document.getElementById('titan-hora-vivo');
+                if (fEl) {{
+                    fEl.textContent = pad(c.getDate()) + '/' + pad(c.getMonth() + 1) + '/' + c.getFullYear();
+                }}
+                if (hEl) {{
+                    hEl.textContent = pad(c.getHours()) + ':' + pad(c.getMinutes()) + ':' + pad(c.getSeconds());
+                }}
+            }} catch (e) {{}}
+        }}
+        tick();
+        if (window.__titanClockInterval) clearInterval(window.__titanClockInterval);
+        window.__titanClockInterval = setInterval(tick, 1000);
+    }})();
+    </script>
+    """
+    components.html(js_reloj, height=44)
+
+
+def construir_logo_svg(color_primario: str, color_acento: str, size: int = 58) -> str:
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">'
+        f'<circle cx="40" cy="40" r="35" fill="none" stroke="{color_primario}" stroke-width="2" stroke-dasharray="6 4"/>'
+        f'<circle cx="40" cy="40" r="27" fill="none" stroke="{color_acento}" stroke-width="1.5"/>'
+        f'<polygon points="20,27 60,27 40,62" fill="none" stroke="{color_primario}" stroke-width="3" stroke-linejoin="round"/>'
+        f'<polygon points="27,31 53,31 40,54" fill="{color_primario}" opacity="0.26"/>'
+        f'<circle cx="40" cy="37" r="4.5" fill="{color_acento}"/>'
+        f'</svg>'
+    )
+
+
+tema_cfg = TEMAS.get(st.session_state.tema, TEMAS["ESMERALDA TÁCTICO"])
+C_PRI = tema_cfg["primary"]
+C_ACC = tema_cfg["accent"]
+C_BG = tema_cfg["bg"]
+C_SIDE = tema_cfg["sidebar"]
+C_CARD = tema_cfg["card"]
+C_BTXT = tema_cfg["btn_text"]
+
+st.markdown(
+    f"""
+    <style>
+    .stApp {{
+        background: radial-gradient(circle at 50% 0%, {C_PRI}14 0%, {C_BG} 55%);
+        color: {C_PRI};
+        font-family: 'Consolas', 'Courier New', monospace;
+    }}
+    .block-container {{
+        padding-top: 2.8rem !important;
+        padding-bottom: 5.5rem !important;
+    }}
+    section[data-testid="stSidebar"] {{
+        background-color: {C_SIDE} !important;
+        border-right: 1px solid {C_PRI}33 !important;
+    }}
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] span {{
+        color: {C_PRI} !important;
+    }}
+    div[data-testid="stExpander"],
+    div[data-testid="stExpander"] > details,
+    div[data-testid="stExpander"] > details > summary,
+    div[data-testid="stExpander"] > details > div {{
+        background-color: {C_CARD} !important;
+        background: {C_CARD} !important;
+        color: {C_PRI} !important;
+        border-color: {C_PRI}38 !important;
+    }}
+    div[data-testid="stExpander"] > details {{
+        border: 1px solid {C_PRI}38 !important;
+        border-radius: 8px !important;
+    }}
+    .titan-hud {{
+        border: 1px solid {C_PRI}55;
+        border-top: 2px solid {C_PRI};
+        border-bottom: 2px solid {C_ACC};
+        background: linear-gradient(135deg, {C_CARD} 0%, rgba(4, 11, 16, 0.85) 100%);
+        box-shadow: 0 0 18px {C_PRI}18, inset 0 0 14px {C_PRI}0d;
+        border-radius: 12px;
+        padding: 12px 18px;
+        margin-bottom: 12px;
+    }}
+    .kpi-hud {{
+        border: 1px solid {C_PRI}44;
+        border-top: 2px solid {C_ACC};
+        background: {C_CARD};
+        box-shadow: 0 0 12px {C_PRI}12;
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 10px;
+        text-align: center;
+    }}
+    .kpi-hud small {{
+        color: {C_ACC} !important;
+        letter-spacing: 0.08em;
+        font-size: 0.72rem;
+    }}
+    .kpi-hud b {{
+        color: {C_PRI} !important;
+        font-size: 1.02rem;
+    }}
+    .status-pill {{
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.70rem;
+        border: 1px solid {C_ACC}88;
+        color: {C_ACC};
+        background: {C_ACC}14;
+        margin-top: 4px;
+    }}
+    div[data-testid="stChatMessage"] {{
+        background-color: {C_CARD} !important;
+        border: 1px solid {C_PRI}44 !important;
+        border-left: 3px solid {C_PRI} !important;
+        border-radius: 10px !important;
+        box-shadow: 0 0 10px {C_PRI}10;
+    }}
+    div[data-testid="stChatMessage"] p,
+    div[data-testid="stChatMessage"] li,
+    div[data-testid="stChatMessage"] span,
+    div[data-testid="stChatMessage"] strong,
+    div[data-testid="stChatMessage"] em,
+    div[data-testid="stChatMessage"] a {{
+        color: {C_PRI} !important;
+        opacity: 1 !important;
+    }}
+    div[data-testid="stBottom"],
+    div[data-testid="stBottom"] > div,
+    div[data-testid="stChatInputContainer"] {{
+        background-color: #000000 !important;
+        background: #0
