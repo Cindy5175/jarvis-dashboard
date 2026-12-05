@@ -575,4 +575,4 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
                 raw,
                 context={
                     "nodo": "Buin, Chile",
-                    "
+                    
