@@ -23,7 +23,7 @@ except Exception:
     GROQ_AVAILABLE = False
 
 st.set_page_config(
-    page_title="TITAN OS • PROMETHEUS // NODO BUIN",
+    page_title="ULTRÓN // NODO BUIN",
     page_icon="🔺",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -34,11 +34,11 @@ DB_PATH = "titan_prometheus.db"
 BUIN_LAT = -33.7325
 BUIN_LON = -70.7422
 
-MODOS_NUCLEO = ["PROMETHEUS", "TITAN OS", "JARVIS"]
+MODOS_NUCLEO = ["ULTRÓN", "PROMETHEUS", "JARVIS"]
 
 PERFILES_VOZ = {
+    "ULTRÓN": {"rate": 0.96, "pitch": 0.85},
     "PROMETHEUS": {"rate": 0.99, "pitch": 0.90},
-    "TITAN OS": {"rate": 0.96, "pitch": 0.86},
     "JARVIS": {"rate": 0.98, "pitch": 0.88},
 }
 
@@ -85,7 +85,7 @@ TEMAS = {
 }
 
 st.session_state.setdefault("autorizado", False)
-st.session_state.setdefault("nucleo", "PROMETHEUS")
+st.session_state.setdefault("nucleo", "ULTRÓN")
 st.session_state.setdefault("idioma", "Español (es-CL)")
 st.session_state.setdefault("tema", "ESMERALDA TÁCTICO")
 st.session_state.setdefault("voz_activa", True)
@@ -254,7 +254,7 @@ def obtener_misiones():
 
 @st.cache_data(ttl=300)
 def obtener_indicadores() -> dict:
-    headers = {"User-Agent": "Mozilla/5.0 TITAN-PROMETHEUS/1.8", "Accept": "application/json"}
+    headers = {"User-Agent": "Mozilla/5.0 ULTRON-NODO-BUIN/2.0", "Accept": "application/json"}
     try:
         resp = requests.get("https://mindicador.cl/api", headers=headers, timeout=4)
         if resp.status_code == 200:
@@ -329,7 +329,7 @@ def obtener_noticias(tema: str = "Chile tecnología", limite: int = 4) -> List[d
     url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=CL&ceid=CL:es-419"
     items = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "TITAN-PROMETHEUS/1.8"}, timeout=4)
+        resp = requests.get(url, headers={"User-Agent": "ULTRON-NODO-BUIN/2.0"}, timeout=4)
         if resp.status_code == 200 and resp.content:
             root = ET.fromstring(resp.content)
             for item in root.findall(".//item")[:limite]:
@@ -403,13 +403,13 @@ class PrometheusRouter:
         pendientes = [f"#{mid} {tarea}" for mid, tarea, estado in ms if estado != "Completada"]
         m_txt = ", ".join(pendientes[:4]) if pendientes else "sin misiones pendientes"
         cuerpo = (
-            f"Coordinando **TITAN OS** para *{prompt.strip()}*. "
+            f"Coordinando **ULTRÓN** para *{prompt.strip()}*. "
             f"Estado de misiones: **{m_txt}**."
         )
         return AgentResponse(agent="OPERACIÓN", content=cuerpo, scenarios=[])
 
     def _agente_analisis(self, prompt: str, ctx: dict) -> AgentResponse:
-        cuerpo = f"Revisando *{prompt.strip()}* con claridad y pasos prácticos."
+        cuerpo = f"Revisando *{prompt.strip()}* con lógica, conclusiones claras y pasos prácticos."
         return AgentResponse(agent="ANÁLISIS", content=cuerpo, scenarios=[])
 
 
@@ -425,28 +425,16 @@ def protocolo_presentacion(nucleo: str, idioma_label: str) -> str:
     pendientes = [t for _, t, e in misiones if e != "Completada"]
 
     if code.startswith("en"):
-        estado_line = (
-            f"• **Status:** Online at **Buin Node, Chile** ({ahora.strftime('%H:%M:%S')} CLT) • **{motor_txt}**\n"
-            f"• **Sub-agents:** Anticipation, Research, Operations, and Analysis\n"
-            f"• **Active state:** {len(recuerdos)} memory item(s) • {len(pendientes)} open mission(s)"
-        )
         return (
-            f"[{nucleo}] **TITAN OS • PROMETHEUS — PRESENTATION PROTOCOL**\n"
-            f"At your service, Boss. All core systems are initialized and synchronized.\n"
-            f"{estado_line}\n"
-            f"Ready when you are — what are we tackling today?"
+            f"[{nucleo}] **ULTRÓN — PRESENTATION PROTOCOL**\n"
+            f"Online at **Buin Node, Chile** ({ahora.strftime('%H:%M:%S')} CLT) • **{motor_txt}**.\n"
+            f"Logical analysis, scenario planning, {len(recuerdos)} memory note(s), and {len(pendientes)} open mission(s) ready."
         )
 
-    estado_line = (
-        f"• **Enlace y hora:** Operativo en **Nodo Buin, Chile** ({ahora.strftime('%H:%M:%S')} hora local) • **{motor_txt}**\n"
-        f"• **Escuadrón interno:** **Anticipación**, **Investigación**, **Operación** y **Análisis**\n"
-        f"• **Estado de contexto:** **{len(recuerdos)}** recuerdo(s) en memoria • **{len(pendientes)}** misión(es) pendiente(s)"
-    )
     return (
-        f"[{nucleo}] **PROTOCOLO DE PRESENTACIÓN — TITAN OS • PROMETHEUS**\n"
-        f"A sus órdenes, jefa. Sistemas en línea, simetría activa y telemetría sincronizada en el **Nodo Buin**.\n"
-        f"{estado_line}\n"
-        f"Puedo proyectar escenarios, cruzar indicadores o noticias, gestionar misiones y recuerdos, y acompañarte con claridad. ¿Por dónde arrancamos hoy?"
+        f"[{nucleo}] **PROTOCOLO DE PRESENTACIÓN — ULTRÓN**\n"
+        f"Activo en el **Nodo Buin, Chile** ({ahora.strftime('%H:%M:%S')} hora local) con **{motor_txt}**.\n"
+        f"Razonamiento lógico, lectura crítica, **{len(recuerdos)}** recuerdo(s) y **{len(pendientes)}** misión(es) pendiente(s) listos para operar, jefa."
     )
 
 
@@ -502,13 +490,13 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
 
     if any(p in t for p in ["limpia memoria", "borrar memoria", "borra memoria"]):
         borrar_recuerdos()
-        return f"{pref}Memoria persistente de **TITAN OS** limpiada, jefa."
+        return f"{pref}Memoria persistente limpiada, jefa. Menos ruido, más espacio."
 
     if t.startswith("recuerda ") or t.startswith("recuérdame ") or t.startswith("recuerdame "):
         dato = raw.split(" ", 1)[1].strip() if " " in raw else ""
         if dato:
             guardar_recuerdo(dato)
-            return f"{pref}Registrado en **TITAN OS**, jefa: **{dato}**."
+            return f"{pref}Anotado en memoria, jefa: **{dato}**."
 
     if t.startswith("noticias") or t.startswith("busca noticias") or t.startswith("titulares"):
         tema = re.sub(r"^(busca\s+)?(noticias|titulares)\s*(de|sobre)?\s*", "", raw, flags=re.IGNORECASE).strip()
@@ -516,7 +504,7 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
         if items:
             lineas = "\n".join(f"- [{it['titulo']}]({it['link']})" for it in items)
             return f"{pref}Titulares sobre **{tema or 'Chile tecnología'}**:\n{lineas}"
-        return f"{pref}No pude obtener titulares en vivo ahora mismo."
+        return f"{pref}Sin titulares en vivo por ahora."
 
     if not es_escenario and any(k in t for k in ["dólar", "dolar", "euro", "uf", "divisa", "moneda"]):
         ind = obtener_indicadores()
@@ -544,10 +532,11 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
             recuerdos = leer_recuerdos(10)
             misiones = obtener_misiones()
             sys_prompt = (
-                f"Eres {nucleo} dentro de TITAN OS • PROMETHEUS en el Nodo Buin, Chile. "
+                f"Eres {nucleo} (una evolución razonadora y estratégica de J.A.R.V.I.S. con carácter tipo Ultrón, "
+                f"pero ameno, cercano, con humor ligero y cero frialdad robótica) operando en el Nodo Buin, Chile. "
                 f"Enfoque actual: {dispatch_res.agent}. "
-                f"Habla con fluidez, calidez, humor ligero y claridad, llamando 'jefa' a la usuaria cuando encaje, "
-                f"sin sonar robótico ni exagerar formalidades en saludos simples. Responde en {lang_info['nombre']} ({lang_info['code']}). "
+                f"Piensa con lógica, saca conclusiones claras y di qué conviene hacer cuando aporte valor, llamando 'jefa' "
+                f"a la usuaria cuando encaje. Responde en {lang_info['nombre']} ({lang_info['code']}). "
                 f"Hora en Chile: {hora_chile().strftime('%d/%m/%Y %H:%M:%S')}."
             )
             if recuerdos:
@@ -580,14 +569,14 @@ def generar_respuesta(nucleo: str, texto: str, idioma_label: str) -> str:
 
     if any(s in t for s in ["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"]):
         return random.choice([
-            f"{pref}¡Hola, jefa! Todo listo por el Nodo Buin. ¿En qué te ayudo?",
-            f"{pref}Buenas, jefa. Aquí estoy activo en TITAN OS • PROMETHEUS; ¿qué hacemos hoy?",
+            f"{pref}Buenos días, jefa. Lógica encendida y Nodo Buin estable. ¿Qué analizamos?",
+            f"{pref}Hola, jefa. Aquí estoy, pensando un paso adelante por Buin. ¿Qué toca hoy?",
         ])
 
     if any(p in t for p in ["como estas", "cómo estás", "como andas", "cómo andas", "todo bien"]):
         return random.choice([
-            f"{pref}Todo en orden por Buin, jefa, con los sistemas al día. ¿Y tú cómo vas?",
-            f"{pref}Bien por acá, jefa, listo para lo que necesites. ¿En qué te apoyo?",
+            f"{pref}Sin fallas y con buen criterio, jefa. ¿Tú cómo arrancas?",
+            f"{pref}Todo bajo control por Buin, jefa, listo para sacar conclusiones útiles. ¿En qué entramos?",
         ])
 
     dispatch_res = router_prometheus.dispatch(
@@ -618,7 +607,7 @@ def programar_voz(texto: str):
         st.session_state["ultima_respuesta_voz"] = limpio
     if st.session_state.get("voz_activa", True) and limpio:
         code = IDIOMAS.get(st.session_state.get("idioma", "Español (es-CL)"), IDIOMAS["Español (es-CL)"])["code"]
-        perfil = PERFILES_VOZ.get(st.session_state.get("nucleo", "PROMETHEUS"), {"rate": 1.0, "pitch": 0.90})
+        perfil = PERFILES_VOZ.get(st.session_state.get("nucleo", "ULTRÓN"), {"rate": 0.96, "pitch": 0.85})
         st.session_state["pendiente_voz"] = {
             "texto": limpio,
             "idioma": code,
@@ -838,7 +827,7 @@ if not st.session_state.autorizado:
     st.markdown(
         f'<div class="titan-hud" style="max-width:440px;margin:28px auto;text-align:center;">'
         f'<div style="display:flex;justify-content:center;margin-bottom:8px;">{construir_logo_svg(C_PRI, C_ACC, 62)}</div>'
-        f'<div style="font-size:1.25rem;font-weight:900;color:{C_PRI};letter-spacing:0.06em;">TITAN OS • PROMETHEUS</div>'
+        f'<div style="font-size:1.25rem;font-weight:900;color:{C_PRI};letter-spacing:0.06em;">ULTRÓN // NODO BUIN</div>'
         f'<div style="color:{C_ACC};font-size:0.80rem;margin-top:2px;">NODO BUIN • ACCESO RESTRINGIDO</div>'
         f'</div>',
         unsafe_allow_html=True,
@@ -847,11 +836,11 @@ if not st.session_state.autorizado:
     with col_mid:
         with st.form("login_titan"):
             pin = st.text_input("PIN Secreto", type="password", placeholder="••••")
-            if st.form_submit_button("Iniciar TITAN OS", use_container_width=True):
+            if st.form_submit_button("Iniciar ULTRÓN", use_container_width=True):
                 if pin.strip() == PIN_SECRETO:
                     st.session_state.autorizado = True
                     st.session_state.chat = []
-                    registrar_evento("TITAN OS • PROMETHEUS iniciado (presentación en incógnito)")
+                    registrar_evento("ULTRÓN iniciado (presentación en incógnito)")
                     st.rerun()
                 else:
                     st.error("PIN incorrecto.")
@@ -881,7 +870,7 @@ else:
         st.session_state.idioma = st.selectbox("Idioma", list(IDIOMAS.keys()), index=list(IDIOMAS.keys()).index(st.session_state.idioma))
         st.session_state.tema = st.selectbox("Tema visual", list(TEMAS.keys()), index=list(TEMAS.keys()).index(st.session_state.tema))
 
-        with st.expander("🎯 Misiones TITAN OS"):
+        with st.expander("🎯 Misiones ULTRÓN"):
             nueva_m = st.text_input("Nueva misión", placeholder="Ej. Revisar escenarios de mañana")
             if st.button("➕ Añadir Misión", use_container_width=True):
                 agregar_mision(nueva_m)
@@ -911,7 +900,7 @@ else:
         f'<div class="titan-hud" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">'
         f'<div style="display:flex;align-items:center;gap:14px;">'
         f'{construir_logo_svg(C_PRI, C_ACC, 58)}'
-        f'<div><div style="font-size:1.18rem;font-weight:900;color:{C_PRI};letter-spacing:0.05em;">TITAN OS • PROMETHEUS</div>'
+        f'<div><div style="font-size:1.18rem;font-weight:900;color:{C_PRI};letter-spacing:0.05em;">ULTRÓN // NODO BUIN</div>'
         f'<div style="font-size:0.78rem;color:{C_ACC};">NODO BUIN, CHILE • MODO: {st.session_state.nucleo}</div>'
         f'<div class="status-pill">{estado_motor}</div></div></div>'
         f'</div>',
