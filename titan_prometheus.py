@@ -618,21 +618,37 @@ def programar_voz(texto: str):
 
 def reproducir_voz_pendiente():
     pendiente = st.session_state.get("pendiente_voz")
-    if not pendiente:
+    if not pendiente or not st.session_state.get("voz_activa", True):
         return
     st.session_state["pendiente_voz"] = None
     txt_json = json.dumps(pendiente["texto"])
     lang = pendiente["idioma"]
+    lang_prefix = lang.split("-")[0]
     rate_val = float(pendiente.get("rate", 1.0))
     pitch_val = float(pendiente.get("pitch", 0.90))
-    js_voz = "\n".join([
-        "<script>(function(){try{if(!('speechSynthesis' in window))return;",
-        "window.speechSynthesis.cancel();",
-        f"const u=new SpeechSynthesisUtterance({txt_json});",
-        f"u.lang={json.dumps(lang)};u.rate={rate_val};u.pitch={pitch_val};",
-        "window.speechSynthesis.speak(u);",
-        "}catch(e){}})();</script>",
-    ])
+    js_voz = (
+        "<script>(function(){try{if(!('speechSynthesis' in window))return;"
+        "if(window.__ultronVozTimer){clearTimeout(window.__ultronVozTimer);}"
+        "window.speechSynthesis.cancel();"
+        "function elegirVoz(voices){"
+        "if(!voices||!voices.length)return null;"
+        f"const exactas=voices.filter(v=>new RegExp('^{lang}','i').test(v.lang||''));"
+        f"const familia=voices.filter(v=>new RegExp('^{lang_prefix}(-|_|$)','i').test(v.lang||''));"
+        "const pool=exactas.length?exactas:(familia.length?familia:voices);"
+        "return pool.find(v=>/jorge|diego|carlos|enrique|pablo|mateo|alonso|raul|daniel|david|thomas|pierre|lucas|marco|male|hombre|man/i.test(v.name||''))||pool[0]||voices[0];}"
+        "let yaHablo=false;"
+        "function hablarUnaVez(){"
+        "if(yaHablo)return;yaHablo=true;"
+        "window.speechSynthesis.cancel();"
+        f"const u=new SpeechSynthesisUtterance({txt_json});"
+        f"u.lang={json.dumps(lang)};u.rate={rate_val};u.pitch={pitch_val};"
+        "const v=elegirVoz(window.speechSynthesis.getVoices());if(v)u.voice=v;"
+        "window.speechSynthesis.speak(u);}"
+        "if(window.speechSynthesis.getVoices().length){hablarUnaVez();}"
+        "else{window.speechSynthesis.onvoiceschanged=function(){window.speechSynthesis.onvoiceschanged=null;hablarUnaVez();};"
+        "window.__ultronVozTimer=setTimeout(hablarUnaVez,140);}"
+        "}catch(e){}})();</script>"
+    )
     try:
         components.html(js_voz, height=1)
     except Exception:
