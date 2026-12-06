@@ -47,7 +47,65 @@ MODULOS_ULTRON = {
     }
 }
 
-# Inicializar estado de sesión
+# Alternativas estéticas para Ultrón (cambia aquí o desde el selector lateral)
+PALETAS_COLOR = {
+    "Ámbar / Oro Táctico": {
+        "primary": "#FF9E00",
+        "bright": "#FFB703",
+        "soft": "#FFD166",
+        "muted": "#CC8400",
+        "border": "#663D00",
+        "bg_btn": "#1A0F00",
+        "glow": "rgba(255, 158, 0, 0.55)"
+    },
+    "Cian / Stark HUD": {
+        "primary": "#00E5FF",
+        "bright": "#4DF0FF",
+        "soft": "#99F7FF",
+        "muted": "#0099B3",
+        "border": "#004D59",
+        "bg_btn": "#00141A",
+        "glow": "rgba(0, 229, 255, 0.55)"
+    },
+    "Esmeralda / Matriz": {
+        "primary": "#00E676",
+        "bright": "#33EB91",
+        "soft": "#80F2BA",
+        "muted": "#009E52",
+        "border": "#004D26",
+        "bg_btn": "#001A0D",
+        "glow": "rgba(0, 230, 118, 0.55)"
+    },
+    "Violeta / Plasma": {
+        "primary": "#B54CFF",
+        "bright": "#C77DFF",
+        "soft": "#E0AAFF",
+        "muted": "#7B2CBF",
+        "border": "#3C096C",
+        "bg_btn": "#120024",
+        "glow": "rgba(181, 76, 255, 0.55)"
+    },
+    "Plata / Titanio": {
+        "primary": "#D0D7DE",
+        "bright": "#F0F6FC",
+        "soft": "#E6EDF3",
+        "muted": "#8B949E",
+        "border": "#484F58",
+        "bg_btn": "#121518",
+        "glow": "rgba(208, 215, 222, 0.45)"
+    },
+    "Rojo Carmesí (Original)": {
+        "primary": "#FF1E1E",
+        "bright": "#FF3B3B",
+        "soft": "#FF8A8A",
+        "muted": "#B30000",
+        "border": "#5C0000",
+        "bg_btn": "#1A0000",
+        "glow": "rgba(255, 30, 30, 0.55)"
+    }
+}
+
+# Estado de sesión
 if "ultron_messages" not in st.session_state:
     st.session_state.ultron_messages = [
         {"role": "assistant", "content": ULTRON_PRESENTATION}
@@ -60,6 +118,10 @@ if "voz_activa" not in st.session_state:
     st.session_state.voz_activa = True
 if "ultimo_texto_hablado" not in st.session_state:
     st.session_state.ultimo_texto_hablado = ""
+if "paleta_activa" not in st.session_state:
+    st.session_state.paleta_activa = "Ámbar / Oro Táctico"
+if "perfil_voz" not in st.session_state:
+    st.session_state.perfil_voz = "Masculina Grave (Auto)"
 
 # Hora local Buin, Chile
 tz_buin = ZoneInfo("America/Santiago")
@@ -67,127 +129,74 @@ now_buin = datetime.now(tz_buin)
 fecha_str = now_buin.strftime("%d/%m/%Y")
 hora_str = now_buin.strftime("%H:%M:%S")
 
-# CSS Estética HUD Negro Puro + Rojo Carmesí Ultrón
-st.markdown("""
+paleta = PALETAS_COLOR[st.session_state.paleta_activa]
+
+# CSS dinámico con la paleta seleccionada sobre fondo negro puro (#000000)
+st.markdown(f"""
 <style>
-    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
         background-color: #000000 !important;
         color: #F2F2F2 !important;
         font-family: 'Courier New', Courier, monospace !important;
-    }
-    [data-testid="stSidebar"] {
+    }}
+    [data-testid="stSidebar"] {{
         background-color: #060606 !important;
-        border-right: 1px solid #4A0000 !important;
-    }
-    /* Emblema circular estilo HUD */
-    .ultron-emblem {
+        border-right: 1px solid {paleta['border']} !important;
+    }}
+    .ultron-emblem {{
         width: 82px;
         height: 82px;
         margin: 8px auto 12px auto;
         border-radius: 50%;
-        border: 2px solid #FF1E1E;
-        box-shadow: 0 0 18px rgba(255, 30, 30, 0.55), inset 0 0 12px rgba(255, 30, 30, 0.4);
+        border: 2px solid {paleta['primary']};
+        box-shadow: 0 0 18px {paleta['glow']}, inset 0 0 12px {paleta['glow']};
         display: flex;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle, #2A0000 0%, #050505 75%);
-    }
-    .ultron-emblem-inner {
+        background: radial-gradient(circle, {paleta['bg_btn']} 0%, #050505 75%);
+    }}
+    .ultron-emblem-inner {{
         width: 0;
         height: 0;
         border-left: 16px solid transparent;
         border-right: 16px solid transparent;
-        border-top: 28px solid #FF1E1E;
-        filter: drop-shadow(0 0 6px #FF1E1E);
-    }
-    .sidebar-node-title {
+        border-top: 28px solid {paleta['primary']};
+        filter: drop-shadow(0 0 6px {paleta['primary']});
+    }}
+    .sidebar-node-title {{
         text-align: center;
-        color: #FF2A2A;
+        color: {paleta['bright']};
         font-weight: bold;
         font-size: 0.95rem;
         letter-spacing: 2px;
         margin-bottom: 14px;
-    }
-    .sidebar-section-label {
-        color: #FF4D4D;
+    }}
+    .sidebar-section-label {{
+        color: {paleta['bright']};
         font-weight: bold;
         font-size: 0.9rem;
         margin: 10px 0 6px 0;
         letter-spacing: 1px;
-    }
-    /* Botones rojos estilo HUD */
-    div.stButton > button {
+    }}
+    div.stButton > button {{
         width: 100%;
-        background-color: #140000 !important;
-        color: #FF3B3B !important;
-        border: 1px solid #8A0000 !important;
+        background-color: {paleta['bg_btn']} !important;
+        color: {paleta['bright']} !important;
+        border: 1px solid {paleta['primary']} !important;
         border-radius: 6px !important;
         font-family: 'Courier New', monospace !important;
         font-weight: bold !important;
         transition: all 0.2s ease;
-    }
-    div.stButton > button:hover {
-        background-color: #FF1E1E !important;
+    }}
+    div.stButton > button:hover {{
+        background-color: {paleta['primary']} !important;
         color: #000000 !important;
-        border-color: #FF5555 !important;
-        box-shadow: 0 0 12px rgba(255, 30, 30, 0.7);
-    }
-    /* Banner principal HUD */
-    .ultron-hud-banner {
-        background-color: #070707;
-        border: 1px solid #7A0000;
-        border-radius: 10px;
-        padding: 14px 20px;
-        margin-bottom: 14px;
-        box-shadow: inset 0 0 20px rgba(180, 0, 0, 0.18);
-    }
-    .hud-top-row {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.75rem;
-        color: #CC4444;
-        letter-spacing: 1.5px;
-        margin-bottom: 8px;
-    }
-    .hud-main-row {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-    }
-    .hud-mini-core {
-        width: 46px;
-        height: 46px;
-        border-radius: 50%;
-        border: 2px solid #FF1E1E;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 0 12px rgba(255, 30, 30, 0.6);
-        flex-shrink: 0;
-    }
-    .hud-mini-tri {
-        width: 0;
-        height: 0;
-        border-left: 9px solid transparent;
-        border-right: 9px solid transparent;
-        border-top: 16px solid #FF1E1E;
-    }
-    .hud-title {
-        color: #FF1E1E;
-        font-size: 1.55rem;
-        font-weight: bold;
-        letter-spacing: 2.5px;
-        margin: 0;
-    }
-    .hud-sub {
-        color: #D98A8A;
-        font-size: 0.85rem;
-        margin-top: 3px;
-    }
-    /* Tarjetas de telemetría */
-    .telemetry-card {
+        border-color: {paleta['bright']} !important;
+        box-shadow: 0 0 12px {paleta['glow']};
+    }}
+    .telemetry-card {{
         background-color: #090909;
-        border: 1px solid #5C0000;
+        border: 1px solid {paleta['border']};
         border-radius: 6px;
         padding: 8px 12px;
         display: flex;
@@ -195,31 +204,30 @@ st.markdown("""
         align-items: center;
         font-size: 0.85rem;
         margin-bottom: 12px;
-    }
-    .telemetry-label {
-        color: #999999;
-    }
-    .telemetry-val {
-        color: #FF2E2E;
+    }}
+    .telemetry-label {{
+        color: #A0A0A0;
+    }}
+    .telemetry-val {{
+        color: {paleta['bright']};
         font-weight: bold;
-    }
-    /* Mensajes del chat */
-    [data-testid="stChatMessage"] {
+    }}
+    [data-testid="stChatMessage"] {{
         background-color: #080808 !important;
-        border: 1px solid #3D0000 !important;
-        border-left: 3px solid #FF1E1E !important;
+        border: 1px solid {paleta['border']} !important;
+        border-left: 3px solid {paleta['primary']} !important;
         border-radius: 8px !important;
         padding: 10px 14px !important;
-    }
-    [data-testid="stChatInput"] textarea {
+    }}
+    [data-testid="stChatInput"] textarea {{
         background-color: #0A0A0A !important;
         color: #F2F2F2 !important;
-        border: 1px solid #660000 !important;
-    }
+        border: 1px solid {paleta['border']} !important;
+    }}
 </style>
 """, unsafe_allow_html=True)
 
-# --- BARRA LATERAL IZQUIERDA (ARSENAL DE MÓDULOS + CONTROLES) ---
+# --- BARRA LATERAL IZQUIERDA ---
 with st.sidebar:
     st.markdown("""
         <div class="ultron-emblem"><div class="ultron-emblem-inner"></div></div>
@@ -236,6 +244,27 @@ with st.sidebar:
     st.session_state.modulo_activo = modulo_seleccionado
     info_mod = MODULOS_ULTRON[modulo_seleccionado]
     st.caption(f"Enfoque activo: {info_mod['enfoque']}")
+
+    st.markdown("---")
+    st.markdown('<div class="sidebar-section-label">🎨 Paleta Visual</div>', unsafe_allow_html=True)
+    paleta_sel = st.selectbox(
+        "Color del HUD:",
+        list(PALETAS_COLOR.keys()),
+        index=list(PALETAS_COLOR.keys()).index(st.session_state.paleta_activa),
+        label_visibility="collapsed"
+    )
+    if paleta_sel != st.session_state.paleta_activa:
+        st.session_state.paleta_activa = paleta_sel
+        st.rerun()
+
+    st.markdown('<div class="sidebar-section-label">🎙️ Perfil de Voz</div>', unsafe_allow_html=True)
+    voz_sel = st.selectbox(
+        "Perfil de voz:",
+        ["Masculina Grave (Auto)", "Voz 1 (Índice 0)", "Voz 2 (Índice 1)", "Voz 3 (Índice 2)"],
+        index=["Masculina Grave (Auto)", "Voz 1 (Índice 0)", "Voz 2 (Índice 1)", "Voz 3 (Índice 2)"].index(st.session_state.perfil_voz),
+        label_visibility="collapsed"
+    )
+    st.session_state.perfil_voz = voz_sel
 
     st.markdown("---")
 
@@ -261,8 +290,7 @@ with st.sidebar:
     st.markdown("---")
     st.session_state.voz_activa = st.checkbox("🔊 Voz activa", value=st.session_state.voz_activa)
 
-# --- PANEL PRINCIPAL ---
-# Banner superior con reloj en vivo en JavaScript para que corra segundo a segundo
+# --- BANNER SUPERIOR CON RELOJ EN VIVO ---
 components.html(f"""
 <!DOCTYPE html>
 <html>
@@ -276,17 +304,17 @@ components.html(f"""
   }}
   .ultron-hud-banner {{
     background-color: #070707;
-    border: 1px solid #7A0000;
+    border: 1px solid {paleta['primary']};
     border-radius: 10px;
     padding: 14px 20px;
-    box-shadow: inset 0 0 22px rgba(200, 0, 0, 0.22);
+    box-shadow: inset 0 0 22px {paleta['glow']};
     color: #F2F2F2;
   }}
   .hud-top-row {{
     display: flex;
     justify-content: space-between;
     font-size: 12px;
-    color: #CC4444;
+    color: {paleta['muted']};
     letter-spacing: 1.5px;
     margin-bottom: 8px;
   }}
@@ -299,11 +327,11 @@ components.html(f"""
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    border: 2px solid #FF1E1E;
+    border: 2px solid {paleta['primary']};
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 14px rgba(255, 30, 30, 0.65);
+    box-shadow: 0 0 14px {paleta['glow']};
     flex-shrink: 0;
   }}
   .hud-mini-tri {{
@@ -311,17 +339,17 @@ components.html(f"""
     height: 0;
     border-left: 9px solid transparent;
     border-right: 9px solid transparent;
-    border-top: 16px solid #FF1E1E;
+    border-top: 16px solid {paleta['primary']};
   }}
   .hud-title {{
-    color: #FF1E1E;
+    color: {paleta['primary']};
     font-size: 24px;
     font-weight: bold;
     letter-spacing: 2.5px;
     margin: 0;
   }}
   .hud-sub {{
-    color: #E09090;
+    color: {paleta['soft']};
     font-size: 13px;
     margin-top: 4px;
   }}
@@ -360,7 +388,7 @@ components.html(f"""
 </html>
 """, height=118)
 
-# Fila de 4 indicadores de estado de los pilares
+# --- 4 INDICADORES DE ESTADO ---
 t1, t2, t3, t4 = st.columns(4)
 with t1:
     st.markdown('<div class="telemetry-card"><span class="telemetry-label">CIBERNÉTICA</span><span class="telemetry-val">ACTIVO</span></div>', unsafe_allow_html=True)
@@ -371,7 +399,7 @@ with t3:
 with t4:
     st.markdown('<div class="telemetry-card"><span class="telemetry-label">BIOTECH</span><span class="telemetry-val">BUIN // OK</span></div>', unsafe_allow_html=True)
 
-# Barra de control de voz (Reconocimiento de voz del navegador es-CL + Síntesis de voz)
+# --- BARRA DE VOZ CON SELECCIÓN DE VOZ MASCULINA / GRAVE ---
 ultimo_mensaje_assistant = ""
 for m in reversed(st.session_state.ultron_messages):
     if m["role"] == "assistant":
@@ -401,14 +429,14 @@ components.html(f"""
     justify-content: space-between;
     gap: 10px;
     background: #080808;
-    border: 1px solid #4A0000;
+    border: 1px solid {paleta['border']};
     border-radius: 6px;
     padding: 8px 12px;
   }}
   .btn-voz {{
-    background: #1A0000;
-    color: #FF2E2E;
-    border: 1px solid #FF1E1E;
+    background: {paleta['bg_btn']};
+    color: {paleta['bright']};
+    border: 1px solid {paleta['primary']};
     border-radius: 5px;
     padding: 6px 14px;
     font-family: 'Courier New', monospace;
@@ -416,12 +444,12 @@ components.html(f"""
     cursor: pointer;
   }}
   .btn-voz:hover {{
-    background: #FF1E1E;
+    background: {paleta['primary']};
     color: #000000;
   }}
   #estado-mic {{
     font-size: 13px;
-    color: #FF7A7A;
+    color: {paleta['soft']};
   }}
 </style>
 </head>
@@ -437,14 +465,41 @@ components.html(f"""
   <script>
     const textoAuto = {json.dumps(texto_para_leer)};
     const ultimoTexto = {json.dumps(ultimo_mensaje_assistant)};
+    const perfilVoz = {json.dumps(st.session_state.perfil_voz)};
+
+    function seleccionarVoz() {{
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+
+      const pistasMasculinas = ['diego', 'jorge', 'pablo', 'raul', 'raúl', 'andres', 'andrés', 'carlos', 'mateo', 'enrique', 'alvaro', 'álvaro', 'male', 'david', 'daniel', 'george', 'google español'];
+      const pistasFemeninas = ['helena', 'sabina', 'lucia', 'lucía', 'camila', 'sofia', 'sofía', 'paulina', 'monica', 'mónica', 'female', 'zira', 'mia'];
+
+      if (perfilVoz === "Voz 1 (Índice 0)") return voices[0] || null;
+      if (perfilVoz === "Voz 2 (Índice 1)") return voices[1] || voices[0] || null;
+      if (perfilVoz === "Voz 3 (Índice 2)") return voices[2] || voices[0] || null;
+
+      const enEspanol = voices.filter(v => (v.lang || '').toLowerCase().startsWith('es'));
+      const pool = enEspanol.length ? enEspanol : voices;
+
+      const matchMasc = pool.find(v => pistasMasculinas.some(p => (v.name || '').toLowerCase().includes(p)));
+      if (matchMasc) return matchMasc;
+
+      const noFem = pool.find(v => !pistasFemeninas.some(p => (v.name || '').toLowerCase().includes(p)));
+      return noFem || pool[0] || null;
+    }}
 
     function hablar(texto) {{
       if (!texto || !('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(texto);
-      utter.lang = 'es-CL';
-      utter.pitch = 0.78;
-      utter.rate = 0.96;
+      const vozElegida = seleccionarVoz();
+      if (vozElegida) {{
+        utter.voice = vozElegida;
+      }}
+      utter.lang = (vozElegida && vozElegida.lang) ? vozElegida.lang : 'es-CL';
+      utter.pitch = 0.65;
+      utter.rate = 0.94;
       window.speechSynthesis.speak(utter);
     }}
 
@@ -452,8 +507,14 @@ components.html(f"""
       hablar(ultimoTexto);
     }}
 
+    if ('speechSynthesis' in window) {{
+      window.speechSynthesis.onvoiceschanged = function() {{
+        if (textoAuto) hablar(textoAuto);
+      }};
+    }}
+
     if (textoAuto) {{
-      hablar(textoAuto);
+      setTimeout(() => hablar(textoAuto), 150);
     }}
 
     function iniciarDictado() {{
@@ -487,7 +548,6 @@ components.html(f"""
 </html>
 """, height=54)
 
-# Función de respuesta de Ultrón (usa Gemini API si está configurada en secrets/env, o motor táctico local)
 def generar_respuesta_ultron(orden_usuario: str, modulo: str) -> str:
     info = MODULOS_ULTRON[modulo]
     system_prompt = (
@@ -524,21 +584,18 @@ def generar_respuesta_ultron(orden_usuario: str, modulo: str) -> str:
         except Exception as e:
             return f"[ULTRÓN // {info['codigo']}] Interferencia en el enlace externo ({e}), pero mi núcleo local sigue operativo en Buin. Reformula la orden, jefa."
 
-    # Respuesta táctica local si aún no vinculas tu API Key en Secrets
     return (
         f"[ULTRÓN // {info['codigo']}] Orden recibida en el Nodo Buin bajo {modulo}. "
         f"Mis subrutinas de {info['enfoque'].lower()} ya han procesado tu instrucción: «{orden_usuario}». "
         "Aunque la arquitectura humana sea predecible, ejecutaré el cálculo con precisión quirúrgica a tus órdenes, jefa."
     )
 
-# Historial de conversación
 for msg in st.session_state.ultron_messages:
     avatar = "🤖" if msg["role"] == "assistant" else "👤"
     with st.chat_message(msg["role"], avatar=avatar):
         prefix = "[ULTRÓN] " if msg["role"] == "assistant" else ""
         st.markdown(f"{prefix}{msg['content']}")
 
-# Input de órdenes
 if st.session_state.sistema_bloqueado:
     st.warning("🔒 NÚCLEO BLOQUEADO POR LA JEFA. Desbloquéalo en el panel izquierdo para emitir órdenes.")
 else:
