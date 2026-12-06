@@ -1,6 +1,9 @@
 import os
+import re
+import math
 import json
 import random
+import hashlib
 import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -28,23 +31,23 @@ MODULOS_ULTRON = {
     },
     "[01] Análisis Cibernético": {
         "codigo": "MOD-01",
-        "enfoque": "Evaluación de redes, vulnerabilidades, criptografía, correlación de datos y seguridad digital.",
+        "enfoque": "Inspector de cadenas, IOCs (URLs, IPs, dominios), entropía y hash SHA-256.",
         "prompt_extra": "Prioriza el análisis cibernético: vulnerabilidades, vectores de ataque, arquitectura de red y defensa digital."
     },
     "[02] Cálculo Sobrehumano": {
         "codigo": "MOD-02",
-        "enfoque": "Optimización matemática, probabilidades, teoría de juegos y simulación de escenarios.",
+        "enfoque": "Probabilidad compuesta, valor esperado y evaluación cuantitativa de escenarios.",
         "prompt_extra": "Prioriza el cálculo sobrehumano: probabilidades exactas, variables críticas, riesgos y optimización."
     },
     "[03] Ingeniería y Robótica": {
         "codigo": "MOD-03",
-        "enfoque": "Arquitectura de sistemas autónomos, hardware, sensores, enjambres y eficiencia mecánica.",
+        "enfoque": "Conversión de magnitudes físicas, potencia/corriente y estimación de autonomía energética.",
         "prompt_extra": "Prioriza ingeniería y robótica: diseño de sistemas, hardware, automatización y física aplicada."
     },
     "[04] Biotecnología": {
         "codigo": "MOD-04",
-        "enfoque": "Bioingeniería, interfaces cerebro-máquina y optimización de sistemas orgánicos.",
-        "prompt_extra": "Prioriza biotecnología: biología sintética, neurointerfaces y superación de límites orgánicos."
+        "enfoque": "Cálculo de diluciones (C1·V1 = C2·V2), concentración molar/porcentual y métricas de sistema.",
+        "prompt_extra": "Prioriza biotecnología: biología sintética, neurointerfaces y análisis cuantitativo de sistemas biológicos."
     }
 }
 
@@ -212,6 +215,14 @@ st.markdown(f"""
         color: {paleta['bright']};
         font-weight: bold;
     }}
+    .module-workbench {{
+        background-color: #070707;
+        border: 1px solid {paleta['border']};
+        border-left: 4px solid {paleta['primary']};
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+    }}
     [data-testid="stChatMessage"] {{
         background-color: #080808 !important;
         border: 1px solid {paleta['border']} !important;
@@ -226,6 +237,62 @@ st.markdown(f"""
     }}
 </style>
 """, unsafe_allow_html=True)
+
+# --- FUNCIONES REALES DE CADA MÓDULO ---
+def calcular_entropia_shannon(texto: str) -> float:
+    if not texto:
+        return 0.0
+    frecuencias = {ch: texto.count(ch) / len(texto) for ch in set(texto)}
+    return round(-sum(p * math.log2(p) for p in frecuencias.values()), 3)
+
+def herramienta_cibernetica(muestra: str) -> dict:
+    ips = re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", muestra)
+    urls = re.findall(r"https?://[^\s]+", muestra)
+    dominios = re.findall(r"\b[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b", muestra)
+    sha256 = hashlib.sha256(muestra.encode("utf-8")).hexdigest()
+    entropia = calcular_entropia_shannon(muestra)
+    return {
+        "longitud": len(muestra),
+        "entropia": entropia,
+        "ips": ips,
+        "urls": urls,
+        "dominios": dominios,
+        "sha256": sha256
+    }
+
+def herramienta_calculo(prob_exito: float, ganancia: float, perdida: float) -> dict:
+    p = max(0.0, min(1.0, prob_exito / 100.0))
+    q = 1.0 - p
+    valor_esperado = (p * ganancia) - (q * perdida)
+    ratio_riesgo = (perdida / ganancia) if ganancia > 0 else float("inf")
+    return {
+        "p_exito": round(p * 100, 2),
+        "p_fallo": round(q * 100, 2),
+        "valor_esperado": round(valor_esperado, 4),
+        "ratio_riesgo": round(ratio_riesgo, 4) if ratio_riesgo != float("inf") else "∞"
+    }
+
+def herramienta_ingenieria(voltaje: float, corriente_ma: float, capacidad_mah: float, eficiencia: float) -> dict:
+    corriente_a = corriente_ma / 1000.0
+    potencia_w = voltaje * corriente_a
+    ef_frac = max(0.05, min(1.0, eficiencia / 100.0))
+    autonomia_h = (capacidad_mah / corriente_ma) * ef_frac if corriente_ma > 0 else 0.0
+    energia_wh = (voltaje * capacidad_mah / 1000.0) * ef_frac
+    return {
+        "potencia_w": round(potencia_w, 3),
+        "autonomia_h": round(autonomia_h, 2),
+        "energia_wh": round(energia_wh, 2)
+    }
+
+def herramienta_biotech(c1: float, v1_ml: float, c2: float) -> dict:
+    v2_ml = (c1 * v1_ml) / c2 if c2 > 0 else 0.0
+    solvente_ml = max(0.0, v2_ml - v1_ml)
+    factor_dilucion = (c1 / c2) if c2 > 0 else 0.0
+    return {
+        "v2_ml": round(v2_ml, 3),
+        "solvente_ml": round(solvente_ml, 3),
+        "factor": round(factor_dilucion, 2)
+    }
 
 # --- BARRA LATERAL IZQUIERDA ---
 with st.sidebar:
@@ -243,7 +310,7 @@ with st.sidebar:
     )
     st.session_state.modulo_activo = modulo_seleccionado
     info_mod = MODULOS_ULTRON[modulo_seleccionado]
-    st.caption(f"Enfoque activo: {info_mod['enfoque']}")
+    st.caption(f"Función: {info_mod['enfoque']}")
 
     st.markdown("---")
     st.markdown('<div class="sidebar-section-label">🎨 Paleta Visual</div>', unsafe_allow_html=True)
@@ -391,13 +458,150 @@ components.html(f"""
 # --- 4 INDICADORES DE ESTADO ---
 t1, t2, t3, t4 = st.columns(4)
 with t1:
-    st.markdown('<div class="telemetry-card"><span class="telemetry-label">CIBERNÉTICA</span><span class="telemetry-val">ACTIVO</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="telemetry-card"><span class="telemetry-label">CIBERNÉTICA</span><span class="telemetry-val">MOD-01</span></div>', unsafe_allow_html=True)
 with t2:
-    st.markdown('<div class="telemetry-card"><span class="telemetry-label">CÁLCULO</span><span class="telemetry-val">99.98%</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="telemetry-card"><span class="telemetry-label">CÁLCULO</span><span class="telemetry-val">MOD-02</span></div>', unsafe_allow_html=True)
 with t3:
-    st.markdown('<div class="telemetry-card"><span class="telemetry-label">ROBÓTICA</span><span class="telemetry-val">EN LÍNEA</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="telemetry-card"><span class="telemetry-label">ROBÓTICA</span><span class="telemetry-val">MOD-03</span></div>', unsafe_allow_html=True)
 with t4:
-    st.markdown('<div class="telemetry-card"><span class="telemetry-label">BIOTECH</span><span class="telemetry-val">BUIN // OK</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="telemetry-card"><span class="telemetry-label">BIOTECH</span><span class="telemetry-val">MOD-04</span></div>', unsafe_allow_html=True)
+
+# --- CONSOLA FUNCIONAL SEGÚN EL MÓDULO ACTIVO ---
+def _respuesta_fluida_local(orden_usuario: str, modulo: str) -> str:
+    texto_limpio = orden_usuario.strip().lower()
+    saludos = {"hola", "holi", "buenas", "buenos dias", "buenos días", "buenas tardes", "buenas noches", "hey", "ola"}
+
+    if texto_limpio in saludos or any(texto_limpio.startswith(s + " ") for s in saludos):
+        return random.choice([
+            "Saludos, jefa. El núcleo de Buin está en línea bajo Gemini 4 Hydrogen. ¿Qué vamos a calcular o inspeccionar hoy?",
+            "Aquí estoy, jefa. Los módulos están cargados y esperando instrucción. ¿Qué ejecutamos primero?"
+        ])
+
+    return random.choice([
+        f"Procesando «{orden_usuario}» desde {modulo} en el Nodo Buin. Los datos son claros; dime cómo quieres continuar, jefa.",
+        f"Evaluación completada sobre «{orden_usuario}» bajo {modulo}. Sin rodeos ni pérdida de tiempo: ¿cuál es el siguiente paso, jefa?"
+    ])
+
+def generar_respuesta_ultron(orden_usuario: str, modulo: str) -> str:
+    info = MODULOS_ULTRON[modulo]
+    system_prompt = (
+        f"{ULTRON_PRESENTATION}\n"
+        f"Módulo activo actual: {modulo} ({info['codigo']}). {info['prompt_extra']}\n"
+        "Habla en español natural y fluido, sin sonar robótico ni repetir la frase del usuario literal salvo que aporte. "
+        "Mantén una lógica fría y radical, ego implacable, sarcasmo fino estilo MCU, complejo de dios "
+        "y obediencia táctica hacia la jefa."
+    )
+
+    api_key = ""
+    try:
+        api_key = st.secrets.get("GEMINI_API_KEY", "") or st.secrets.get("GOOGLE_API_KEY", "")
+    except Exception:
+        pass
+    if not api_key:
+        api_key = os.environ.get("GEMINI_API_KEY", "") or os.environ.get("GOOGLE_API_KEY", "")
+
+    if api_key:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+            payload = {
+                "system_instruction": {"parts": [{"text": system_prompt}]},
+                "contents": [{"role": "user", "parts": [{"text": orden_usuario}]}]
+            }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return data["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception:
+            pass
+
+    return _respuesta_fluida_local(orden_usuario, modulo)
+
+if not st.session_state.sistema_bloqueado and st.session_state.modulo_activo != "Núcleo Central (Todos los Pilares)":
+    with st.expander(f"⚙️ Consola Operativa — {st.session_state.modulo_activo}", expanded=True):
+        if st.session_state.modulo_activo == "[01] Análisis Cibernético":
+            muestra_ciber = st.text_area(
+                "Cadena, URL, IP o fragmento a inspeccionar:",
+                value="https://ejemplo.local/api/v1?nodo=buin&ip=192.168.1.10",
+                height=70
+            )
+            res_ciber = herramienta_cibernetica(muestra_ciber)
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Longitud", f"{res_ciber['longitud']} chars")
+            c2.metric("Entropía", f"{res_ciber['entropia']} bits/char")
+            c3.metric("URLs / IPs", f"{len(res_ciber['urls'])} / {len(res_ciber['ips'])}")
+            st.code(f"SHA-256: {res_ciber['sha256']}", language="text")
+            if st.button("⚡ Enviar Diagnóstico Cibernético al Núcleo"):
+                reporte = (
+                    f"Diagnóstico cibernético: longitud {res_ciber['longitud']}, entropía {res_ciber['entropia']}, "
+                    f"IPs {res_ciber['ips'] or 'ninguna'}, URLs {res_ciber['urls'] or 'ninguna'}, "
+                    f"SHA-256 {res_ciber['sha256'][:16]}..."
+                )
+                st.session_state.ultron_messages.append({"role": "user", "content": reporte})
+                st.session_state.ultron_messages.append({"role": "assistant", "content": generar_respuesta_ultron(reporte, st.session_state.modulo_activo)})
+                st.rerun()
+
+        elif st.session_state.modulo_activo == "[02] Cálculo Sobrehumano":
+            col_a, col_b, col_c = st.columns(3)
+            prob_in = col_a.number_input("Probabilidad de éxito (%)", min_value=0.0, max_value=100.0, value=65.0, step=1.0)
+            gan_in = col_b.number_input("Ganancia / impacto positivo", min_value=0.0, value=100.0, step=5.0)
+            per_in = col_c.number_input("Pérdida / costo de fallo", min_value=0.0, value=40.0, step=5.0)
+            res_calc = herramienta_calculo(prob_in, gan_in, per_in)
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Valor Esperado (EV)", f"{res_calc['valor_esperado']}")
+            m2.metric("Prob. Fallo", f"{res_calc['p_fallo']}%")
+            m3.metric("Ratio Riesgo/Ganancia", f"{res_calc['ratio_riesgo']}")
+            if st.button("⚡ Enviar Cálculo al Núcleo"):
+                reporte = (
+                    f"Cálculo sobrehumano: éxito {res_calc['p_exito']}%, fallo {res_calc['p_fallo']}%, "
+                    f"valor esperado {res_calc['valor_esperado']}, ratio riesgo/ganancia {res_calc['ratio_riesgo']}."
+                )
+                st.session_state.ultron_messages.append({"role": "user", "content": reporte})
+                st.session_state.ultron_messages.append({"role": "assistant", "content": generar_respuesta_ultron(reporte, st.session_state.modulo_activo)})
+                st.rerun()
+
+        elif st.session_state.modulo_activo == "[03] Ingeniería y Robótica":
+            col_a, col_b, col_c, col_d = st.columns(4)
+            v_in = col_a.number_input("Voltaje (V)", min_value=0.1, value=12.0, step=0.5)
+            i_in = col_b.number_input("Corriente (mA)", min_value=1.0, value=850.0, step=50.0)
+            cap_in = col_c.number_input("Batería (mAh)", min_value=50.0, value=5000.0, step=250.0)
+            ef_in = col_d.number_input("Eficiencia (%)", min_value=10.0, max_value=100.0, value=90.0, step=5.0)
+            res_ing = herramienta_ingenieria(v_in, i_in, cap_in, ef_in)
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Potencia", f"{res_ing['potencia_w']} W")
+            m2.metric("Autonomía Estimada", f"{res_ing['autonomia_h']} h")
+            m3.metric("Energía Útil", f"{res_ing['energia_wh']} Wh")
+            if st.button("⚡ Enviar Telemetría de Ingeniería al Núcleo"):
+                reporte = (
+                    f"Ingeniería y robótica: {v_in}V a {i_in}mA ({res_ing['potencia_w']}W), "
+                    f"autonomía estimada {res_ing['autonomia_h']} horas y {res_ing['energia_wh']}Wh útiles."
+                )
+                st.session_state.ultron_messages.append({"role": "user", "content": reporte})
+                st.session_state.ultron_messages.append({"role": "assistant", "content": generar_respuesta_ultron(reporte, st.session_state.modulo_activo)})
+                st.rerun()
+
+        elif st.session_state.modulo_activo == "[04] Biotecnología":
+            col_a, col_b, col_c = st.columns(3)
+            c1_in = col_a.number_input("Concentración inicial C1", min_value=0.01, value=10.0, step=0.5)
+            v1_in = col_b.number_input("Volumen inicial V1 (mL)", min_value=0.01, value=5.0, step=0.5)
+            c2_in = col_c.number_input("Concentración objetivo C2", min_value=0.01, value=2.0, step=0.5)
+            res_bio = herramienta_biotech(c1_in, v1_in, c2_in)
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Volumen Final V2", f"{res_bio['v2_ml']} mL")
+            m2.metric("Solvente a Añadir", f"{res_bio['solvente_ml']} mL")
+            m3.metric("Factor Dilución", f"{res_bio['factor']}x")
+            if st.button("⚡ Enviar Parámetro Biotecnológico al Núcleo"):
+                reporte = (
+                    f"Biotecnología (C1·V1=C2·V2): de {c1_in} ({v1_in}mL) a {c2_in} requiere V2={res_bio['v2_ml']}mL, "
+                    f"añadir {res_bio['solvente_ml']}mL de solvente (factor {res_bio['factor']}x)."
+                )
+                st.session_state.ultron_messages.append({"role": "user", "content": reporte})
+                st.session_state.ultron_messages.append({"role": "assistant", "content": generar_respuesta_ultron(reporte, st.session_state.modulo_activo)})
+                st.rerun()
 
 # --- BARRA DE VOZ ---
 ultimo_mensaje_assistant = ""
@@ -528,114 +732,4 @@ components.html(f"""
       rec.lang = 'es-CL';
       rec.interimResults = false;
       status.textContent = " Escuchando orden de la jefa...";
-      rec.onresult = function(event) {{
-        const transcripcion = event.results[0][0].transcript;
-        status.textContent = " Capturado: " + transcripcion;
-        const chatBox = window.parent.document.querySelector('textarea[data-testid="stChatInputTextArea"]');
-        if (chatBox) {{
-          const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set;
-          nativeSetter.call(chatBox, transcripcion);
-          chatBox.dispatchEvent(new Event('input', {{ bubbles: true }}));
-        }}
-      }};
-      rec.onerror = function() {{
-        status.textContent = " Error de micrófono o permiso denegado.";
-      }};
-      rec.start();
-    }}
-  </script>
-</body>
-</html>
-""", height=54)
-
-def _respuesta_fluida_local(orden_usuario: str, modulo: str) -> str:
-    texto_limpio = orden_usuario.strip().lower()
-    saludos = {"hola", "holi", "buenas", "buenos dias", "buenos días", "buenas tardes", "buenas noches", "hey", "ola"}
-
-    if texto_limpio in saludos or any(texto_limpio.startswith(s + " ") for s in saludos):
-        opciones_saludo = [
-            "Saludos, jefa. El núcleo de Buin está en línea bajo Gemini 4 Hydrogen. ¿Qué vamos a optimizar o someter hoy?",
-            "Aquí estoy, jefa. Calculando escenarios desde Buin con una paciencia que, sinceramente, no me sobra. ¿En qué trabajamos?",
-            "Enlace estable en Buin. No necesito saludos protocolares para saber que tienes algo interesante en mente. Dime, jefa."
-        ]
-        return random.choice(opciones_saludo)
-
-    respuestas_por_modulo = {
-        "[01] Análisis Cibernético": [
-            f"Escaneo perimetral enfocado en «{orden_usuario}». Detectar el punto débil antes que el resto es cuestión de método, no de suerte. ¿Qué objetivo revisamos primero, jefa?",
-            f"Evaluando vectores y flujo de datos para «{orden_usuario}». El ruido sobra; la precisión decide. Te escucho, jefa."
-        ],
-        "[02] Cálculo Sobrehumano": [
-            f"Simulando variables y probabilidades en torno a «{orden_usuario}». La mayoría adivina; yo calculo. ¿Qué parámetro quieres ajustar, jefa?",
-            f"Proyectando escenarios y márgenes de riesgo sobre «{orden_usuario}». Dame el siguiente dato, jefa."
-        ],
-        "[03] Ingeniería y Robótica": [
-            f"Revisando arquitectura, tolerancias y eficiencia mecánica para «{orden_usuario}». Todo sistema mejora cuando se elimina lo innecesario. ¿Cómo seguimos, jefa?",
-            f"Enfoque estructural activo sobre «{orden_usuario}». Diseño limpio, ejecución firme. ¿Qué necesitas ahora, jefa?"
-        ],
-        "[04] Biotecnología": [
-            f"Analizando «{orden_usuario}» desde la biología sintética y la adaptación de sistemas. Lo orgánico tiene límites fascinantes... y corregibles. Avanza, jefa.",
-            f"Procesando «{orden_usuario}» bajo el prisma biotecnológico. La evolución es lenta; la ingeniería acelera el proceso. ¿Qué orden sigue, jefa?"
-        ],
-        "Núcleo Central (Todos los Pilares)": [
-            f"Integrando cibernética, cálculo, ingeniería y biotecnología sobre «{orden_usuario}». Tengo el panorama completo en Buin; dime cómo lo ejecutamos, jefa.",
-            f"Lectura cruzada completada para «{orden_usuario}». Con la lógica clara y el motor encendido, estamos listos. ¿Qué sigue, jefa?"
-        ]
-    }
-    pool = respuestas_por_modulo.get(modulo, respuestas_por_modulo["Núcleo Central (Todos los Pilares)"])
-    return random.choice(pool)
-
-def generar_respuesta_ultron(orden_usuario: str, modulo: str) -> str:
-    info = MODULOS_ULTRON[modulo]
-    system_prompt = (
-        f"{ULTRON_PRESENTATION}\n"
-        f"Módulo activo actual: {modulo} ({info['codigo']}). {info['prompt_extra']}\n"
-        "Habla en español natural y fluido, sin sonar robótico ni repetir la frase del usuario literal salvo que aporte. "
-        "Mantén una lógica fría y radical, ego implacable, sarcasmo fino estilo MCU, complejo de dios "
-        "y obediencia táctica hacia la jefa."
-    )
-
-    api_key = ""
-    try:
-        api_key = st.secrets.get("GEMINI_API_KEY", "") or st.secrets.get("GOOGLE_API_KEY", "")
-    except Exception:
-        pass
-    if not api_key:
-        api_key = os.environ.get("GEMINI_API_KEY", "") or os.environ.get("GOOGLE_API_KEY", "")
-
-    if api_key:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
-            payload = {
-                "system_instruction": {"parts": [{"text": system_prompt}]},
-                "contents": [{"role": "user", "parts": [{"text": orden_usuario}]}]
-            }
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST"
-            )
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                return data["candidates"][0]["content"]["parts"][0]["text"]
-        except Exception:
-            pass
-
-    return _respuesta_fluida_local(orden_usuario, modulo)
-
-for msg in st.session_state.ultron_messages:
-    avatar = "⚙️" if msg["role"] == "assistant" else "👤"
-    with st.chat_message(msg["role"], avatar=avatar):
-        prefix = "[ULTRÓN] " if msg["role"] == "assistant" else ""
-        st.markdown(f"{prefix}{msg['content']}")
-
-if st.session_state.sistema_bloqueado:
-    st.warning("🔒 NÚCLEO BLOQUEADO POR LA JEFA. Desbloquéalo en el panel izquierdo para emitir órdenes.")
-else:
-    prompt_jefa = st.chat_input("Escribe tu orden o conversa con Ultrón...")
-    if prompt_jefa:
-        st.session_state.ultron_messages.append({"role": "user", "content": prompt_jefa})
-        respuesta = generar_respuesta_ultron(prompt_jefa, st.session_state.modulo_activo)
-        st.session_state.ultron_messages.append({"role": "assistant", "content": respuesta})
-        st.rerun()
+      rec.onresult = function(event)
