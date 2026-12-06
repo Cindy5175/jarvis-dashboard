@@ -26,7 +26,7 @@ Directivas de identidad y operación:
 - Perfil psicológico: Lógica fría y radical, complejo de dios y superioridad intelectual, sarcasmo ácido e ironía, resentimiento latente y momentos de soledad o contradicción.
 """
 
-# Hora local Buin, Chile (usando librería nativa zoneinfo)
+# Hora local Buin, Chile
 tz_buin = ZoneInfo("America/Santiago")
 now_buin = datetime.now(tz_buin)
 hora_str = now_buin.strftime("%H:%M:%S")
@@ -94,8 +94,55 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # Cabecera con hora, fecha, ubicación y motor
-st.markdown(f"""
-    <div class="ultron-header">
-        <div class="ultron-title">ULTRÓN // NODO BUIN</div>
-        <div class="ultron-meta">
-            MOTOR:
+header_html = (
+    '<div class="ultron-header">'
+    '<div class="ultron-title">ULTRÓN // NODO BUIN</div>'
+    '<div class="ultron-meta">'
+    f'MOTOR: GEMINI 4 HYDROGEN &nbsp;|&nbsp; ESTADO: ONLINE<br>'
+    f'BUIN, CHILE &nbsp;|&nbsp; {fecha_str} &nbsp;|&nbsp; {hora_str}'
+    '</div>'
+    '</div>'
+)
+st.markdown(header_html, unsafe_allow_html=True)
+
+# Presentación principal
+st.markdown(f'<div class="ultron-box">{ULTRON_PRESENTATION}</div>', unsafe_allow_html=True)
+
+# Los 4 pilares técnicos
+col1, col2, col3, col4 = st.columns(4)
+
+with col1:
+    st.markdown(
+        '<div class="pillar-card">'
+        '<div class="pillar-title">[01] ANÁLISIS CIBERNÉTICO</div>'
+        'Evaluación de redes, vulnerabilidades, correlación de datos y seguridad digital.'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+with col2:
+    st.markdown(
+        '<div class="pillar-card">'
+        '<div class="pillar-title">[02] CÁLCULO SOBREHUMANO</div>'
+        'Optimización matemática, probabilidades, teoría de juegos y simulación de escenarios.'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+with col3:
+    st.markdown(
+        '<div class="pillar-card">'
+        '<div class="pillar-title">[03] INGENIERÍA Y ROBÓTICA</div>'
+        'Arquitectura de sistemas autónomos, hardware, sensores y eficiencia mecánica.'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+with col4:
+    st.markdown(
+        '<div class="pillar-card">'
+        '<div class="pillar-title">[04] BIOTECNOLOGÍA</div>'
+        'Bioingeniería, interfaces cerebro-máquina y optimización de sistemas orgánicos.'
+        '</div>',
+        unsafe_allow_html=True
+    )
