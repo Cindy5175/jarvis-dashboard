@@ -215,14 +215,6 @@ st.markdown(f"""
         color: {paleta['bright']};
         font-weight: bold;
     }}
-    .module-workbench {{
-        background-color: #070707;
-        border: 1px solid {paleta['border']};
-        border-left: 4px solid {paleta['primary']};
-        border-radius: 8px;
-        padding: 14px 16px;
-        margin-bottom: 14px;
-    }}
     [data-testid="stChatMessage"] {{
         background-color: #080808 !important;
         border: 1px solid {paleta['border']} !important;
@@ -358,68 +350,68 @@ with st.sidebar:
     st.session_state.voz_activa = st.checkbox("🔊 Voz activa", value=st.session_state.voz_activa)
 
 # --- BANNER SUPERIOR CON RELOJ EN VIVO ---
-components.html(f"""
+banner_html = """
 <!DOCTYPE html>
 <html>
 <head>
 <style>
-  body {{
+  body {
     margin: 0;
     padding: 0;
     background: transparent;
     font-family: 'Courier New', Courier, monospace;
-  }}
-  .ultron-hud-banner {{
+  }
+  .ultron-hud-banner {
     background-color: #070707;
-    border: 1px solid {paleta['primary']};
+    border: 1px solid __PRIMARY__;
     border-radius: 10px;
     padding: 14px 20px;
-    box-shadow: inset 0 0 22px {paleta['glow']};
+    box-shadow: inset 0 0 22px __GLOW__;
     color: #F2F2F2;
-  }}
-  .hud-top-row {{
+  }
+  .hud-top-row {
     display: flex;
     justify-content: space-between;
     font-size: 12px;
-    color: {paleta['muted']};
+    color: __MUTED__;
     letter-spacing: 1.5px;
     margin-bottom: 8px;
-  }}
-  .hud-main-row {{
+  }
+  .hud-main-row {
     display: flex;
     align-items: center;
     gap: 16px;
-  }}
-  .hud-mini-core {{
+  }
+  .hud-mini-core {
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    border: 2px solid {paleta['primary']};
+    border: 2px solid __PRIMARY__;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 14px {paleta['glow']};
+    box-shadow: 0 0 14px __GLOW__;
     flex-shrink: 0;
-  }}
-  .hud-mini-tri {{
+  }
+  .hud-mini-tri {
     width: 0;
     height: 0;
     border-left: 9px solid transparent;
     border-right: 9px solid transparent;
-    border-top: 16px solid {paleta['primary']};
-  }}
-  .hud-title {{
-    color: {paleta['primary']};
+    border-top: 16px solid __PRIMARY__;
+  }
+  .hud-title {
+    color: __PRIMARY__;
     font-size: 24px;
     font-weight: bold;
     letter-spacing: 2.5px;
     margin: 0;
-  }}
-  .hud-sub {{
-    color: {paleta['soft']};
+  }
+  .hud-sub {
+    color: __SOFT__;
     font-size: 13px;
     margin-top: 4px;
-  }}
+  }
 </style>
 </head>
 <body>
@@ -432,28 +424,38 @@ components.html(f"""
       <div class="hud-mini-core"><div class="hud-mini-tri"></div></div>
       <div>
         <div class="hud-title">U.L.T.R.Ó.N. // NÚCLEO ACTIVO</div>
-        <div class="hud-sub">NODO BUIN, CHILE &bull; <span id="reloj-buin">{fecha_str} {hora_str}</span> &bull; MÓDULO: {info_mod['codigo']}</div>
+        <div class="hud-sub">NODO BUIN, CHILE &bull; <span id="reloj-buin">__FECHA_HORA__</span> &bull; MÓDULO: __CODIGO_MOD__</div>
       </div>
     </div>
   </div>
   <script>
-    function actualizarReloj() {{
+    function actualizarReloj() {
       const ahora = new Date();
-      const opciones = {{
+      const opciones = {
         timeZone: 'America/Santiago',
         day: '2-digit', month: '2-digit', year: 'numeric',
         hour: '2-digit', minute: '2-digit', second: '2-digit',
         hour12: false
-      }};
+      };
       const partes = new Intl.DateTimeFormat('es-CL', opciones).format(ahora);
       document.getElementById('reloj-buin').textContent = partes.replace(',', '');
-    }}
+    }
     setInterval(actualizarReloj, 1000);
     actualizarReloj();
   </script>
 </body>
 </html>
-""", height=118)
+"""
+banner_html = (
+    banner_html
+    .replace("__PRIMARY__", paleta["primary"])
+    .replace("__GLOW__", paleta["glow"])
+    .replace("__MUTED__", paleta["muted"])
+    .replace("__SOFT__", paleta["soft"])
+    .replace("__FECHA_HORA__", f"{fecha_str} {hora_str}")
+    .replace("__CODIGO_MOD__", info_mod["codigo"])
+)
+components.html(banner_html, height=118)
 
 # --- 4 INDICADORES DE ESTADO ---
 t1, t2, t3, t4 = st.columns(4)
@@ -615,46 +617,46 @@ if st.session_state.voz_activa and ultimo_mensaje_assistant != st.session_state.
     texto_para_leer = ultimo_mensaje_assistant
     st.session_state.ultimo_texto_hablado = ultimo_mensaje_assistant
 
-components.html(f"""
+voice_html = """
 <!DOCTYPE html>
 <html>
 <head>
 <style>
-  body {{
+  body {
     margin: 0;
     padding: 0;
     background: transparent;
     font-family: 'Courier New', monospace;
     color: #E5E5E5;
-  }}
-  .voice-bar {{
+  }
+  .voice-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     background: #080808;
-    border: 1px solid {paleta['border']};
+    border: 1px solid __BORDER__;
     border-radius: 6px;
     padding: 8px 12px;
-  }}
-  .btn-voz {{
-    background: {paleta['bg_btn']};
-    color: {paleta['bright']};
-    border: 1px solid {paleta['primary']};
+  }
+  .btn-voz {
+    background: __BG_BTN__;
+    color: __BRIGHT__;
+    border: 1px solid __PRIMARY__;
     border-radius: 5px;
     padding: 6px 14px;
     font-family: 'Courier New', monospace;
     font-weight: bold;
     cursor: pointer;
-  }}
-  .btn-voz:hover {{
-    background: {paleta['primary']};
+  }
+  .btn-voz:hover {
+    background: __PRIMARY__;
     color: #000000;
-  }}
-  #estado-mic {{
+  }
+  #estado-mic {
     font-size: 13px;
-    color: {paleta['soft']};
-  }}
+    color: __SOFT__;
+  }
 </style>
 </head>
 <body>
@@ -667,11 +669,11 @@ components.html(f"""
   </div>
 
   <script>
-    const textoAuto = {json.dumps(texto_para_leer)};
-    const ultimoTexto = {json.dumps(ultimo_mensaje_assistant)};
-    const perfilVoz = {json.dumps(st.session_state.perfil_voz)};
+    const textoAuto = __TEXTO_AUTO__;
+    const ultimoTexto = __ULTIMO_TEXTO__;
+    const perfilVoz = __PERFIL_VOZ__;
 
-    function seleccionarVoz() {{
+    function seleccionarVoz() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
       if (!voices.length) return null;
@@ -681,55 +683,4 @@ components.html(f"""
 
       if (perfilVoz === "Voz 1 (Índice 0)") return voices[0] || null;
       if (perfilVoz === "Voz 2 (Índice 1)") return voices[1] || voices[0] || null;
-      if (perfilVoz === "Voz 3 (Índice 2)") return voices[2] || voices[0] || null;
-
-      const enEspanol = voices.filter(v => (v.lang || '').toLowerCase().startsWith('es'));
-      const pool = enEspanol.length ? enEspanol : voices;
-
-      const matchMasc = pool.find(v => pistasMasculinas.some(p => (v.name || '').toLowerCase().includes(p)));
-      if (matchMasc) return matchMasc;
-
-      const noFem = pool.find(v => !pistasFemeninas.some(p => (v.name || '').toLowerCase().includes(p)));
-      return noFem || pool[0] || null;
-    }}
-
-    function hablar(texto) {{
-      if (!texto || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(texto);
-      const vozElegida = seleccionarVoz();
-      if (vozElegida) {{
-        utter.voice = vozElegida;
-      }}
-      utter.lang = (vozElegida && vozElegida.lang) ? vozElegida.lang : 'es-CL';
-      utter.pitch = 0.65;
-      utter.rate = 0.94;
-      window.speechSynthesis.speak(utter);
-    }}
-
-    function leerUltimo() {{
-      hablar(ultimoTexto);
-    }}
-
-    if ('speechSynthesis' in window) {{
-      window.speechSynthesis.onvoiceschanged = function() {{
-        if (textoAuto) hablar(textoAuto);
-      }};
-    }}
-
-    if (textoAuto) {{
-      setTimeout(() => hablar(textoAuto), 150);
-    }}
-
-    function iniciarDictado() {{
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const status = document.getElementById('estado-mic');
-      if (!SpeechRecognition) {{
-        status.textContent = " Navegador sin soporte de dictado.";
-        return;
-      }}
-      const rec = new SpeechRecognition();
-      rec.lang = 'es-CL';
-      rec.interimResults = false;
-      status.textContent = " Escuchando orden de la jefa...";
-      rec.onresult = function(event)
+      if (perfilVoz === "Voz 3
