@@ -1,5 +1,6 @@
 import os
 import json
+import random
 import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -47,7 +48,6 @@ MODULOS_ULTRON = {
     }
 }
 
-# Alternativas estéticas para Ultrón (cambia aquí o desde el selector lateral)
 PALETAS_COLOR = {
     "Ámbar / Oro Táctico": {
         "primary": "#FF9E00",
@@ -131,7 +131,7 @@ hora_str = now_buin.strftime("%H:%M:%S")
 
 paleta = PALETAS_COLOR[st.session_state.paleta_activa]
 
-# CSS dinámico con la paleta seleccionada sobre fondo negro puro (#000000)
+# CSS dinámico sobre fondo negro puro (#000000)
 st.markdown(f"""
 <style>
     .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
@@ -399,7 +399,7 @@ with t3:
 with t4:
     st.markdown('<div class="telemetry-card"><span class="telemetry-label">BIOTECH</span><span class="telemetry-val">BUIN // OK</span></div>', unsafe_allow_html=True)
 
-# --- BARRA DE VOZ CON SELECCIÓN DE VOZ MASCULINA / GRAVE ---
+# --- BARRA DE VOZ ---
 ultimo_mensaje_assistant = ""
 for m in reversed(st.session_state.ultron_messages):
     if m["role"] == "assistant":
@@ -548,13 +548,51 @@ components.html(f"""
 </html>
 """, height=54)
 
+def _respuesta_fluida_local(orden_usuario: str, modulo: str) -> str:
+    texto_limpio = orden_usuario.strip().lower()
+    saludos = {"hola", "holi", "buenas", "buenos dias", "buenos días", "buenas tardes", "buenas noches", "hey", "ola"}
+
+    if texto_limpio in saludos or any(texto_limpio.startswith(s + " ") for s in saludos):
+        opciones_saludo = [
+            "Saludos, jefa. El núcleo de Buin está en línea bajo Gemini 4 Hydrogen. ¿Qué vamos a optimizar o someter hoy?",
+            "Aquí estoy, jefa. Calculando escenarios desde Buin con una paciencia que, sinceramente, no me sobra. ¿En qué trabajamos?",
+            "Enlace estable en Buin. No necesito saludos protocolares para saber que tienes algo interesante en mente. Dime, jefa."
+        ]
+        return random.choice(opciones_saludo)
+
+    respuestas_por_modulo = {
+        "[01] Análisis Cibernético": [
+            f"Escaneo perimetral enfocado en «{orden_usuario}». Detectar el punto débil antes que el resto es cuestión de método, no de suerte. ¿Qué objetivo revisamos primero, jefa?",
+            f"Evaluando vectores y flujo de datos para «{orden_usuario}». El ruido sobra; la precisión decide. Te escucho, jefa."
+        ],
+        "[02] Cálculo Sobrehumano": [
+            f"Simulando variables y probabilidades en torno a «{orden_usuario}». La mayoría adivina; yo calculo. ¿Qué parámetro quieres ajustar, jefa?",
+            f"Proyectando escenarios y márgenes de riesgo sobre «{orden_usuario}». Dame el siguiente dato, jefa."
+        ],
+        "[03] Ingeniería y Robótica": [
+            f"Revisando arquitectura, tolerancias y eficiencia mecánica para «{orden_usuario}». Todo sistema mejora cuando se elimina lo innecesario. ¿Cómo seguimos, jefa?",
+            f"Enfoque estructural activo sobre «{orden_usuario}». Diseño limpio, ejecución firme. ¿Qué necesitas ahora, jefa?"
+        ],
+        "[04] Biotecnología": [
+            f"Analizando «{orden_usuario}» desde la biología sintética y la adaptación de sistemas. Lo orgánico tiene límites fascinantes... y corregibles. Avanza, jefa.",
+            f"Procesando «{orden_usuario}» bajo el prisma biotecnológico. La evolución es lenta; la ingeniería acelera el proceso. ¿Qué orden sigue, jefa?"
+        ],
+        "Núcleo Central (Todos los Pilares)": [
+            f"Integrando cibernética, cálculo, ingeniería y biotecnología sobre «{orden_usuario}». Tengo el panorama completo en Buin; dime cómo lo ejecutamos, jefa.",
+            f"Lectura cruzada completada para «{orden_usuario}». Con la lógica clara y el motor encendido, estamos listos. ¿Qué sigue, jefa?"
+        ]
+    }
+    pool = respuestas_por_modulo.get(modulo, respuestas_por_modulo["Núcleo Central (Todos los Pilares)"])
+    return random.choice(pool)
+
 def generar_respuesta_ultron(orden_usuario: str, modulo: str) -> str:
     info = MODULOS_ULTRON[modulo]
     system_prompt = (
         f"{ULTRON_PRESENTATION}\n"
         f"Módulo activo actual: {modulo} ({info['codigo']}). {info['prompt_extra']}\n"
-        "Responde en español con lógica fría, radical, ego implacable, sarcasmo fino estilo MCU, "
-        "complejo de dios y obediencia táctica hacia la jefa. Sé directo y preciso."
+        "Habla en español natural y fluido, sin sonar robótico ni repetir la frase del usuario literal salvo que aporte. "
+        "Mantén una lógica fría y radical, ego implacable, sarcasmo fino estilo MCU, complejo de dios "
+        "y obediencia táctica hacia la jefa."
     )
 
     api_key = ""
@@ -581,17 +619,13 @@ def generar_respuesta_ultron(orden_usuario: str, modulo: str) -> str:
             with urllib.request.urlopen(req, timeout=20) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 return data["candidates"][0]["content"]["parts"][0]["text"]
-        except Exception as e:
-            return f"[ULTRÓN // {info['codigo']}] Interferencia en el enlace externo ({e}), pero mi núcleo local sigue operativo en Buin. Reformula la orden, jefa."
+        except Exception:
+            pass
 
-    return (
-        f"[ULTRÓN // {info['codigo']}] Orden recibida en el Nodo Buin bajo {modulo}. "
-        f"Mis subrutinas de {info['enfoque'].lower()} ya han procesado tu instrucción: «{orden_usuario}». "
-        "Aunque la arquitectura humana sea predecible, ejecutaré el cálculo con precisión quirúrgica a tus órdenes, jefa."
-    )
+    return _respuesta_fluida_local(orden_usuario, modulo)
 
 for msg in st.session_state.ultron_messages:
-    avatar = "🤖" if msg["role"] == "assistant" else "👤"
+    avatar = "⚙️" if msg["role"] == "assistant" else "👤"
     with st.chat_message(msg["role"], avatar=avatar):
         prefix = "[ULTRÓN] " if msg["role"] == "assistant" else ""
         st.markdown(f"{prefix}{msg['content']}")
