@@ -73,7 +73,7 @@ MODULOS_ULTRON = {
 }
 
 DEFAULT_MALE_VOICE_ID = "pNInz6obpgDQGcFmaJgB"
-DEFAULT_ACCESS_KEY = "BUIN-2026"
+DEFAULT_ACCESS_KEY = "Lajefa"
 
 st.markdown(
     """
