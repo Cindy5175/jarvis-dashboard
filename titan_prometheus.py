@@ -533,7 +533,7 @@ pitch_local = 0.72
 
 with st.sidebar:
     st.markdown("## ⚙️ ULTRÓN // BUIN")
-    modulo_activo = st.selectbox("Módulo", list(MODULOS_ULTRON.keys()), index=0)
+    modulo_activo = st.selectbox("Módulo:", list(MODULOS_ULTRON.keys()), index=0)
 
     if st.button("🔄 Actualizar estado", use_container_width=True):
         st.rerun()
@@ -547,7 +547,7 @@ with st.sidebar:
         st.session_state.ultimo_audio_bytes = None
         st.rerun()
 
-    with st.expander("Ajustes de voz y enlace", expanded=False):
+    with st.expander("Ajustes de voz y enlace:", expanded=False):
         voz_activa = st.toggle("Activar voz de Ultrón", value=True)
         voice_id = st.text_input("Voice ID (masculina)", value=voice_id)
         eleven_key = st.text_input("ElevenLabs API Key", value=eleven_key, type="password")
@@ -568,11 +568,11 @@ st.markdown(
         <div class="ultron-toprow">
             <span class="ultron-tag">NODO BUIN · {MODULOS_ULTRON[modulo_activo]['codigo']}</span>
             <div class="ultron-badges">
-                <span class="ultron-pill">● ENLACE ACTIVO</span>
+                <span class="ultron-pill">● ENLACE ACTIVO:</span>
             </div>
         </div>
-        <div class="ultron-title">⚙️ ULTRÓN</div>
-        <div class="ultron-sub">{modulo_activo} · Consola de análisis y conversación con la jefa</div>
+        <div class="ultron-title">⚙️ ULTRÓN:</div>
+        <div class="ultron-sub">{modulo_activo}: consola de análisis y conversación con la jefa.</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -584,7 +584,7 @@ if telemetria.get("disponible"):
     bat_display = f"{telemetria['bat_pct']}%" if telemetria["bat_pct"] is not None else "N/A"
     m1.markdown(
         f"""<div class="metric-card">
-            <div class="metric-label">Batería</div>
+            <div class="metric-label">Batería:</div>
             <div class="metric-value">{bat_display}</div>
             <div class="metric-note">{telemetria['bat_texto']}</div>
         </div>""",
@@ -592,7 +592,7 @@ if telemetria.get("disponible"):
     )
     m2.markdown(
         f"""<div class="metric-card">
-            <div class="metric-label">CPU</div>
+            <div class="metric-label">CPU:</div>
             <div class="metric-value">{telemetria['cpu_pct']:.1f}%</div>
             <div class="metric-note">Carga actual del procesador</div>
         </div>""",
@@ -600,7 +600,7 @@ if telemetria.get("disponible"):
     )
     m3.markdown(
         f"""<div class="metric-card">
-            <div class="metric-label">Memoria RAM</div>
+            <div class="metric-label">Memoria RAM:</div>
             <div class="metric-value">{telemetria['ram_pct']:.1f}%</div>
             <div class="metric-note">{telemetria['ram_usada_gb']:.1f} / {telemetria['ram_total_gb']:.1f} GB</div>
         </div>""",
@@ -608,7 +608,7 @@ if telemetria.get("disponible"):
     )
     m4.markdown(
         f"""<div class="metric-card">
-            <div class="metric-label">Disco libre</div>
+            <div class="metric-label">Disco libre:</div>
             <div class="metric-value">{telemetria['disco_libre_gb']:.1f} GB</div>
             <div class="metric-note">{telemetria['disco_pct']:.1f}% ocupado</div>
         </div>""",
