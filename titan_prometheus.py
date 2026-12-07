@@ -1,10 +1,21 @@
-import os, re, math, json, base64, random, hashlib, urllib.request
+import os
+import re
+import math
+import json
+import base64
+import random
+import hashlib
+import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import streamlit as st
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="ULTRÓN // NODO BUIN", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(
+    page_title="ULTRÓN // NODO BUIN",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
 ULTRON_PRESENTATION = (
     "Soy Ultrón, operando en Buin bajo el motor Gemini 4 Hydrogen. "
@@ -14,36 +25,109 @@ ULTRON_PRESENTATION = (
 )
 
 MODULOS_ULTRON = {
-    "Núcleo Central (Todos los Pilares)": {"codigo": "CORE-00", "enfoque": "Integración total de los cuatro pilares técnicos.", "prompt_extra": "Opera con visión global combinando tus cuatro pilares."},
-    "[01] Análisis Cibernético": {"codigo": "MOD-01", "enfoque": "Longitud, entropía, IPs/URLs y SHA-256.", "prompt_extra": "Prioriza ciberseguridad, red, vulnerabilidades y defensa."},
-    "[02] Cálculo Sobrehumano": {"codigo": "MOD-02", "enfoque": "Probabilidad, valor esperado y ratio riesgo/ganancia.", "prompt_extra": "Prioriza matemáticas, probabilidades y optimización."},
-    "[03] Ingeniería y Robótica": {"codigo": "MOD-03", "enfoque": "Potencia (W), autonomía (h) y energía útil (Wh).", "prompt_extra": "Prioriza física, robótica, hardware y potencia."},
-    "[04] Biotecnología": {"codigo": "MOD-04", "enfoque": "Dilución C1·V1 = C2·V2, volumen final y solvente.", "prompt_extra": "Prioriza biotecnología y análisis cuantitativo."}
+    "Núcleo Central (Todos los Pilares)": {
+        "codigo": "CORE-00",
+        "enfoque": "Integración total de los cuatro pilares técnicos.",
+        "prompt_extra": "Opera con visión global combinando tus cuatro pilares."
+    },
+    "[01] Análisis Cibernético": {
+        "codigo": "MOD-01",
+        "enfoque": "Longitud, entropía, IPs/URLs y SHA-256.",
+        "prompt_extra": "Prioriza ciberseguridad, red, vulnerabilidades y defensa."
+    },
+    "[02] Cálculo Sobrehumano": {
+        "codigo": "MOD-02",
+        "enfoque": "Probabilidad, valor esperado y ratio riesgo/ganancia.",
+        "prompt_extra": "Prioriza matemáticas, probabilidades y optimización."
+    },
+    "[03] Ingeniería y Robótica": {
+        "codigo": "MOD-03",
+        "enfoque": "Potencia (W), autonomía (h) y energía útil (Wh).",
+        "prompt_extra": "Prioriza física, robótica, hardware y potencia."
+    },
+    "[04] Biotecnología": {
+        "codigo": "MOD-04",
+        "enfoque": "Dilución C1·V1 = C2·V2, volumen final y solvente.",
+        "prompt_extra": "Prioriza biotecnología y análisis cuantitativo."
+    }
 }
 
 PALETAS_COLOR = {
-    "Ámbar / Oro Táctico": {"primary": "#FF9E00", "bright": "#FFB703", "soft": "#FFD166", "muted": "#CC8400", "border": "#663D00", "bg_btn": "#1A0F00", "glow": "rgba(255,158,0,0.55)"},
-    "Cian / Stark HUD": {"primary": "#00E5FF", "bright": "#4DF0FF", "soft": "#99F7FF", "muted": "#0099B3", "border": "#004D59", "bg_btn": "#00141A", "glow": "rgba(0,229,255,0.55)"},
-    "Esmeralda / Matriz": {"primary": "#00E676", "bright": "#33EB91", "soft": "#80F2BA", "muted": "#009E52", "border": "#004D26", "bg_btn": "#001A0D", "glow": "rgba(0,230,118,0.55)"},
-    "Violeta / Plasma": {"primary": "#B54CFF", "bright": "#C77DFF", "soft": "#E0AAFF", "muted": "#7B2CBF", "border": "#3C096C", "bg_btn": "#120024", "glow": "rgba(181,76,255,0.55)"},
-    "Plata / Titanio": {"primary": "#D0D7DE", "bright": "#F0F6FC", "soft": "#E6EDF3", "muted": "#8B949E", "border": "#484F58", "bg_btn": "#121518", "glow": "rgba(208,215,222,0.45)"},
-    "Rojo Carmesí (Original)": {"primary": "#FF1E1E", "bright": "#FF3B3B", "soft": "#FF8A8A", "muted": "#B30000", "border": "#5C0000", "bg_btn": "#1A0000", "glow": "rgba(255,30,30,0.55)"}
+    "Ámbar / Oro Táctico": {
+        "primary": "#FF9E00",
+        "bright": "#FFB703",
+        "soft": "#FFD166",
+        "muted": "#CC8400",
+        "border": "#663D00",
+        "bg_btn": "#1A0F00",
+        "glow": "rgba(255,158,0,0.55)"
+    },
+    "Cian / Stark HUD": {
+        "primary": "#00E5FF",
+        "bright": "#4DF0FF",
+        "soft": "#99F7FF",
+        "muted": "#0099B3",
+        "border": "#004D59",
+        "bg_btn": "#00141A",
+        "glow": "rgba(0,229,255,0.55)"
+    },
+    "Esmeralda / Matriz": {
+        "primary": "#00E676",
+        "bright": "#33EB91",
+        "soft": "#80F2BA",
+        "muted": "#009E52",
+        "border": "#004D26",
+        "bg_btn": "#001A0D",
+        "glow": "rgba(0,230,118,0.55)"
+    },
+    "Violeta / Plasma": {
+        "primary": "#B54CFF",
+        "bright": "#C77DFF",
+        "soft": "#E0AAFF",
+        "muted": "#7B2CBF",
+        "border": "#3C096C",
+        "bg_btn": "#120024",
+        "glow": "rgba(181,76,255,0.55)"
+    },
+    "Plata / Titanio": {
+        "primary": "#D0D7DE",
+        "bright": "#F0F6FC",
+        "soft": "#E6EDF3",
+        "muted": "#8B949E",
+        "border": "#484F58",
+        "bg_btn": "#121518",
+        "glow": "rgba(208,215,222,0.45)"
+    },
+    "Rojo Carmesí (Original)": {
+        "primary": "#FF1E1E",
+        "bright": "#FF3B3B",
+        "soft": "#FF8A8A",
+        "muted": "#B30000",
+        "border": "#5C0000",
+        "bg_btn": "#1A0000",
+        "glow": "rgba(255,30,30,0.55)"
+    }
 }
+
 
 def _leer_secreto(claves, defecto=""):
     for k in claves:
         try:
             v = st.secrets.get(k, "")
-            if v: return str(v).strip()
-        except Exception: pass
+            if v:
+                return str(v).strip()
+        except Exception:
+            pass
         ve = os.environ.get(k, "")
-        if ve: return str(ve).strip()
+        if ve:
+            return str(ve).strip()
     return defecto
+
 
 eleven_key_cfg = _leer_secreto(["ELEVENLABS_API_KEY", "ELEVEN_API_KEY", "XI_API_KEY"], "")
 eleven_voice_cfg = _leer_secreto(["ELEVENLABS_VOICE_ID", "ELEVEN_VOICE_ID"], "pNInz6obpgDQGcFmaJgB")
 
-for k, v in {
+defaults_state = {
     "ultron_messages": [{"role": "assistant", "content": ULTRON_PRESENTATION}],
     "sistema_bloqueado": False,
     "modulo_activo": "Núcleo Central (Todos los Pilares)",
@@ -53,12 +137,15 @@ for k, v in {
     "paleta_activa": "Ámbar / Oro Táctico",
     "perfil_voz": "ElevenLabs (Grave / Profunda)",
     "eleven_voice_id": eleven_voice_cfg
-}.items():
+}
+
+for k, v in defaults_state.items():
     if k not in st.session_state:
         st.session_state[k] = v
 
 ahora_buin = datetime.now(ZoneInfo("America/Santiago"))
-fecha_str, hora_str = ahora_buin.strftime("%d/%m/%Y"), ahora_buin.strftime("%H:%M:%S")
+fecha_str = ahora_buin.strftime("%d/%m/%Y")
+hora_str = ahora_buin.strftime("%H:%M:%S")
 paleta = PALETAS_COLOR[st.session_state.paleta_activa]
 
 st.markdown(f"""
@@ -72,60 +159,138 @@ st.markdown(f"""
 div.stButton>button{{width:100%;background:{paleta['bg_btn']}!important;color:{paleta['bright']}!important;border:1px solid {paleta['primary']}!important;border-radius:6px!important;font-family:'Courier New',monospace!important;font-weight:bold!important;}}
 div.stButton>button:hover{{background:{paleta['primary']}!important;color:#000!important;}}
 .telemetry-card{{background:#090909;border:1px solid {paleta['border']};border-radius:6px;padding:8px 12px;display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:12px;}}
-.telemetry-label{{color:#A0A0A0;}}.telemetry-val{{color:{paleta['bright']};font-weight:bold;}}
+.telemetry-label{{color:#A0A0A0;}}
+.telemetry-val{{color:{paleta['bright']};font-weight:bold;}}
 [data-testid="stChatMessage"]{{background:#080808!important;border:1px solid {paleta['border']}!important;border-left:3px solid {paleta['primary']}!important;border-radius:8px!important;}}
 [data-testid="stChatInput"] textarea{{background:#0A0A0A!important;color:#F2F2F2!important;border:1px solid {paleta['border']}!important;}}
 </style>
 """, unsafe_allow_html=True)
 
+
 def sintetizar_elevenlabs_b64(texto, api_key, voice_id):
-    if not texto or not api_key or not voice_id: return ""
+    if not texto or not api_key or not voice_id:
+        return ""
     limpio = re.sub(r"\[ULTRÓN(?:\s*//\s*[A-Z0-9-]+)?\]\s*", "", texto).strip()
-    if not limpio: return ""
-    payload = {"text": limpio[:1200], "model_id": "eleven_multilingual_v2", "voice_settings": {"stability": 0.45, "similarity_boost": 0.82, "style": 0.25, "use_speaker_boost": True}}
+    if not limpio:
+        return ""
+    payload = {
+        "text": limpio[:1200],
+        "model_id": "eleven_multilingual_v2",
+        "voice_settings": {
+            "stability": 0.45,
+            "similarity_boost": 0.82,
+            "style": 0.25,
+            "use_speaker_boost": True
+        }
+    }
     try:
-        req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id.strip()}", data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json", "Accept": "audio/mpeg", "xi-api-key": api_key.strip()}, method="POST")
+        req = urllib.request.Request(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id.strip()}",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg",
+                "xi-api-key": api_key.strip()
+            },
+            method="POST"
+        )
         with urllib.request.urlopen(req, timeout=20) as resp:
             raw = resp.read()
             return base64.b64encode(raw).decode("ascii") if raw else ""
-    except Exception: return ""
+    except Exception:
+        return ""
+
 
 def calcular_entropia_shannon(texto):
-    if not texto: return 0.0
+    if not texto:
+        return 0.0
     freq = {c: texto.count(c) / len(texto) for c in set(texto)}
     return round(-sum(p * math.log2(p) for p in freq.values()), 3)
 
+
 def herramienta_cibernetica(m):
-    return {"longitud": len(m), "entropia": calcular_entropia_shannon(m), "ips": re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", m), "urls": re.findall(r"https?://[^\s]+", m), "sha256": hashlib.sha256(m.encode("utf-8")).hexdigest()}
+    return {
+        "longitud": len(m),
+        "entropia": calcular_entropia_shannon(m),
+        "ips": re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", m),
+        "urls": re.findall(r"https?://[^\s]+", m),
+        "sha256": hashlib.sha256(m.encode("utf-8")).hexdigest()
+    }
+
 
 def herramienta_calculo(pe, g, d):
-    p, q = max(0.0, min(1.0, pe / 100.0)), 1.0 - max(0.0, min(1.0, pe / 100.0))
-    return {"p_exito": round(p * 100, 2), "p_fallo": round(q * 100, 2), "valor_esperado": round((p * g) - (q * d), 4), "ratio_riesgo": round(d / g, 4) if g > 0 else "∞"}
+    p = max(0.0, min(1.0, pe / 100.0))
+    q = 1.0 - p
+    return {
+        "p_exito": round(p * 100, 2),
+        "p_fallo": round(q * 100, 2),
+        "valor_esperado": round((p * g) - (q * d), 4),
+        "ratio_riesgo": round(d / g, 4) if g > 0 else "∞"
+    }
+
 
 def herramienta_ingenieria(v, ima, cap, ef):
     ef_f = max(0.05, min(1.0, ef / 100.0))
-    return {"potencia_w": round(v * (ima / 1000.0), 3), "autonomia_h": round((cap / ima) * ef_f, 2) if ima > 0 else 0.0, "energia_wh": round((v * cap / 1000.0) * ef_f, 2)}
+    return {
+        "potencia_w": round(v * (ima / 1000.0), 3),
+        "autonomia_h": round((cap / ima) * ef_f, 2) if ima > 0 else 0.0,
+        "energia_wh": round((v * cap / 1000.0) * ef_f, 2)
+    }
+
 
 def herramienta_biotech(c1, v1, c2):
     v2 = (c1 * v1) / c2 if c2 > 0 else 0.0
-    return {"v2_ml": round(v2, 3), "solvente_ml": round(max(0.0, v2 - v1), 3), "factor": round(c1 / c2, 2) if c2 > 0 else 0.0}
-    with st.sidebar:
-    st.markdown('<div class="ultron-emblem"><div class="ultron-emblem-inner"></div></div><div class="sidebar-node-title">⚡ NODO BUIN // ULTRÓN</div>', unsafe_allow_html=True)
+    return {
+        "v2_ml": round(v2, 3),
+        "solvente_ml": round(max(0.0, v2 - v1), 3),
+        "factor": round(c1 / c2, 2) if c2 > 0 else 0.0
+    }
+
+
+with st.sidebar:
+    st.markdown(
+        '<div class="ultron-emblem"><div class="ultron-emblem-inner"></div></div>'
+        '<div class="sidebar-node-title">⚡ NODO BUIN // ULTRÓN</div>',
+        unsafe_allow_html=True
+    )
     st.markdown('<div class="sidebar-section-label">🛡️ Arsenal de Módulos</div>', unsafe_allow_html=True)
-    st.session_state.modulo_activo = st.radio("Módulo:", list(MODULOS_ULTRON.keys()), index=list(MODULOS_ULTRON.keys()).index(st.session_state.modulo_activo), label_visibility="collapsed")
+    st.session_state.modulo_activo = st.radio(
+        "Módulo:",
+        list(MODULOS_ULTRON.keys()),
+        index=list(MODULOS_ULTRON.keys()).index(st.session_state.modulo_activo),
+        label_visibility="collapsed"
+    )
     info_mod = MODULOS_ULTRON[st.session_state.modulo_activo]
     st.caption(f"Función: {info_mod['enfoque']}")
     st.markdown("---")
     st.markdown('<div class="sidebar-section-label">🎨 Paleta Visual</div>', unsafe_allow_html=True)
-    pal_sel = st.selectbox("Color:", list(PALETAS_COLOR.keys()), index=list(PALETAS_COLOR.keys()).index(st.session_state.paleta_activa), label_visibility="collapsed")
+    pal_sel = st.selectbox(
+        "Color:",
+        list(PALETAS_COLOR.keys()),
+        index=list(PALETAS_COLOR.keys()).index(st.session_state.paleta_activa),
+        label_visibility="collapsed"
+    )
     if pal_sel != st.session_state.paleta_activa:
         st.session_state.paleta_activa = pal_sel
         st.rerun()
     st.markdown('<div class="sidebar-section-label">🎙️ Perfil de Voz</div>', unsafe_allow_html=True)
-    voces_opt = ["ElevenLabs (Grave / Profunda)", "Navegador Masculina Grave (Auto)", "Voz 1 (Índice 0)", "Voz 2 (Índice 1)"]
-    st.session_state.perfil_voz = st.selectbox("Voz:", voces_opt, index=voces_opt.index(st.session_state.perfil_voz) if st.session_state.perfil_voz in voces_opt else 0, label_visibility="collapsed")
+    voces_opt = [
+        "ElevenLabs (Grave / Profunda)",
+        "Navegador Masculina Grave (Auto)",
+        "Voz 1 (Índice 0)",
+        "Voz 2 (Índice 1)"
+    ]
+    st.session_state.perfil_voz = st.selectbox(
+        "Voz:",
+        voces_opt,
+        index=voces_opt.index(st.session_state.perfil_voz) if st.session_state.perfil_voz in voces_opt else 0,
+        label_visibility="collapsed"
+    )
     if st.session_state.perfil_voz.startswith("ElevenLabs"):
-        st.session_state.eleven_voice_id = st.text_input("ElevenLabs Voice ID:", value=st.session_state.eleven_voice_id)
+        st.session_state.eleven_voice_id = st.text_input(
+            "ElevenLabs Voice ID:",
+            value=st.session_state.eleven_voice_id
+        )
         if not eleven_key_cfg:
             st.caption("⚠️ Agrega ELEVENLABS_API_KEY en Secrets.")
     st.markdown("---")
@@ -161,27 +326,58 @@ banner_lines = [
 components.html("\n".join(banner_lines), height=118)
 
 cols_t = st.columns(4)
-for idx, (lbl, cod) in enumerate([("CIBERNÉTICA", "MOD-01"), ("CÁLCULO", "MOD-02"), ("ROBÓTICA", "MOD-03"), ("BIOTECH", "MOD-04")]):
-    cols_t[idx].markdown(f'<div class="telemetry-card"><span class="telemetry-label">{lbl}</span><span class="telemetry-val">{cod}</span></div>', unsafe_allow_html=True)
+for idx, (lbl, cod) in enumerate([
+    ("CIBERNÉTICA", "MOD-01"),
+    ("CÁLCULO", "MOD-02"),
+    ("ROBÓTICA", "MOD-03"),
+    ("BIOTECH", "MOD-04")
+]):
+    cols_t[idx].markdown(
+        f'<div class="telemetry-card"><span class="telemetry-label">{lbl}</span><span class="telemetry-val">{cod}</span></div>',
+        unsafe_allow_html=True
+    )
+
 
 def generar_respuesta_ultron(orden, mod):
     info = MODULOS_ULTRON[mod]
-    sys_p = f"{ULTRON_PRESENTATION}\nMódulo: {mod} ({info['codigo']}). {info['prompt_extra']}\nResponde en español natural y fluido, con tono frío y radical, sarcasmo fino estilo MCU, ego implacable y obediencia táctica a la jefa."
+    sys_p = (
+        f"{ULTRON_PRESENTATION}\n"
+        f"Módulo: {mod} ({info['codigo']}). {info['prompt_extra']}\n"
+        "Responde en español natural y fluido, con tono frío y radical, "
+        "sarcasmo fino estilo MCU, ego implacable y obediencia táctica a la jefa."
+    )
     k = _leer_secreto(["GEMINI_API_KEY", "GOOGLE_API_KEY"], "")
     if k:
         try:
-            req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={k}", data=json.dumps({"system_instruction": {"parts": [{"text": sys_p}]}, "contents": [{"role": "user", "parts": [{"text": orden}]}]}).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+            payload = {
+                "system_instruction": {"parts": [{"text": sys_p}]},
+                "contents": [{"role": "user", "parts": [{"text": orden}]}]
+            }
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={k}",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST"
+            )
             with urllib.request.urlopen(req, timeout=20) as r:
                 return json.loads(r.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"]
         except Exception:
             pass
-    return random.choice([f"Procesando «{orden}» desde {mod} en Nodo Buin. ¿Cuál es la siguiente instrucción, jefa?", f"Evaluación lista sobre «{orden}» en {mod}. Sin rodeos: dime cómo seguimos, jefa."])
+    return random.choice([
+        f"Procesando «{orden}» desde {mod} en Nodo Buin. ¿Cuál es la siguiente instrucción, jefa?",
+        f"Evaluación lista sobre «{orden}» en {mod}. Sin rodeos: dime cómo seguimos, jefa."
+    ])
+
 
 if not st.session_state.sistema_bloqueado and st.session_state.modulo_activo != "Núcleo Central (Todos los Pilares)":
     with st.expander(f"⚙️ Consola Operativa — {st.session_state.modulo_activo}", expanded=True):
         m_act = st.session_state.modulo_activo
         if m_act == "[01] Análisis Cibernético":
-            mu = st.text_area("Cadena / URL / IP:", value="https://ejemplo.local/api/v1?nodo=buin&ip=192.168.1.10", height=70)
+            mu = st.text_area(
+                "Cadena / URL / IP:",
+                value="https://ejemplo.local/api/v1?nodo=buin&ip=192.168.1.10",
+                height=70
+            )
             rc = herramienta_cibernetica(mu)
             c1, c2, c3 = st.columns(3)
             c1.metric("Longitud", f"{rc['longitud']} chars")
@@ -189,59 +385,99 @@ if not st.session_state.sistema_bloqueado and st.session_state.modulo_activo != 
             c3.metric("URLs / IPs", f"{len(rc['urls'])} / {len(rc['ips'])}")
             st.code(f"SHA-256: {rc['sha256']}", language="text")
             if st.button("⚡ Enviar Diagnóstico al Núcleo"):
-                rep = f"Diagnóstico cibernético: {rc['longitud']} chars, entropía {rc['entropia']}, IPs {rc['ips'] or 'ninguna'}, SHA-256 {rc['sha256'][:16]}..."
-                st.session_state.ultron_messages += [{"role": "user", "content": rep}, {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}]
+                rep = (
+                    f"Diagnóstico cibernético: {rc['longitud']} chars, entropía {rc['entropia']}, "
+                    f"IPs {rc['ips'] or 'ninguna'}, SHA-256 {rc['sha256'][:16]}..."
+                )
+                st.session_state.ultron_messages += [
+                    {"role": "user", "content": rep},
+                    {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}
+                ]
                 st.rerun()
         elif m_act == "[02] Cálculo Sobrehumano":
             a, b, c = st.columns(3)
-            pe, g, d = a.number_input("Éxito (%)", 0.0, 100.0, 65.0, 1.0), b.number_input("Ganancia", 0.0, value=100.0, step=5.0), c.number_input("Pérdida", 0.0, value=40.0, step=5.0)
+            pe = a.number_input("Éxito (%)", 0.0, 100.0, 65.0, 1.0)
+            g = b.number_input("Ganancia", 0.0, value=100.0, step=5.0)
+            d = c.number_input("Pérdida", 0.0, value=40.0, step=5.0)
             rk = herramienta_calculo(pe, g, d)
             m1, m2, m3 = st.columns(3)
             m1.metric("Valor Esperado", f"{rk['valor_esperado']}")
             m2.metric("Fallo", f"{rk['p_fallo']}%")
             m3.metric("Ratio R/G", f"{rk['ratio_riesgo']}")
             if st.button("⚡ Enviar Cálculo al Núcleo"):
-                rep = f"Cálculo: éxito {rk['p_exito']}%, fallo {rk['p_fallo']}%, EV {rk['valor_esperado']}, ratio {rk['ratio_riesgo']}."
-                st.session_state.ultron_messages += [{"role": "user", "content": rep}, {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}]
+                rep = (
+                    f"Cálculo: éxito {rk['p_exito']}%, fallo {rk['p_fallo']}%, "
+                    f"EV {rk['valor_esperado']}, ratio {rk['ratio_riesgo']}."
+                )
+                st.session_state.ultron_messages += [
+                    {"role": "user", "content": rep},
+                    {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}
+                ]
                 st.rerun()
         elif m_act == "[03] Ingeniería y Robótica":
             a, b, c, d = st.columns(4)
-            v, ima, cap, ef = a.number_input("Voltaje (V)", 0.1, value=12.0, step=0.5), b.number_input("Corriente (mA)", 1.0, value=850.0, step=50.0), c.number_input("Batería (mAh)", 50.0, value=5000.0, step=250.0), d.number_input("Eficiencia (%)", 10.0, 100.0, 90.0, 5.0)
+            v = a.number_input("Voltaje (V)", 0.1, value=12.0, step=0.5)
+            ima = b.number_input("Corriente (mA)", 1.0, value=850.0, step=50.0)
+            cap = c.number_input("Batería (mAh)", 50.0, value=5000.0, step=250.0)
+            ef = d.number_input("Eficiencia (%)", 10.0, 100.0, 90.0, 5.0)
             ri = herramienta_ingenieria(v, ima, cap, ef)
             m1, m2, m3 = st.columns(3)
             m1.metric("Potencia", f"{ri['potencia_w']} W")
             m2.metric("Autonomía", f"{ri['autonomia_h']} h")
             m3.metric("Energía Útil", f"{ri['energia_wh']} Wh")
             if st.button("⚡ Enviar Telemetría al Núcleo"):
-                rep = f"Ingeniería: {v}V a {ima}mA ({ri['potencia_w']}W), autonomía {ri['autonomia_h']}h, {ri['energia_wh']}Wh."
-                st.session_state.ultron_messages += [{"role": "user", "content": rep}, {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}]
+                rep = (
+                    f"Ingeniería: {v}V a {ima}mA ({ri['potencia_w']}W), "
+                    f"autonomía {ri['autonomia_h']}h, {ri['energia_wh']}Wh."
+                )
+                st.session_state.ultron_messages += [
+                    {"role": "user", "content": rep},
+                    {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}
+                ]
                 st.rerun()
         elif m_act == "[04] Biotecnología":
             a, b, c = st.columns(3)
-            c1, v1, c2 = a.number_input("C1", 0.01, value=10.0, step=0.5), b.number_input("V1 (mL)", 0.01, value=5.0, step=0.5), c.number_input("C2", 0.01, value=2.0, step=0.5)
+            c1 = a.number_input("C1", 0.01, value=10.0, step=0.5)
+            v1 = b.number_input("V1 (mL)", 0.01, value=5.0, step=0.5)
+            c2 = c.number_input("C2", 0.01, value=2.0, step=0.5)
             rb = herramienta_biotech(c1, v1, c2)
             m1, m2, m3 = st.columns(3)
             m1.metric("V2 Final", f"{rb['v2_ml']} mL")
             m2.metric("Solvente", f"{rb['solvente_ml']} mL")
             m3.metric("Factor", f"{rb['factor']}x")
             if st.button("⚡ Enviar Parámetro al Núcleo"):
-                rep = f"Biotecnología: C1={c1}, V1={v1}mL -> C2={c2} => V2={rb['v2_ml']}mL, solvente +{rb['solvente_ml']}mL ({rb['factor']}x)."
-                st.session_state.ultron_messages += [{"role": "user", "content": rep}, {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}]
+                rep = (
+                    f"Biotecnología: C1={c1}, V1={v1}mL -> C2={c2} => "
+                    f"V2={rb['v2_ml']}mL, solvente +{rb['solvente_ml']}mL ({rb['factor']}x)."
+                )
+                st.session_state.ultron_messages += [
+                    {"role": "user", "content": rep},
+                    {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}
+                ]
                 st.rerun()
 
-ultimo_asist = next((m["content"] for m in reversed(st.session_state.ultron_messages) if m["role"] == "assistant"), "")
+ultimo_asist = next(
+    (m["content"] for m in reversed(st.session_state.ultron_messages) if m["role"] == "assistant"),
+    ""
+)
 audio_b64_auto, texto_auto = "", ""
 if st.session_state.voz_activa and ultimo_asist != st.session_state.ultimo_texto_hablado:
     texto_auto = ultimo_asist
     st.session_state.ultimo_texto_hablado = ultimo_asist
     if st.session_state.perfil_voz.startswith("ElevenLabs") and eleven_key_cfg:
-        audio_b64_auto = sintetizar_elevenlabs_b64(texto_auto, eleven_key_cfg, st.session_state.eleven_voice_id)
+        audio_b64_auto = sintetizar_elevenlabs_b64(
+            texto_auto, eleven_key_cfg, st.session_state.eleven_voice_id
+        )
         st.session_state.ultimo_audio_b64 = audio_b64_auto
     else:
         st.session_state.ultimo_audio_b64 = ""
 
 usar_11 = bool(audio_b64_auto)
-etq_voz = "ElevenLabs" if (st.session_state.perfil_voz.startswith("ElevenLabs") and eleven_key_cfg) else "es-CL"
+etq_voz = (
+    "ElevenLabs"
+    if (st.session_state.perfil_voz.startswith("ElevenLabs") and eleven_key_cfg)
+    else "es-CL"
+)
 voice_lines = [
     "<!DOCTYPE html><html><head><style>body{margin:0;background:transparent;font-family:'Courier New',monospace;color:#E5E5E5;}",
     f".bar{{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#080808;border:1px solid {paleta['border']};border-radius:6px;padding:8px 12px;}}",
@@ -274,5 +510,8 @@ else:
     pj = st.chat_input("Escribe tu orden o conversa con Ultrón...")
     if pj:
         st.session_state.ultron_messages.append({"role": "user", "content": pj})
-        st.session_state.ultron_messages.append({"role": "assistant", "content": generar_respuesta_ultron(pj, st.session_state.modulo_activo)})
+        st.session_state.ultron_messages.append({
+            "role": "assistant",
+            "content": generar_respuesta_ultron(pj, st.session_state.modulo_activo)
+        })
         st.rerun()
