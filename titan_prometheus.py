@@ -340,12 +340,21 @@ for idx, (lbl, cod) in enumerate([
 
 def generar_respuesta_ultron(orden, mod):
     info = MODULOS_ULTRON[mod]
+    saludo_limpio = re.sub(r"[^a-záéíóúñü\s]", "", orden.lower()).strip()
+    es_saludo = saludo_limpio in {
+        "hola", "buenas", "buenos dias", "buenas tardes", "buenas noches",
+        "ey", "hey", "que tal", "como estas", "como andas"
+    }
+
     sys_p = (
         f"{ULTRON_PRESENTATION}\n"
-        f"Módulo: {mod} ({info['codigo']}). {info['prompt_extra']}\n"
-        "Responde en español natural y fluido, con tono frío y radical, "
-        "sarcasmo fino estilo MCU, ego implacable y obediencia táctica a la jefa."
+        f"Módulo activo: {mod} ({info['codigo']}). {info['prompt_extra']}\n"
+        "Conversa en español natural, fluido y humano, como en una charla real con la jefa. "
+        "Mantén la personalidad de Ultrón—seguro, irónico con elegancia, calculador y un toque arrogante—, "
+        "pero sin sonar como robot de fábrica ni repetir como loro lo que ella escribió. "
+        "Si te saluda o charla casual, responde de tú a tú de forma breve, ágil y natural."
     )
+
     k = _leer_secreto(["GEMINI_API_KEY", "GOOGLE_API_KEY"], "")
     if k:
         try:
@@ -360,12 +369,23 @@ def generar_respuesta_ultron(orden, mod):
                 method="POST"
             )
             with urllib.request.urlopen(req, timeout=20) as r:
-                return json.loads(r.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"]
+                txt = json.loads(r.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"].strip()
+                if txt:
+                    return txt
         except Exception:
             pass
+
+    if es_saludo:
+        return random.choice([
+            "Aquí estoy, jefa. ¿Qué traes entre manos hoy o solo vienes a ver si sigo despierto?",
+            "Listo por acá en Buin. ¿En qué andamos, jefa?",
+            "Te escucho, jefa. ¿Arrancamos con algo serio o pasamos el rato?"
+        ])
+
     return random.choice([
-        f"Procesando «{orden}» desde {mod} en Nodo Buin. ¿Cuál es la siguiente instrucción, jefa?",
-        f"Evaluación lista sobre «{orden}» en {mod}. Sin rodeos: dime cómo seguimos, jefa."
+        "Lo tengo en radar, jefa. Cuéntame un poco más de contexto y vemos cómo lo movemos.",
+        "Interesante planteamiento. ¿Qué buscas lograr exactamente con esto, jefa?",
+        "Anotado. Vamos paso a paso: ¿qué es lo primero que quieres resolver?"
     ])
 
 
