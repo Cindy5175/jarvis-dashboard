@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import random
 import re
@@ -231,6 +232,33 @@ def _leer_secreto(claves, por_defecto=""):
         if val:
             return val
     return por_defecto
+
+
+def resolver_calculo_rapido(texto):
+    t = texto.lower().strip()
+
+    m_raiz = re.search(r"ra[íi]z\s+cuadrada(?:\s+de)?\s+(-?\d+(?:[.,]\d+)?)", t)
+    if m_raiz:
+        num = float(m_raiz.group(1).replace(",", "."))
+        if num < 0:
+            return "En números reales no existe la raíz cuadrada de un número negativo, jefa."
+        val = math.sqrt(num)
+        return f"La raíz cuadrada de {num:g} es **{val:.6f}** (`{val}`), jefa. No hace falta sudar para eso."
+
+    m_expr = re.search(r"([0-9]+(?:[.,][0-9]+)?(?:\s*[\+\-\*\/\^x×÷]\s*[0-9]+(?:[.,][0-9]+)?)+)", t)
+    if m_expr:
+        expr_raw = m_expr.group(1).replace(",", ".")
+        expr_py = expr_raw.replace("×", "*").replace("x", "*").replace("÷", "/").replace("^", "**")
+        if re.fullmatch(r"[0-9\.\+\-\*\/\s\(\)]+", expr_py):
+            try:
+                res = eval(expr_py, {"__builtins__": {}}, {})
+                if isinstance(res, float) and not res.is_integer():
+                    return f"El resultado de `{expr_raw.strip()}` es **{res:.6f}** (`{res}`), jefa."
+                return f"El resultado de `{expr_raw.strip()}` es **{res}**, jefa."
+            except Exception:
+                pass
+
+    return None
 
 
 def obtener_fecha_hora_buin():
@@ -486,6 +514,10 @@ def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora):
                     return txt
         except Exception:
             pass
+
+    calc = resolver_calculo_rapido(orden)
+    if calc:
+        return calc
 
     if any(p in orden.lower() for p in ["hora", "fecha", "día", "dia", "qué hora", "que hora"]):
         return f"En Nodo Buin marcamos {fecha_hora['texto_completo']}, jefa. El tiempo sigue corriendo."
