@@ -213,4 +213,224 @@ st.markdown(
     }
     [data-testid="stChatMessage"] {
         background: linear-gradient(135deg, rgba(33, 37, 46, 0.88) 0%, rgba(18, 21, 27, 0.92) 100%);
-        border: 1px solid rgba(176, 188, 204, 0.18
+        border: 1px solid rgba(176, 188, 204, 0.18);
+        border-left: 3px solid rgba(255, 59, 71, 0.65);
+        border-radius: 12px;
+        padding: 11px 15px;
+        margin-bottom: 9px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    [data-testid="stChatInput"] textarea {
+        background-color: rgba(22, 25, 32, 0.95) !important;
+        color: #eef1f5 !important;
+        border: 1px solid rgba(182, 194, 210, 0.34) !important;
+        border-radius: 12px !important;
+    }
+    .stButton > button {
+        background: linear-gradient(145deg, rgba(58, 64, 76, 0.95) 0%, rgba(34, 38, 46, 0.96) 65%, rgba(68, 22, 28, 0.92) 100%);
+        color: #f3f6fa;
+        border: 1px solid rgba(190, 202, 218, 0.34);
+        border-radius: 10px;
+        font-weight: 600;
+        transition: all 0.18s ease;
+    }
+    .stButton > button:hover {
+        border-color: #ff4752;
+        box-shadow: 0 0 16px rgba(255, 46, 58, 0.26);
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+def _leer_secreto(claves, por_defecto=""):
+    for clave in claves:
+        try:
+            if clave in st.secrets and str(st.secrets[clave]).strip():
+                return str(st.secrets[clave]).strip()
+        except Exception:
+            pass
+        val = os.environ.get(clave, "").strip()
+        if val:
+            return val
+    return por_defecto
+
+
+def resolver_calculo_rapido(texto):
+    t = texto.lower().strip()
+
+    m_raiz = re.search(r"ra[íi]z\s+cuadrada(?:\s+de)?\s+(-?\d+(?:[.,]\d+)?)", t)
+    if m_raiz:
+        num = float(m_raiz.group(1).replace(",", "."))
+        if num < 0:
+            return "En números reales no existe la raíz cuadrada de un número negativo, jefa."
+        val = math.sqrt(num)
+        return f"La raíz cuadrada de {num:g} es **{val:.6f}** (`{val}`), jefa. No hace falta sudar para eso."
+
+    m_expr = re.search(r"([0-9]+(?:[.,][0-9]+)?(?:\s*[\+\-\*\/\^x×÷]\s*[0-9]+(?:[.,][0-9]+)?)+)", t)
+    if m_expr:
+        expr_raw = m_expr.group(1).replace(",", ".")
+        expr_py = expr_raw.replace("×", "*").replace("x", "*").replace("÷", "/").replace("^", "**")
+        if re.fullmatch(r"[0-9\.\+\-\*\/\s\(\)]+", expr_py):
+            try:
+                res = eval(expr_py, {"__builtins__": {}}, {})
+                if isinstance(res, float) and not res.is_integer():
+                    return f"El resultado de `{expr_raw.strip()}` es **{res:.6f}** (`{res}`), jefa."
+                return f"El resultado de `{expr_raw.strip()}` es **{res}**, jefa."
+            except Exception:
+                pass
+
+    return None
+
+
+def obtener_fecha_hora_buin():
+    try:
+        ahora = datetime.now(ZoneInfo("America/Santiago"))
+    except Exception:
+        ahora = datetime.now()
+    dias = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+    meses = [
+        "enero", "febrero", "marzo", "abril", "mayo", "junio",
+        "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    ]
+    dia_sem = dias[ahora.weekday()].capitalize()
+    mes_nom = meses[ahora.month - 1]
+    return {
+        "fecha_corta": ahora.strftime("%d/%m/%Y"),
+        "hora_hms": ahora.strftime("%H:%M:%S"),
+        "texto_completo": f"{dia_sem}, {ahora.day} de {mes_nom} de {ahora.year} · {ahora.strftime('%H:%M:%S')}",
+    }
+
+
+def renderizar_reloj_en_vivo():
+    html_reloj = """
+    <div id="ultron-live-clock-wrap" style="display:flex; justify-content:flex-end; margin-top:-10px; margin-bottom:14px;">
+        <div id="ultron-live-clock" style="
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.82rem;
+            color: #e6ecf3;
+            background: linear-gradient(135deg, rgba(44, 49, 59, 0.92) 0%, rgba(24, 27, 34, 0.95) 100%);
+            border: 1px solid rgba(182, 194, 210, 0.34);
+            border-right: 3px solid #ff3b47;
+            border-radius: 10px;
+            padding: 6px 14px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+            font-variant-numeric: tabular-nums;
+        ">Cargando reloj en vivo...</div>
+    </div>
+    <script>
+    (function() {
+        const el = document.getElementById("ultron-live-clock");
+        if (!el) return;
+        const dias = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+        const meses = [
+            "enero", "febrero", "marzo", "abril", "mayo", "junio",
+            "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+        ];
+        function actualizar() {
+            const ahora = new Date();
+            let partes = {};
+            try {
+                const fmt = new Intl.DateTimeFormat("es-CL", {
+                    timeZone: "America/Santiago",
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: false
+                });
+                for (const p of fmt.formatToParts(ahora)) {
+                    partes[p.type] = p.value;
+                }
+            } catch (e) {}
+
+            const diaTxt = partes.weekday
+                ? partes.weekday.charAt(0).toUpperCase() + partes.weekday.slice(1)
+                : dias[ahora.getDay()];
+            const diaNum = partes.day || ahora.getDate();
+            const mesTxt = partes.month || meses[ahora.getMonth()];
+            const anioTxt = partes.year || ahora.getFullYear();
+            const hh = partes.hour || String(ahora.getHours()).padStart(2, "0");
+            const mm = partes.minute || String(ahora.getMinutes()).padStart(2, "0");
+            const ss = partes.second || String(ahora.getSeconds()).padStart(2, "0");
+
+            el.textContent = `🕒 ${diaTxt}, ${diaNum} de ${mesTxt} de ${anioTxt} · ${hh}:${mm}:${ss}`;
+        }
+        actualizar();
+        if (window.__ultronClockTimer) clearInterval(window.__ultronClockTimer);
+        window.__ultronClockTimer = setInterval(actualizar, 1000);
+    })();
+    </script>
+    """
+    st.components.v1.html(html_reloj, height=44)
+
+
+def obtener_telemetria_equipo():
+    if psutil is None:
+        return {"disponible": False}
+
+    try:
+        cpu_pct = psutil.cpu_percent(interval=0.2)
+        ram = psutil.virtual_memory()
+        ram_pct = ram.percent
+        ram_usada_gb = ram.used / (1024 ** 3)
+        ram_total_gb = ram.total / (1024 ** 3)
+
+        try:
+            disco = psutil.disk_usage("/")
+        except Exception:
+            disco = psutil.disk_usage("C:\\")
+        disco_pct = disco.percent
+        disco_libre_gb = disco.free / (1024 ** 3)
+
+        bat = psutil.sensors_battery()
+        if bat is not None:
+            bat_pct = round(bat.percent, 1)
+            enchufado = "Corriente conectada" if bat.power_plugged else "En batería"
+            if bat.power_plugged:
+                tiempo_bat = "Cargando / AC"
+            elif bat.secsleft and bat.secsleft > 0:
+                horas = bat.secsleft // 3600
+                mins = (bat.secsleft % 3600) // 60
+                tiempo_bat = f"~{horas}h {mins}m"
+            else:
+                tiempo_bat = "Sin estimación"
+            bat_texto = f"{bat_pct}% ({enchufado}, {tiempo_bat})"
+        else:
+            bat_pct = None
+            bat_texto = "Sin batería detectada"
+
+        resumen = (
+            f"Batería: {bat_texto} | CPU: {cpu_pct:.1f}% | "
+            f"RAM: {ram_pct:.1f}% ({ram_usada_gb:.1f}/{ram_total_gb:.1f} GB) | "
+            f"Disco libre: {disco_libre_gb:.1f} GB ({disco_pct:.1f}% usado)"
+        )
+
+        return {
+            "disponible": True,
+            "bat_pct": bat_pct,
+            "bat_texto": bat_texto,
+            "cpu_pct": cpu_pct,
+            "ram_pct": ram_pct,
+            "ram_usada_gb": ram_usada_gb,
+            "ram_total_gb": ram_total_gb,
+            "disco_libre_gb": disco_libre_gb,
+            "disco_pct": disco_pct,
+            "resumen": resumen,
+        }
+    except Exception:
+        return {"disponible": False}
+
+
+def sintetizar_elevenlabs(texto, api_key, voice_id):
+    if not api_key or not voice_id or not texto.strip():
+        return None
+
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{urllib.parse.quote(voice_id.strip())}"
+    payload = {
+        "text": texto[:1200],
+        "model_id": "eleven_multilingual_v2",
