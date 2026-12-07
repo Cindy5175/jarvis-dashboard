@@ -4,6 +4,8 @@ import random
 import re
 import urllib.parse
 import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import streamlit as st
 
 try:
@@ -94,6 +96,12 @@ st.markdown(
         -webkit-text-fill-color: transparent;
         font-weight: 800;
     }
+    .ultron-badges {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
     .ultron-pill {
         font-size: 0.72rem;
         letter-spacing: 0.09em;
@@ -104,6 +112,17 @@ st.markdown(
         border-radius: 999px;
         padding: 4px 12px;
         font-weight: 700;
+    }
+    .ultron-clock {
+        font-size: 0.78rem;
+        letter-spacing: 0.06em;
+        color: #d6ecff;
+        background: rgba(20, 32, 54, 0.78);
+        border: 1px solid rgba(110, 180, 255, 0.35);
+        border-radius: 999px;
+        padding: 4px 13px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
     }
     .ultron-title {
         font-size: 1.85rem;
@@ -191,6 +210,90 @@ def _leer_secreto(claves, por_defecto=""):
         if val:
             return val
     return por_defecto
+
+
+def obtener_fecha_hora_buin():
+    try:
+        ahora = datetime.now(ZoneInfo("America/Santiago"))
+    except Exception:
+        ahora = datetime.now()
+    dias = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+    meses = [
+        "enero", "febrero", "marzo", "abril", "mayo", "junio",
+        "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    ]
+    dia_sem = dias[ahora.weekday()].capitalize()
+    mes_nom = meses[ahora.month - 1]
+    return {
+        "fecha_corta": ahora.strftime("%d/%m/%Y"),
+        "hora_hms": ahora.strftime("%H:%M:%S"),
+        "texto_completo": f"{dia_sem}, {ahora.day} de {mes_nom} de {ahora.year} · {ahora.strftime('%H:%M:%S')}",
+    }
+
+
+def renderizar_reloj_en_vivo():
+    html_reloj = """
+    <div id="ultron-live-clock-wrap" style="display:flex; justify-content:flex-end; margin-top:-10px; margin-bottom:14px;">
+        <div id="ultron-live-clock" style="
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.82rem;
+            color: #dceeff;
+            background: rgba(16, 24, 42, 0.85);
+            border: 1px solid rgba(115, 185, 255, 0.36);
+            border-radius: 10px;
+            padding: 6px 14px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            font-variant-numeric: tabular-nums;
+        ">Cargando reloj en vivo...</div>
+    </div>
+    <script>
+    (function() {
+        const el = document.getElementById("ultron-live-clock");
+        if (!el) return;
+        const dias = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+        const meses = [
+            "enero", "febrero", "marzo", "abril", "mayo", "junio",
+            "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+        ];
+        function actualizar() {
+            const ahora = new Date();
+            let partes = {};
+            try {
+                const fmt = new Intl.DateTimeFormat("es-CL", {
+                    timeZone: "America/Santiago",
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: false
+                });
+                for (const p of fmt.formatToParts(ahora)) {
+                    partes[p.type] = p.value;
+                }
+            } catch (e) {}
+
+            const diaTxt = partes.weekday
+                ? partes.weekday.charAt(0).toUpperCase() + partes.weekday.slice(1)
+                : dias[ahora.getDay()];
+            const diaNum = partes.day || ahora.getDate();
+            const mesTxt = partes.month || meses[ahora.getMonth()];
+            const anioTxt = partes.year || ahora.getFullYear();
+            const hh = partes.hour || String(ahora.getHours()).padStart(2, "0");
+            const mm = partes.minute || String(ahora.getMinutes()).padStart(2, "0");
+            const ss = partes.second || String(ahora.getSeconds()).padStart(2, "0");
+
+            el.textContent = `🕒 ${diaTxt}, ${diaNum} de ${mesTxt} de ${anioTxt} · ${hh}:${mm}:${ss}`;
+        }
+        actualizar();
+        if (window.__ultronClockTimer) clearInterval(window.__ultronClockTimer);
+        window.__ultronClockTimer = setInterval(actualizar, 1000);
+    })();
+    </script>
+    """
+    st.components.v1.html(html_reloj, height=44)
 
 
 def obtener_telemetria_equipo():
@@ -312,7 +415,7 @@ def reproducir_voz_navegador(texto, pitch=0.72, rate=0.96):
     st.components.v1.html(html_code, height=0)
 
 
-def generar_respuesta_ultron(orden, mod, telemetria):
+def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora):
     info = MODULOS_ULTRON[mod]
     saludo_limpio = re.sub(r"[^a-záéíóúñü\s]", "", orden.lower()).strip()
     es_saludo = saludo_limpio in {
@@ -328,11 +431,13 @@ def generar_respuesta_ultron(orden, mod, telemetria):
 
     sys_p = (
         f"{ULTRON_PRESENTATION}\n"
+        f"Fecha y hora actual en Nodo Buin: {fecha_hora['texto_completo']}.\n"
         f"Módulo activo: {mod} ({info['codigo']}). {info['prompt_extra']}\n"
         f"{contexto_equipo}\n"
         "Conversa en español natural, fluido y humano, como en una charla real con la jefa. "
         "Mantén la personalidad de Ultrón—seguro, irónico con elegancia, calculador y un toque arrogante—, "
         "pero sin sonar como robot de fábrica ni repetir como loro lo que ella escribió. "
+        "Si te pregunta por la hora, fecha o día, responde con precisión usando la fecha y hora actual. "
         "Si te pregunta por batería, CPU, RAM o estado del equipo y hay telemetría, usa esos datos reales. "
         "Si te saluda o charla casual, responde de tú a tú de forma breve, ágil y natural."
     )
@@ -359,6 +464,9 @@ def generar_respuesta_ultron(orden, mod, telemetria):
                     return txt
         except Exception:
             pass
+
+    if any(p in orden.lower() for p in ["hora", "fecha", "día", "dia", "qué hora", "que hora"]):
+        return f"En Nodo Buin marcamos {fecha_hora['texto_completo']}, jefa. El tiempo sigue corriendo."
 
     pide_equipo = any(
         p in orden.lower()
@@ -429,6 +537,7 @@ with st.sidebar:
             step=0.02,
         )
 
+fecha_hora = obtener_fecha_hora_buin()
 telemetria = obtener_telemetria_equipo()
 
 st.markdown(
@@ -436,7 +545,9 @@ st.markdown(
     <div class="ultron-hud">
         <div class="ultron-toprow">
             <span class="ultron-tag">NODO BUIN · {MODULOS_ULTRON[modulo_activo]['codigo']}</span>
-            <span class="ultron-pill">● ENLACE ACTIVO</span>
+            <div class="ultron-badges">
+                <span class="ultron-pill">● ENLACE ACTIVO</span>
+            </div>
         </div>
         <div class="ultron-title">⚙️ ULTRÓN</div>
         <div class="ultron-sub">{modulo_activo} · Consola de análisis y conversación con la jefa</div>
@@ -444,6 +555,7 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+renderizar_reloj_en_vivo()
 
 if telemetria.get("disponible"):
     m1, m2, m3, m4 = st.columns(4)
@@ -501,7 +613,7 @@ if prompt_usuario:
     with st.chat_message("user", avatar="🕶️"):
         st.markdown(prompt_usuario)
 
-    respuesta = generar_respuesta_ultron(prompt_usuario, modulo_activo, telemetria)
+    respuesta = generar_respuesta_ultron(prompt_usuario, modulo_activo, telemetria, fecha_hora)
     st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
 
     with st.chat_message("assistant", avatar="⚙️"):
