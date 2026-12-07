@@ -54,24 +54,28 @@ st.markdown(
     <style>
     .stApp {
         background:
-            radial-gradient(circle at 18% 8%, rgba(255, 42, 52, 0.16) 0%, transparent 42%),
-            radial-gradient(circle at 85% 15%, rgba(160, 18, 28, 0.12) 0%, transparent 45%),
-            linear-gradient(180deg, #0b090c 0%, #07070a 55%, #050507 100%);
-        color: #f5f5f8;
+            radial-gradient(circle at 12% 10%, rgba(255, 52, 66, 0.22) 0%, transparent 40%),
+            radial-gradient(circle at 88% 12%, rgba(255, 148, 56, 0.14) 0%, transparent 42%),
+            radial-gradient(circle at 50% 95%, rgba(62, 138, 255, 0.08) 0%, transparent 48%),
+            linear-gradient(165deg, #0c080c 0%, #07080d 55%, #050508 100%);
+        color: #f6f6fa;
     }
     [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #120709 0%, #0a0a0e 100%);
-        border-right: 1px solid rgba(255, 59, 68, 0.24);
+        background: linear-gradient(180deg, #16080c 0%, #0b0c12 58%, #07070b 100%);
+        border-right: 1px solid rgba(255, 92, 72, 0.28);
     }
     .ultron-hud {
         position: relative;
-        background: linear-gradient(135deg, rgba(26, 11, 15, 0.92) 0%, rgba(14, 12, 18, 0.92) 100%);
-        border: 1px solid rgba(255, 64, 72, 0.34);
-        border-left: 4px solid #ff2e38;
-        border-radius: 14px;
-        padding: 18px 22px;
-        margin-bottom: 16px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(255, 46, 56, 0.06);
+        background: linear-gradient(125deg, rgba(34, 11, 18, 0.94) 0%, rgba(20, 14, 24, 0.92) 55%, rgba(12, 16, 26, 0.92) 100%);
+        border: 1px solid rgba(255, 94, 82, 0.42);
+        border-left: 5px solid #ff3b47;
+        border-radius: 16px;
+        padding: 20px 24px;
+        margin-bottom: 18px;
+        box-shadow:
+            0 14px 34px rgba(0, 0, 0, 0.55),
+            0 0 28px rgba(255, 59, 71, 0.12),
+            inset 0 1px 0 rgba(255, 196, 156, 0.14);
     }
     .ultron-toprow {
         display: flex;
@@ -79,82 +83,96 @@ st.markdown(
         justify-content: space-between;
         gap: 12px;
         flex-wrap: wrap;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
     }
     .ultron-tag {
         font-size: 0.74rem;
-        letter-spacing: 0.15em;
+        letter-spacing: 0.16em;
         text-transform: uppercase;
-        color: #ff636a;
-        font-weight: 700;
+        background: linear-gradient(90deg, #ff6b72 0%, #ffad66 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        font-weight: 800;
     }
     .ultron-pill {
         font-size: 0.72rem;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.09em;
         text-transform: uppercase;
-        color: #ffd0d2;
-        background: rgba(255, 46, 56, 0.16);
-        border: 1px solid rgba(255, 77, 85, 0.4);
+        color: #ffe3b3;
+        background: linear-gradient(90deg, rgba(255, 59, 71, 0.22) 0%, rgba(255, 159, 67, 0.20) 100%);
+        border: 1px solid rgba(255, 166, 84, 0.45);
         border-radius: 999px;
-        padding: 3px 10px;
-        font-weight: 600;
+        padding: 4px 12px;
+        font-weight: 700;
     }
     .ultron-title {
-        font-size: 1.75rem;
+        font-size: 1.85rem;
         font-weight: 800;
-        color: #ffffff;
+        background: linear-gradient(90deg, #ffffff 0%, #ffd6d8 52%, #ffc48c 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
         letter-spacing: 0.03em;
         margin: 0;
         line-height: 1.15;
     }
     .ultron-sub {
-        font-size: 0.92rem;
-        color: #c2c2d0;
+        font-size: 0.93rem;
+        color: #c8c8d8;
         margin-top: 6px;
     }
     .metric-card {
-        background: linear-gradient(180deg, rgba(22, 13, 17, 0.88) 0%, rgba(12, 12, 17, 0.88) 100%);
-        border: 1px solid rgba(255, 59, 68, 0.24);
-        border-radius: 12px;
-        padding: 13px 15px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+        background: linear-gradient(160deg, rgba(28, 13, 20, 0.90) 0%, rgba(13, 15, 23, 0.92) 100%);
+        border: 1px solid rgba(255, 112, 92, 0.28);
+        border-top: 2px solid rgba(255, 158, 84, 0.55);
+        border-radius: 13px;
+        padding: 14px 16px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
     }
     .metric-label {
         font-size: 0.72rem;
         text-transform: uppercase;
-        letter-spacing: 0.1em;
-        color: #b4b4c4;
-        font-weight: 600;
+        letter-spacing: 0.11em;
+        color: #b8bdd0;
+        font-weight: 700;
     }
     .metric-value {
-        font-size: 1.38rem;
+        font-size: 1.42rem;
         font-weight: 800;
-        color: #ff6b72;
-        margin-top: 3px;
+        background: linear-gradient(90deg, #ff6d75 0%, #ffb56b 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-top: 4px;
     }
     .metric-note {
         font-size: 0.78rem;
-        color: #9393a4;
-        margin-top: 3px;
+        color: #9ba0b5;
+        margin-top: 4px;
     }
     [data-testid="stChatMessage"] {
-        background: rgba(17, 15, 21, 0.76);
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        border-radius: 12px;
-        padding: 10px 14px;
-        margin-bottom: 8px;
+        background: linear-gradient(135deg, rgba(22, 15, 24, 0.84) 0%, rgba(13, 16, 25, 0.86) 100%);
+        border: 1px solid rgba(255, 110, 96, 0.16);
+        border-radius: 13px;
+        padding: 11px 15px;
+        margin-bottom: 9px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    [data-testid="stChatInput"] textarea {
+        background-color: rgba(16, 15, 24, 0.92) !important;
+        color: #f6f6fa !important;
+        border: 1px solid rgba(255, 112, 92, 0.35) !important;
+        border-radius: 12px !important;
     }
     .stButton > button {
-        background: linear-gradient(180deg, rgba(44, 14, 19, 0.92) 0%, rgba(24, 10, 14, 0.92) 100%);
-        color: #f6f6fa;
-        border: 1px solid rgba(255, 64, 72, 0.38);
+        background: linear-gradient(135deg, rgba(64, 16, 26, 0.95) 0%, rgba(36, 15, 28, 0.95) 55%, rgba(22, 20, 36, 0.95) 100%);
+        color: #fff2eb;
+        border: 1px solid rgba(255, 138, 92, 0.45);
         border-radius: 10px;
         font-weight: 600;
         transition: all 0.18s ease;
     }
     .stButton > button:hover {
-        border-color: #ff4852;
-        box-shadow: 0 0 14px rgba(255, 46, 56, 0.22);
+        border-color: #ff9d5c;
+        box-shadow: 0 0 18px rgba(255, 118, 76, 0.28);
     }
     </style>
     """,
