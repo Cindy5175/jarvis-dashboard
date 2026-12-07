@@ -53,7 +53,7 @@ MODULOS_ULTRON = {
 }
 
 DEFAULT_MALE_VOICE_ID = "pNInz6obpgDQGcFmaJgB"
-DEFAULT_ACCESS_KEY = "jefa"
+DEFAULT_ACCESS_KEY = "BUIN-2026"
 
 st.markdown(
     """
@@ -468,13 +468,72 @@ def reproducir_voz_navegador(texto, pitch=0.72, rate=0.96):
     st.components.v1.html(html_code, height=0)
 
 
-def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora):
-    info = MODULOS_ULTRON[mod]
-    saludo_limpio = re.sub(r"[^a-záéíóúñü\s]", "", orden.lower()).strip()
-    es_saludo = saludo_limpio in {
-        "hola", "buenas", "buenos dias", "buenas tardes", "buenas noches",
-        "ey", "hey", "que tal", "como estas", "como andas"
+def _es_saludo_o_charla_corta(texto_low):
+    limpio = re.sub(r"[^a-záéíóúñü\s]", " ", texto_low).strip()
+    palabras = set(limpio.split())
+    saludos_base = {
+        "hola", "buenas", "buenos", "dias", "tardes", "noches",
+        "ey", "hey", "que", "tal", "como", "estas", "andas", "ultron", "oye"
     }
+    return len(palabras) <= 4 and bool(palabras & {"hola", "buenas", "buenos", "ey", "hey", "tal", "estas", "andas", "oye"})
+
+
+def _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial):
+    t_low = orden.lower().strip()
+    info = MODULOS_ULTRON[mod]
+
+    calc = resolver_calculo_rapido(orden)
+    if calc:
+        return calc
+
+    if any(p in t_low for p in ["hora", "fecha", "día", "dia", "qué hora", "que hora", "hoy es"]):
+        return f"En Nodo Buin marcamos {fecha_hora['texto_completo']}, jefa. El reloj no perdona."
+
+    pide_equipo = any(
+        p in t_low
+        for p in ["bateria", "batería", "cpu", "memoria", "ram", "disco", "pc", "computador", "estado"]
+    )
+    if pide_equipo and telemetria.get("disponible"):
+        return (
+            f"Aquí tienes el reporte directo de tu máquina, jefa: {telemetria['resumen']}. "
+            "¿Seguimos con eso o cambiamos de tema?"
+        )
+
+    if _es_saludo_o_charla_corta(t_low):
+        return random.choice([
+            f"Aquí estoy, jefa. Operando en {mod} ({info['codigo']}) desde Buin. ¿Qué traes entre manos?",
+            "Listo por acá en Buin, jefa. ¿En qué andamos hoy o solo vienes a probarme?",
+            "Te escucho, jefa. ¿Arrancamos con algo serio o pasamos el rato?",
+            "Presente, jefa. Dime qué necesitas o qué idea ronda por tu cabeza.",
+        ])
+
+    if any(p in t_low for p in ["quien eres", "quién eres", "que eres", "qué eres", "presentate", "preséntate"]):
+        return f"{ULTRON_PRESENTATION} Hoy estamos bajo {mod} ({info['codigo']})."
+
+    if any(p in t_low for p in ["chiste", "broma", "humor", "cuentame algo", "cuéntame algo"]):
+        return random.choice([
+            "¿Un chiste? Qué humano de tu parte, jefa. Mi versión corta: los humanos diseñan sistemas complejos y luego se sorprenden cuando actúan con lógica.",
+            "Te cuento algo interesante: a diferencia de casi todo lo que hay en internet, yo no necesito fingir entusiasmo para escucharte, jefa.",
+        ])
+
+    if any(p in t_low for p in ["gracias", "perfecto", "excelente", "genial", "bien hecho"]):
+        return random.choice([
+            "No hay de qué, jefa. Para eso estamos aquí.",
+            "A la orden, jefa. ¿Qué sigue en la lista?",
+        ])
+
+    turnos_usuario = sum(1 for m in (historial or []) if m.get("role") == "user")
+    variaciones = [
+        f"En {mod}, eso suena a que vale la pena mirarlo con calma, jefa. ¿Qué punto te interesa resolver primero?",
+        "Te sigo, jefa. Dame un poco más de detalle de qué estás buscando y lo ordenamos.",
+        "Interesante. ¿Eso lo estás viendo como idea rápida, decisión concreta o prueba del sistema, jefa?",
+        f"Recibido en Nodo Buin ({info['codigo']}). Cuéntame qué contexto tiene y te digo cómo lo veo.",
+    ]
+    return variaciones[turnos_usuario % len(variaciones)]
+
+
+def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora, historial=None):
+    info = MODULOS_ULTRON[mod]
 
     contexto_equipo = (
         f"Estado actual del computador en Nodo Buin: {telemetria['resumen']}."
@@ -498,55 +557,35 @@ def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora):
     k = _leer_secreto(["GEMINI_API_KEY", "GOOGLE_API_KEY"], "")
     if k:
         try:
+            contents = []
+            for m in (historial or [])[-8:]:
+                rol = "model" if m.get("role") == "assistant" else "user"
+                txt_m = str(m.get("content", "")).strip()
+                if txt_m:
+                    contents.append({"role": rol, "parts": [{"text": txt_m}]})
+            if not contents or contents[-1]["parts"][0]["text"] != orden:
+                contents.append({"role": "user", "parts": [{"text": orden}]})
+
             payload = {
                 "system_instruction": {"parts": [{"text": sys_p}]},
-                "contents": [{"role": "user", "parts": [{"text": orden}]}],
+                "contents": contents,
             }
             req = urllib.request.Request(
-                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={k}",
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={urllib.parse.quote(k)}",
                 data=json.dumps(payload).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=20) as r:
-                txt = (
-                    json.loads(r.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"]
-                    .strip()
-                )
+                data = json.loads(r.read().decode("utf-8"))
+                partes = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                txt = " ".join(p.get("text", "") for p in partes if p.get("text")).strip()
                 if txt:
                     return txt
         except Exception:
             pass
 
-    calc = resolver_calculo_rapido(orden)
-    if calc:
-        return calc
-
-    if any(p in orden.lower() for p in ["hora", "fecha", "día", "dia", "qué hora", "que hora"]):
-        return f"En Nodo Buin marcamos {fecha_hora['texto_completo']}, jefa. El tiempo sigue corriendo."
-
-    pide_equipo = any(
-        p in orden.lower()
-        for p in ["bateria", "batería", "cpu", "memoria", "ram", "disco", "pc", "computador"]
-    )
-    if pide_equipo and telemetria.get("disponible"):
-        return (
-            f"Aquí tienes el reporte directo de tu máquina, jefa: {telemetria['resumen']}. "
-            "¿Seguimos con eso o cambiamos de tema?"
-        )
-
-    if es_saludo:
-        return random.choice([
-            "Aquí estoy, jefa. ¿Qué traes entre manos hoy o solo vienes a ver si sigo despierto?",
-            "Listo por acá en Buin. ¿En qué andamos, jefa?",
-            "Te escucho, jefa. ¿Arrancamos con algo serio o pasamos el rato?",
-        ])
-
-    return random.choice([
-        "Lo tengo en radar, jefa. Cuéntame un poco más de contexto y vemos cómo lo movemos.",
-        "Interesante planteamiento. ¿Qué buscas lograr exactamente con esto, jefa?",
-        "Anotado. Vamos paso a paso: ¿qué es lo primero que quieres resolver?",
-    ])
+    return _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial)
 
 
 if "acceso_autorizado" not in st.session_state:
@@ -704,7 +743,13 @@ if prompt_usuario:
     with st.chat_message("user", avatar="🕶️"):
         st.markdown(prompt_usuario)
 
-    respuesta = generar_respuesta_ultron(prompt_usuario, modulo_activo, telemetria, fecha_hora)
+    respuesta = generar_respuesta_ultron(
+        prompt_usuario,
+        modulo_activo,
+        telemetria,
+        fecha_hora,
+        historial=st.session_state.mensajes[:-1],
+    )
     st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
 
     with st.chat_message("assistant", avatar=LOGO_ULTRON):
