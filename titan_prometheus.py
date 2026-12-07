@@ -73,7 +73,7 @@ MODULOS_ULTRON = {
 }
 
 DEFAULT_MALE_VOICE_ID = "pNInz6obpgDQGcFmaJgB"
-DEFAULT_ACCESS_KEY = "Lajefa"
+DEFAULT_ACCESS_KEY = "BUIN-2026"
 
 st.markdown(
     """
@@ -775,10 +775,7 @@ if telemetria.get("disponible"):
     )
     st.write("")
 
-for msg in st.session_state.mensajes:
-    with st.chat_message(msg["role"], avatar=LOGO_ULTRON if msg["role"] == "assistant" else "🕶️"):
-        st.markdown(msg["content"])
-
+# 1. Los 3 botones rápidos justo debajo del reloj
 atajos_mod = MODULOS_ULTRON[modulo_activo]["atajos"]
 col_rep, col_a1, col_a2 = st.columns([1.4, 2.3, 2.3])
 with col_rep:
@@ -795,6 +792,30 @@ with col_a1:
 with col_a2:
     if st.button(atajos_mod[1][0], use_container_width=True):
         accion_rapida = atajos_mod[1][1]
+
+# 2. Bitácora rápida debajo de los 3 botones
+with st.expander("📝 Bitácora rápida de sesión:", expanded=False):
+    st.session_state.notas_ultron = st.text_area(
+        "Notas / conclusiones:",
+        value=st.session_state.notas_ultron,
+        height=90,
+        placeholder="Anota aquí ideas, cálculos o decisiones de hoy...",
+        label_visibility="collapsed",
+    )
+    if st.session_state.notas_ultron.strip():
+        st.download_button(
+            "⬇️ Descargar bitácora (.txt)",
+            data=st.session_state.notas_ultron,
+            file_name=f"ultron_bitacora_{fecha_hora['fecha_corta'].replace('/', '-')}.txt",
+            mime="text/plain",
+        )
+
+st.write("")
+
+# 3. Conversación ("Sistemas en línea..." arriba de "hola...") y caja de chat libre abajo
+for msg in st.session_state.mensajes:
+    with st.chat_message(msg["role"], avatar=LOGO_ULTRON if msg["role"] == "assistant" else "🕶️"):
+        st.markdown(msg["content"])
 
 prompt_usuario = accion_rapida or st.chat_input("Escribe tu mensaje para Ultrón...")
 
@@ -826,19 +847,3 @@ if prompt_usuario:
             st.audio(audio_el, format="audio/mpeg", autoplay=True)
         else:
             reproducir_voz_navegador(respuesta, pitch=pitch_local)
-
-with st.expander("📝 Bitácora rápida de sesión:", expanded=False):
-    st.session_state.notas_ultron = st.text_area(
-        "Notas / conclusiones:",
-        value=st.session_state.notas_ultron,
-        height=90,
-        placeholder="Anota aquí ideas, cálculos o decisiones de hoy...",
-        label_visibility="collapsed",
-    )
-    if st.session_state.notas_ultron.strip():
-        st.download_button(
-            "⬇️ Descargar bitácora (.txt)",
-            data=st.session_state.notas_ultron,
-            file_name=f"ultron_bitacora_{fecha_hora['fecha_corta'].replace('/', '-')}.txt",
-            mime="text/plain",
-        )
