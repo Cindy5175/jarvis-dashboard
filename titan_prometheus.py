@@ -558,7 +558,7 @@ if "ultimo_audio_bytes" not in st.session_state:
 if "ultimo_texto_voz" not in st.session_state:
     st.session_state.ultimo_texto_voz = ""
 
-voice_id = _leer_secreto(["ELEVENLABS_VOICE_ID"], DEFAULT_MALE_VOICE_ID)
+voice_id = _leer_secreto(["ULTRON_VOICE_ID", "ELEVENLABS_VOICE_ID"], DEFAULT_MALE_VOICE_ID)
 eleven_key = _leer_secreto(["ELEVENLABS_API_KEY"], "")
 voz_activa = True
 pitch_local = 0.72
