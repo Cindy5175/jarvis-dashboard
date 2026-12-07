@@ -410,4 +410,22 @@ def sintetizar_elevenlabs(texto, api_key, voice_id):
     return None
 
 
-def reproducir_voz_navegador(texto, pitch=0.7
+def reproducir_voz_navegador(texto, pitch=0.72, rate=0.96):
+    texto_limpio = re.sub(r"\s+", " ", texto).strip()[:900]
+    if not texto_limpio:
+        return
+    js_texto = json.dumps(texto_limpio)
+    html_code = f"""
+    <script>
+    (function() {{
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance({js_texto});
+        utter.lang = 'es-ES';
+        utter.pitch = {pitch};
+        utter.rate = {rate};
+        const voces = window.speechSynthesis.getVoices();
+        const masculina = voces.find(v =>
+            v.lang.toLowerCase().startsWith('es') &&
+            /jorge|diego|carlos|enrique|pablo|raul|alvaro|mateo|male|hombre/i.test(v.name)
+        ) || voces.find(v => v.lang.toLowerCase().starts
