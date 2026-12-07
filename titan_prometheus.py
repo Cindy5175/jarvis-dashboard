@@ -14,9 +14,11 @@ try:
 except Exception:
     psutil = None
 
+LOGO_ULTRON = "🛡️"
+
 st.set_page_config(
     page_title="ULTRÓN // NODO BUIN",
-    page_icon="⚙️",
+    page_icon=LOGO_ULTRON,
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -51,6 +53,7 @@ MODULOS_ULTRON = {
 }
 
 DEFAULT_MALE_VOICE_ID = "pNInz6obpgDQGcFmaJgB"
+DEFAULT_ACCESS_KEY = "BUIN-2026"
 
 st.markdown(
     """
@@ -546,6 +549,8 @@ def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora):
     ])
 
 
+if "acceso_autorizado" not in st.session_state:
+    st.session_state.acceso_autorizado = False
 if "mensajes" not in st.session_state:
     st.session_state.mensajes = [
         {
@@ -558,13 +563,42 @@ if "ultimo_audio_bytes" not in st.session_state:
 if "ultimo_texto_voz" not in st.session_state:
     st.session_state.ultimo_texto_voz = ""
 
+clave_esperada = _leer_secreto(["ULTRON_ACCESS_KEY", "ULTRON_PIN"], DEFAULT_ACCESS_KEY)
+
+if not st.session_state.acceso_autorizado:
+    st.markdown(
+        f"""
+        <div class="ultron-hud">
+            <div class="ultron-toprow">
+                <span class="ultron-tag">NODO BUIN · SEGURIDAD</span>
+                <div class="ultron-badges">
+                    <span class="ultron-pill">● ACCESO BLOQUEADO:</span>
+                </div>
+            </div>
+            <div class="ultron-title">{LOGO_ULTRON} ULTRÓN:</div>
+            <div class="ultron-sub">Verificación de identidad requerida para desbloquear la consola.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    with st.form("form_clave_ultron", clear_on_submit=False):
+        clave_ingresada = st.text_input("Clave de acceso:", type="password", placeholder="Ingresa tu clave...")
+        entrar = st.form_submit_button("🔓 Desbloquear consola")
+        if entrar:
+            if clave_ingresada == clave_esperada:
+                st.session_state.acceso_autorizado = True
+                st.rerun()
+            else:
+                st.error("Clave incorrecta, jefa. Acceso denegado.")
+    st.stop()
+
 voice_id = _leer_secreto(["ULTRON_VOICE_ID", "ELEVENLABS_VOICE_ID"], DEFAULT_MALE_VOICE_ID)
 eleven_key = _leer_secreto(["ELEVENLABS_API_KEY"], "")
 voz_activa = True
 pitch_local = 0.72
 
 with st.sidebar:
-    st.markdown("## ⚙️ ULTRÓN // BUIN")
+    st.markdown(f"## {LOGO_ULTRON} ULTRÓN // BUIN")
     modulo_activo = st.selectbox("Módulo:", list(MODULOS_ULTRON.keys()), index=0)
 
     if st.button("🔄 Actualizar estado", use_container_width=True):
@@ -577,6 +611,9 @@ with st.sidebar:
             }
         ]
         st.session_state.ultimo_audio_bytes = None
+        st.rerun()
+    if st.button("🔒 Bloquear consola", use_container_width=True):
+        st.session_state.acceso_autorizado = False
         st.rerun()
 
     with st.expander("Ajustes de voz y enlace:", expanded=False):
@@ -603,7 +640,7 @@ st.markdown(
                 <span class="ultron-pill">● ENLACE ACTIVO:</span>
             </div>
         </div>
-        <div class="ultron-title">⚙️ ULTRÓN:</div>
+        <div class="ultron-title">{LOGO_ULTRON} ULTRÓN:</div>
         <div class="ultron-sub">{modulo_activo}: consola de análisis y conversación con la jefa.</div>
     </div>
     """,
@@ -649,7 +686,7 @@ if telemetria.get("disponible"):
     st.write("")
 
 for msg in st.session_state.mensajes:
-    with st.chat_message(msg["role"], avatar="⚙️" if msg["role"] == "assistant" else "🕶️"):
+    with st.chat_message(msg["role"], avatar=LOGO_ULTRON if msg["role"] == "assistant" else "🕶️"):
         st.markdown(msg["content"])
 
 col_rep, _ = st.columns([1.4, 4.6])
@@ -670,7 +707,7 @@ if prompt_usuario:
     respuesta = generar_respuesta_ultron(prompt_usuario, modulo_activo, telemetria, fecha_hora)
     st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
 
-    with st.chat_message("assistant", avatar="⚙️"):
+    with st.chat_message("assistant", avatar=LOGO_ULTRON):
         st.markdown(respuesta)
 
     st.session_state.ultimo_texto_voz = respuesta
