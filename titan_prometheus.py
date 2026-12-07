@@ -135,7 +135,7 @@ defaults_state = {
     "ultimo_texto_hablado": "",
     "ultimo_audio_b64": "",
     "paleta_activa": "Ámbar / Oro Táctico",
-    "perfil_voz": "ElevenLabs (Grave / Profunda)",
+    "perfil_voz": "ElevenLabs (Hombre Grave)",
     "eleven_voice_id": eleven_voice_cfg
 }
 
@@ -275,7 +275,7 @@ with st.sidebar:
         st.rerun()
     st.markdown('<div class="sidebar-section-label">🎙️ Perfil de Voz</div>', unsafe_allow_html=True)
     voces_opt = [
-        "ElevenLabs (Grave / Profunda)",
+        "ElevenLabs (Hombre Grave)",
         "Navegador Masculina Grave (Auto)",
         "Voz 1 (Índice 0)",
         "Voz 2 (Índice 1)"
@@ -474,9 +474,9 @@ if st.session_state.voz_activa and ultimo_asist != st.session_state.ultimo_texto
 
 usar_11 = bool(audio_b64_auto)
 etq_voz = (
-    "ElevenLabs"
+    "ElevenLabs Masc"
     if (st.session_state.perfil_voz.startswith("ElevenLabs") and eleven_key_cfg)
-    else "es-CL"
+    else "es-CL Masc"
 )
 voice_lines = [
     "<!DOCTYPE html><html><head><style>body{margin:0;background:transparent;font-family:'Courier New',monospace;color:#E5E5E5;}",
