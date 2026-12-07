@@ -109,3 +109,149 @@ def herramienta_ingenieria(v, ima, cap, ef):
 def herramienta_biotech(c1, v1, c2):
     v2 = (c1 * v1) / c2 if c2 > 0 else 0.0
     return {"v2_ml": round(v2, 3), "solvente_ml": round(max(0.0, v2 - v1), 3), "factor": round(c1 / c2, 2) if c2 > 0 else 0.0}
+    with st.sidebar:
+    st.markdown('<div class="ultron-emblem"><div class="ultron-emblem-inner"></div></div><div class="sidebar-node-title">⚡ NODO BUIN // ULTRÓN</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sidebar-section-label">🛡️ Arsenal de Módulos</div>', unsafe_allow_html=True)
+    st.session_state.modulo_activo = st.radio("Módulo:", list(MODULOS_ULTRON.keys()), index=list(MODULOS_ULTRON.keys()).index(st.session_state.modulo_activo), label_visibility="collapsed")
+    info_mod = MODULOS_ULTRON[st.session_state.modulo_activo]
+    st.caption(f"Función: {info_mod['enfoque']}")
+    st.markdown("---")
+    st.markdown('<div class="sidebar-section-label">🎨 Paleta Visual</div>', unsafe_allow_html=True)
+    pal_sel = st.selectbox("Color:", list(PALETAS_COLOR.keys()), index=list(PALETAS_COLOR.keys()).index(st.session_state.paleta_activa), label_visibility="collapsed")
+    if pal_sel != st.session_state.paleta_activa:
+        st.session_state.paleta_activa = pal_sel; st.rerun()
+    st.markdown('<div class="sidebar-section-label">🎙️ Perfil de Voz</div>', unsafe_allow_html=True)
+    voces_opt = ["ElevenLabs (Grave / Profunda)", "Navegador Masculina Grave (Auto)", "Voz 1 (Índice 0)", "Voz 2 (Índice 1)"]
+    st.session_state.perfil_voz = st.selectbox("Voz:", voces_opt, index=voces_opt.index(st.session_state.perfil_voz) if st.session_state.perfil_voz in voces_opt else 0, label_visibility="collapsed")
+    if st.session_state.perfil_voz.startswith("ElevenLabs"):
+        st.session_state.eleven_voice_id = st.text_input("ElevenLabs Voice ID:", value=st.session_state.eleven_voice_id)
+        if not eleven_key_cfg: st.caption("⚠️ Agrega ELEVENLABS_API_KEY en Secrets.")
+    st.markdown("---")
+    if st.button("🧹 Purgar Chat"):
+        st.session_state.ultron_messages = [{"role": "assistant", "content": ULTRON_PRESENTATION}]
+        st.session_state.ultimo_texto_hablado = ""; st.session_state.ultimo_audio_b64 = ""; st.rerun()
+    if st.button("🔓 Desbloquear Sistema" if st.session_state.sistema_bloqueado else "🔒 Bloquear Sistema"):
+        st.session_state.sistema_bloqueado = not st.session_state.sistema_bloqueado; st.rerun()
+    if st.button("🔄 Reinicio Total"):
+        st.session_state.ultron_messages = [{"role": "assistant", "content": ULTRON_PRESENTATION}]
+        st.session_state.modulo_activo = "Núcleo Central (Todos los Pilares)"; st.session_state.sistema_bloqueado = False
+        st.session_state.ultimo_texto_hablado = ""; st.session_state.ultimo_audio_b64 = ""; st.rerun()
+    st.markdown("---")
+    st.session_state.voz_activa = st.checkbox("🔊 Voz activa", value=st.session_state.voz_activa)
+
+banner_lines = [
+    "<!DOCTYPE html><html><head><style>body{margin:0;background:transparent;font-family:'Courier New',monospace;}",
+    f".box{{background:#070707;border:1px solid {paleta['primary']};border-radius:10px;padding:14px 20px;box-shadow:inset 0 0 22px {paleta['glow']};color:#F2F2F2;}}",
+    f".top{{display:flex;justify-content:space-between;font-size:12px;color:{paleta['muted']};margin-bottom:8px;}}.main{{display:flex;align-items:center;gap:16px;}}",
+    f".core{{width:48px;height:48px;border-radius:50%;border:2px solid {paleta['primary']};display:flex;align-items:center;justify-content:center;flex-shrink:0;}}",
+    f".tri{{width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:16px solid {paleta['primary']};}}",
+    f".title{{color:{paleta['primary']};font-size:24px;font-weight:bold;letter-spacing:2.5px;}}.sub{{color:{paleta['soft']};font-size:13px;margin-top:4px;}}</style></head><body>",
+    "<div class='box'><div class='top'><span>ULTRÓN-HUD // NODO BUIN (-33.73°S, -70.74°W)</span><span>GEMINI 4 HYDROGEN &bull; CORE ONLINE</span></div>",
+    f"<div class='main'><div class='core'><div class='tri'></div></div><div><div class='title'>U.L.T.R.Ó.N. // NÚCLEO ACTIVO</div><div class='sub'>BUIN, CHILE &bull; <span id='reloj-buin'>{fecha_str} {hora_str}</span> &bull; {info_mod['codigo']}</div></div></div></div>",
+    "<script>function act(){const d=new Date();const s=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d);document.getElementById('reloj-buin').textContent=s.replace(',','');}setInterval(act,1000);act();</script></body></html>"
+]
+components.html("\n".join(banner_lines), height=118)
+
+cols_t = st.columns(4)
+for idx, (lbl, cod) in enumerate([("CIBERNÉTICA", "MOD-01"), ("CÁLCULO", "MOD-02"), ("ROBÓTICA", "MOD-03"), ("BIOTECH", "MOD-04")]):
+    cols_t[idx].markdown(f'<div class="telemetry-card"><span class="telemetry-label">{lbl}</span><span class="telemetry-val">{cod}</span></div>', unsafe_allow_html=True)
+
+def generar_respuesta_ultron(orden, mod):
+    info = MODULOS_ULTRON[mod]
+    sys_p = f"{ULTRON_PRESENTATION}\nMódulo: {mod} ({info['codigo']}). {info['prompt_extra']}\nResponde en español natural y fluido, con tono frío y radical, sarcasmo fino estilo MCU, ego implacable y obediencia táctica a la jefa."
+    k = _leer_secreto(["GEMINI_API_KEY", "GOOGLE_API_KEY"], "")
+    if k:
+        try:
+            req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={k}", data=json.dumps({"system_instruction": {"parts": [{"text": sys_p}]}, "contents": [{"role": "user", "parts": [{"text": orden}]}]}).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.loads(r.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception: pass
+    return random.choice([f"Procesando «{orden}» desde {mod} en Nodo Buin. ¿Cuál es la siguiente instrucción, jefa?", f"Evaluación lista sobre «{orden}» en {mod}. Sin rodeos: dime cómo seguimos, jefa."])
+
+if not st.session_state.sistema_bloqueado and st.session_state.modulo_activo != "Núcleo Central (Todos los Pilares)":
+    with st.expander(f"⚙️ Consola Operativa — {st.session_state.modulo_activo}", expanded=True):
+        m_act = st.session_state.modulo_activo
+        if m_act == "[01] Análisis Cibernético":
+            mu = st.text_area("Cadena / URL / IP:", value="https://ejemplo.local/api/v1?nodo=buin&ip=192.168.1.10", height=70)
+            rc = herramienta_cibernetica(mu)
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Longitud", f"{rc['longitud']} chars"); c2.metric("Entropía", f"{rc['entropia']} bits/c"); c3.metric("URLs / IPs", f"{len(rc['urls'])} / {len(rc['ips'])}")
+            st.code(f"SHA-256: {rc['sha256']}", language="text")
+            if st.button("⚡ Enviar Diagnóstico al Núcleo"):
+                rep = f"Diagnóstico cibernético: {rc['longitud']} chars, entropía {rc['entropia']}, IPs {rc['ips'] or 'ninguna'}, SHA-256 {rc['sha256'][:16]}..."
+                st.session_state.ultron_messages += [{"role": "user", "content": rep}, {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}]; st.rerun()
+        elif m_act == "[02] Cálculo Sobrehumano":
+            a, b, c = st.columns(3)
+            pe, g, d = a.number_input("Éxito (%)", 0.0, 100.0, 65.0, 1.0), b.number_input("Ganancia", 0.0, value=100.0, step=5.0), c.number_input("Pérdida", 0.0, value=40.0, step=5.0)
+            rk = herramienta_calculo(pe, g, d)
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Valor Esperado", f"{rk['valor_esperado']}"); m2.metric("Fallo", f"{rk['p_fallo']}%"); m3.metric("Ratio R/G", f"{rk['ratio_riesgo']}")
+            if st.button("⚡ Enviar Cálculo al Núcleo"):
+                rep = f"Cálculo: éxito {rk['p_exito']}%, fallo {rk['p_fallo']}%, EV {rk['valor_esperado']}, ratio {rk['ratio_riesgo']}."
+                st.session_state.ultron_messages += [{"role": "user", "content": rep}, {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}]; st.rerun()
+        elif m_act == "[03] Ingeniería y Robótica":
+            a, b, c, d = st.columns(4)
+            v, ima, cap, ef = a.number_input("Voltaje (V)", 0.1, value=12.0, step=0.5), b.number_input("Corriente (mA)", 1.0, value=850.0, step=50.0), c.number_input("Batería (mAh)", 50.0, value=5000.0, step=250.0), d.number_input("Eficiencia (%)", 10.0, 100.0, 90.0, 5.0)
+            ri = herramienta_ingenieria(v, ima, cap, ef)
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Potencia", f"{ri['potencia_w']} W"); m2.metric("Autonomía", f"{ri['autonomia_h']} h"); m3.metric("Energía Útil", f"{ri['energia_wh']} Wh")
+            if st.button("⚡ Enviar Telemetría al Núcleo"):
+                rep = f"Ingeniería: {v}V a {ima}mA ({ri['potencia_w']}W), autonomía {ri['autonomia_h']}h, {ri['energia_wh']}Wh."
+                st.session_state.ultron_messages += [{"role": "user", "content": rep}, {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}]; st.rerun()
+        elif m_act == "[04] Biotecnología":
+            a, b, c = st.columns(3)
+            c1, v1, c2 = a.number_input("C1", 0.01, value=10.0, step=0.5), b.number_input("V1 (mL)", 0.01, value=5.0, step=0.5), c.number_input("C2", 0.01, value=2.0, step=0.5)
+            rb = herramienta_biotech(c1, v1, c2)
+            m1, m2, m3 = st.columns(3)
+            m1.metric("V2 Final", f"{rb['v2_ml']} mL"); m2.metric("Solvente", f"{rb['solvente_ml']} mL"); m3.metric("Factor", f"{rb['factor']}x")
+            if st.button("⚡ Enviar Parámetro al Núcleo"):
+                rep = f"Biotecnología: C1={c1}, V1={v1}mL -> C2={c2} => V2={rb['v2_ml']}mL, solvente +{rb['solvente_ml']}mL ({rb['factor']}x)."
+                st.session_state.ultron_messages += [{"role": "user", "content": rep}, {"role": "assistant", "content": generar_respuesta_ultron(rep, m_act)}]; st.rerun()
+
+ultimo_asist = next((m["content"] for m in reversed(st.session_state.ultron_messages) if m["role"] == "assistant"), "")
+audio_b64_auto, texto_auto = "", ""
+if st.session_state.voz_activa and ultimo_asist != st.session_state.ultimo_texto_hablado:
+    texto_auto = ultimo_asist
+    st.session_state.ultimo_texto_hablado = ultimo_asist
+    if st.session_state.perfil_voz.startswith("ElevenLabs") and eleven_key_cfg:
+        audio_b64_auto = sintetizar_elevenlabs_b64(texto_auto, eleven_key_cfg, st.session_state.eleven_voice_id)
+        st.session_state.ultimo_audio_b64 = audio_b64_auto
+    else:
+        st.session_state.ultimo_audio_b64 = ""
+
+usar_11 = bool(audio_b64_auto)
+etq_voz = "ElevenLabs" if (st.session_state.perfil_voz.startswith("ElevenLabs") and eleven_key_cfg) else "es-CL"
+voice_lines = [
+    "<!DOCTYPE html><html><head><style>body{margin:0;background:transparent;font-family:'Courier New',monospace;color:#E5E5E5;}",
+    f".bar{{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#080808;border:1px solid {paleta['border']};border-radius:6px;padding:8px 12px;}}",
+    f".btn{{background:{paleta['bg_btn']};color:{paleta['bright']};border:1px solid {paleta['primary']};border-radius:5px;padding:6px 14px;font-family:'Courier New',monospace;font-weight:bold;cursor:pointer;}}",
+    f".btn:hover{{background:{paleta['primary']};color:#000;}}#st{{font-size:13px;color:{paleta['soft']};}}</style></head><body>",
+    f"<div class='bar'><div><button class='btn' onclick='dictar()'>🎙️ Hablar con Ultrón</button><span id='st'>&nbsp;Micrófono listo ({etq_voz})</span></div>",
+    "<button class='btn' onclick='leerUltimo()'>🔊 Repetir Voz</button></div><script>",
+    f"const textoAuto={json.dumps(texto_auto)};const ultimoTexto={json.dumps(ultimo_asist)};const audioAuto={json.dumps(audio_b64_auto)};const audioUlt={json.dumps(st.session_state.ultimo_audio_b64)};const perfilVoz={json.dumps(st.session_state.perfil_voz)};",
+    "let pl=null;function playMp3(b){if(!b)return false;try{if(pl)pl.pause();pl=new Audio('data:audio/mpeg;base64,'+b);pl.play().catch(()=>{});return true;}catch(e){return false;}}",
+    "function selVoz(){if(!('speechSynthesis' in window))return null;const vs=window.speechSynthesis.getVoices()||[];if(!vs.length)return null;",
+    "const m=['diego','jorge','pablo','raul','raúl','andres','andrés','carlos','mateo','enrique','alvaro','álvaro','male','david','daniel','george'];",
+    "const f=['helena','sabina','lucia','lucía','camila','sofia','sofía','paulina','monica','mónica','female','zira','mia'];",
+    "if(perfilVoz==='Voz 1 (Índice 0)')return vs[0]||null;if(perfilVoz==='Voz 2 (Índice 1)')return vs[1]||vs[0]||null;",
+    "const es=vs.filter(v=>(v.lang||'').toLowerCase().startsWith('es'));const p=es.length?es:vs;",
+    "return p.find(v=>m.some(x=>(v.name||'').toLowerCase().includes(x)))||p.find(v=>!f.some(x=>(v.name||'').toLowerCase().includes(x)))||p[0]||null;}",
+    "function leerNav(t){if(!t||!('speechSynthesis' in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=selVoz();if(v)u.voice=v;u.lang=(v&&v.lang)?v.lang:'es-CL';u.pitch=0.65;u.rate=0.94;window.speechSynthesis.speak(u);}",
+    "function leerUltimo(){if(audioUlt && playMp3(audioUlt))return;leerNav(ultimoTexto);}",
+    f"if(textoAuto){{if({json.dumps(usar_11)} && playMp3(audioAuto)){{}}else{{setTimeout(()=>leerNav(textoAuto),150);}}}}",
+    "function dictar(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const el=document.getElementById('st');if(!SR){el.textContent=' Sin soporte.';return;}const r=new SR();r.lang='es-CL';r.interimResults=false;el.textContent=' Escuchando...';r.onresult=(e)=>{const tr=e.results[0][0].transcript;el.textContent=' Capturado: '+tr;const cb=window.parent.document.querySelector('textarea[data-testid=\"stChatInputTextArea\"]');if(cb){const s=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;s.call(cb,tr);cb.dispatchEvent(new Event('input',{bubbles:true}));}};r.onerror=()=>{el.textContent=' Error de mic.';};r.start();}</script></body></html>"
+]
+components.html("\n".join(voice_lines), height=54)
+
+for msg in st.session_state.ultron_messages:
+    with st.chat_message(msg["role"], avatar="⚙️" if msg["role"] == "assistant" else "👤"):
+        st.markdown(f"{'[ULTRÓN] ' if msg['role'] == 'assistant' else ''}{msg['content']}")
+
+if st.session_state.sistema_bloqueado:
+    st.warning("🔒 NÚCLEO BLOQUEADO POR LA JEFA.")
+else:
+    pj = st.chat_input("Escribe tu orden o conversa con Ultrón...")
+    if pj:
+        st.session_state.ultron_messages.append({"role": "user", "content": pj})
+        st.session_state.ultron_messages.append({"role": "assistant", "content": generar_respuesta_ultron(pj, st.session_state.modulo_activo)})
+        st.rerun()
