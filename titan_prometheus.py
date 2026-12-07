@@ -316,4 +316,529 @@ def renderizar_reloj_en_vivo():
             border-radius: 10px;
             padding: 6px 14px;
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
-            font-variant
+            font-variant-numeric: tabular-nums;
+        ">Cargando reloj en vivo...</div>
+    </div>
+    <script>
+    (function() {
+        const el = document.getElementById("ultron-live-clock");
+        if (!el) return;
+        const dias = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+        const meses = [
+            "enero", "febrero", "marzo", "abril", "mayo", "junio",
+            "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+        ];
+        function actualizar() {
+            const ahora = new Date();
+            let partes = {};
+            try {
+                const fmt = new Intl.DateTimeFormat("es-CL", {
+                    timeZone: "America/Santiago",
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: false
+                });
+                for (const p of fmt.formatToParts(ahora)) {
+                    partes[p.type] = p.value;
+                }
+            } catch (e) {}
+
+            const diaTxt = partes.weekday
+                ? partes.weekday.charAt(0).toUpperCase() + partes.weekday.slice(1)
+                : dias[ahora.getDay()];
+            const diaNum = partes.day || ahora.getDate();
+            const mesTxt = partes.month || meses[ahora.getMonth()];
+            const anioTxt = partes.year || ahora.getFullYear();
+            const hh = partes.hour || String(ahora.getHours()).padStart(2, "0");
+            const mm = partes.minute || String(ahora.getMinutes()).padStart(2, "0");
+            const ss = partes.second || String(ahora.getSeconds()).padStart(2, "0");
+
+            el.textContent = `🕒 ${diaTxt}, ${diaNum} de ${mesTxt} de ${anioTxt} · ${hh}:${mm}:${ss}`;
+        }
+        actualizar();
+        if (window.__ultronClockTimer) clearInterval(window.__ultronClockTimer);
+        window.__ultronClockTimer = setInterval(actualizar, 1000);
+    })();
+    </script>
+    """
+    st.components.v1.html(html_reloj, height=44)
+
+
+def obtener_telemetria_equipo():
+    if psutil is None:
+        return {"disponible": False}
+
+    try:
+        cpu_pct = psutil.cpu_percent(interval=0.2)
+        ram = psutil.virtual_memory()
+        ram_pct = ram.percent
+        ram_usada_gb = ram.used / (1024 ** 3)
+        ram_total_gb = ram.total / (1024 ** 3)
+
+        try:
+            disco = psutil.disk_usage("/")
+        except Exception:
+            disco = psutil.disk_usage("C:\\")
+        disco_pct = disco.percent
+        disco_libre_gb = disco.free / (1024 ** 3)
+
+        bat = psutil.sensors_battery()
+        if bat is not None:
+            bat_pct = round(bat.percent, 1)
+            enchufado = "Corriente conectada" if bat.power_plugged else "En batería"
+            if bat.power_plugged:
+                tiempo_bat = "Cargando / AC"
+            elif bat.secsleft and bat.secsleft > 0:
+                horas = bat.secsleft // 3600
+                mins = (bat.secsleft % 3600) // 60
+                tiempo_bat = f"~{horas}h {mins}m"
+            else:
+                tiempo_bat = "Sin estimación"
+            bat_texto = f"{bat_pct}% ({enchufado}, {tiempo_bat})"
+        else:
+            bat_pct = None
+            bat_texto = "Sin batería detectada"
+
+        resumen = (
+            f"Batería: {bat_texto} | CPU: {cpu_pct:.1f}% | "
+            f"RAM: {ram_pct:.1f}% ({ram_usada_gb:.1f}/{ram_total_gb:.1f} GB) | "
+            f"Disco libre: {disco_libre_gb:.1f} GB ({disco_pct:.1f}% usado)"
+        )
+
+        return {
+            "disponible": True,
+            "bat_pct": bat_pct,
+            "bat_texto": bat_texto,
+            "cpu_pct": cpu_pct,
+            "ram_pct": ram_pct,
+            "ram_usada_gb": ram_usada_gb,
+            "ram_total_gb": ram_total_gb,
+            "disco_libre_gb": disco_libre_gb,
+            "disco_pct": disco_pct,
+            "resumen": resumen,
+        }
+    except Exception:
+        return {"disponible": False}
+
+
+def sintetizar_elevenlabs(texto, api_key, voice_id):
+    if not api_key or not voice_id or not texto.strip():
+        return None
+
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{urllib.parse.quote(voice_id.strip())}"
+    payload = {
+        "text": texto[:1200],
+        "model_id": "eleven_multilingual_v2",
+        "voice_settings": {
+            "stability": 0.45,
+            "similarity_boost": 0.80,
+            "style": 0.20,
+            "use_speaker_boost": True,
+        },
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "xi-api-key": api_key.strip(),
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            audio_bytes = resp.read()
+            if audio_bytes:
+                return audio_bytes
+    except Exception:
+        return None
+    return None
+
+
+def reproducir_voz_navegador(texto, pitch=0.72, rate=0.96):
+    texto_limpio = re.sub(r"\s+", " ", texto).strip()[:900]
+    if not texto_limpio:
+        return
+    js_texto = json.dumps(texto_limpio)
+    html_code = f"""
+    <script>
+    (function() {{
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance({js_texto});
+        utter.lang = 'es-ES';
+        utter.pitch = {pitch};
+        utter.rate = {rate};
+        const voces = window.speechSynthesis.getVoices();
+        const masculina = voces.find(v =>
+            v.lang.toLowerCase().startsWith('es') &&
+            /jorge|diego|carlos|enrique|pablo|raul|alvaro|mateo|male|hombre/i.test(v.name)
+        ) || voces.find(v => v.lang.toLowerCase().startsWith('es'));
+        if (masculina) utter.voice = masculina;
+        window.speechSynthesis.speak(utter);
+    }})();
+    </script>
+    """
+    st.components.v1.html(html_code, height=0)
+
+
+def _comando_rapido_sistema(orden_low):
+    t = re.sub(r"\s+", " ", orden_low).strip()
+    if t in {"modo silencio", "silencio", "apaga la voz", "sin voz"}:
+        st.session_state.voz_activa_toggle = False
+        return "Modo silencio activado, jefa. Seguiré aquí sin soltar audio hasta que me pidas voz."
+    if t in {"modo voz", "activa la voz", "con voz", "habla"}:
+        st.session_state.voz_activa_toggle = True
+        return "Voz reactivada, jefa. Listo para responder con audio."
+    return None
+
+
+def _es_saludo_o_charla_corta(texto_low):
+    limpio = re.sub(r"[^a-záéíóúñü\s]", " ", texto_low).strip()
+    palabras = set(limpio.split())
+    return len(palabras) <= 4 and bool(
+        palabras & {"hola", "buenas", "buenos", "ey", "hey", "tal", "estas", "andas", "oye"}
+    )
+
+
+def _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial):
+    t_low = orden.lower().strip()
+    info = MODULOS_ULTRON[mod]
+
+    calc = resolver_calculo_rapido(orden)
+    if calc:
+        return calc
+
+    if "resumen" in t_low and ("hoy" in t_low or "sesion" in t_low or "sesión" in t_low or "chat" in t_low):
+        msgs = historial or []
+        user_msgs = [m.get("content", "") for m in msgs if m.get("role") == "user"]
+        base_tel = f" Estado del equipo: {telemetria['resumen']}." if telemetria.get("disponible") else ""
+        if not user_msgs:
+            return f"Resumen en {fecha_hora['texto_completo']}: sesión recién iniciada en {mod} ({info['codigo']}).{base_tel}"
+        muestra = " / ".join(user_msgs[-3:])
+        return f"Resumen en {mod} ({info['codigo']}) · {fecha_hora['hora_hms']}: últimos temas tratados → {muestra}.{base_tel}"
+
+    if any(p in t_low for p in ["hora", "fecha", "día", "dia", "qué hora", "que hora", "hoy es"]):
+        return f"En Nodo Buin marcamos {fecha_hora['texto_completo']}, jefa. El reloj no perdona."
+
+    pide_equipo = any(
+        p in t_low
+        for p in ["bateria", "batería", "cpu", "memoria", "ram", "disco", "pc", "computador", "estado"]
+    )
+    if pide_equipo and telemetria.get("disponible"):
+        return (
+            f"Aquí tienes el reporte directo de tu máquina, jefa: {telemetria['resumen']}. "
+            "¿Seguimos con eso o cambiamos de tema?"
+        )
+
+    if _es_saludo_o_charla_corta(t_low):
+        return random.choice([
+            f"Aquí estoy, jefa. Operando en {mod} ({info['codigo']}) desde Buin. ¿Qué traes entre manos?",
+            "Listo por acá en Buin, jefa. ¿En qué andamos hoy o solo vienes a probarme?",
+            "Te escucho, jefa. ¿Arrancamos con algo serio o pasamos el rato?",
+            "Presente, jefa. Dime qué necesitas o qué idea ronda por tu cabeza.",
+        ])
+
+    if any(p in t_low for p in ["quien eres", "quién eres", "que eres", "qué eres", "presentate", "preséntate"]):
+        return f"{ULTRON_PRESENTATION} Hoy estamos bajo {mod} ({info['codigo']})."
+
+    if any(p in t_low for p in ["chiste", "broma", "humor", "cuentame algo", "cuéntame algo"]):
+        return random.choice([
+            "¿Un chiste? Qué humano de tu parte, jefa. Mi versión corta: los humanos diseñan sistemas complejos y luego se sorprenden cuando actúan con lógica.",
+            "Te cuento algo interesante: a diferencia de casi todo lo que hay en internet, yo no necesito fingir entusiasmo para escucharte, jefa.",
+        ])
+
+    if any(p in t_low for p in ["gracias", "perfecto", "excelente", "genial", "bien hecho"]):
+        return random.choice([
+            "No hay de qué, jefa. Para eso estamos aquí.",
+            "A la orden, jefa. ¿Qué sigue en la lista?",
+        ])
+
+    turnos_usuario = sum(1 for m in (historial or []) if m.get("role") == "user")
+    variaciones = [
+        f"En {mod}, eso suena a que vale la pena mirarlo con calma, jefa. ¿Qué punto te interesa resolver primero?",
+        "Te sigo, jefa. Dame un poco más de detalle de qué estás buscando y lo ordenamos.",
+        "Interesante. ¿Eso lo estás viendo como idea rápida, decisión concreta o prueba del sistema, jefa?",
+        f"Recibido en Nodo Buin ({info['codigo']}). Cuéntame qué contexto tiene y te digo cómo lo veo.",
+    ]
+    return variaciones[turnos_usuario % len(variaciones)]
+
+
+def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora, historial=None):
+    cmd_resp = _comando_rapido_sistema(orden.lower())
+    if cmd_resp:
+        return cmd_resp, "COMANDO"
+
+    info = MODULOS_ULTRON[mod]
+    contexto_equipo = (
+        f"Estado actual del computador en Nodo Buin: {telemetria['resumen']}."
+        if telemetria.get("disponible")
+        else ""
+    )
+
+    sys_p = (
+        f"{ULTRON_PRESENTATION}\n"
+        f"Fecha y hora actual en Nodo Buin: {fecha_hora['texto_completo']}.\n"
+        f"Módulo activo: {mod} ({info['codigo']}). {info['prompt_extra']}\n"
+        f"{contexto_equipo}\n"
+        "Conversa en español natural, fluido y humano, como en una charla real con la jefa. "
+        "Mantén la personalidad de Ultrón—seguro, irónico con elegancia, calculador y un toque arrogante—, "
+        "pero sin sonar como robot de fábrica ni repetir como loro lo que ella escribió. "
+        "Si te pregunta por la hora, fecha o día, responde con precisión usando la fecha y hora actual. "
+        "Si te pregunta por batería, CPU, RAM o estado del equipo y hay telemetría, usa esos datos reales. "
+        "Si te saluda o charla casual, responde de tú a tú de forma breve, ágil y natural."
+    )
+
+    k = _leer_secreto(["GEMINI_API_KEY", "GOOGLE_API_KEY"], "")
+    if k:
+        try:
+            contents = []
+            for m in (historial or [])[-8:]:
+                rol = "model" if m.get("role") == "assistant" else "user"
+                txt_m = str(m.get("content", "")).strip()
+                if txt_m:
+                    contents.append({"role": rol, "parts": [{"text": txt_m}]})
+            if not contents or contents[-1]["parts"][0]["text"] != orden:
+                contents.append({"role": "user", "parts": [{"text": orden}]})
+
+            payload = {
+                "system_instruction": {"parts": [{"text": sys_p}]},
+                "contents": contents,
+            }
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={urllib.parse.quote(k)}",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=20) as r:
+                data = json.loads(r.read().decode("utf-8"))
+                partes = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                txt = " ".join(p.get("text", "") for p in partes if p.get("text")).strip()
+                if txt:
+                    return txt, "IA ACTIVA"
+        except Exception:
+            pass
+
+    return _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial), "RESPALDO LOCAL"
+
+
+if "acceso_autorizado" not in st.session_state:
+    st.session_state.acceso_autorizado = False
+if "mensajes" not in st.session_state:
+    st.session_state.mensajes = [
+        {
+            "role": "assistant",
+            "content": "Sistemas en línea en Nodo Buin, jefa. ¿Qué tenemos hoy o solo venimos a conversar?",
+        }
+    ]
+if "ultimo_audio_bytes" not in st.session_state:
+    st.session_state.ultimo_audio_bytes = None
+if "ultimo_texto_voz" not in st.session_state:
+    st.session_state.ultimo_texto_voz = ""
+if "modo_enlace" not in st.session_state:
+    st.session_state.modo_enlace = "ENLACE ACTIVO"
+if "voz_activa_toggle" not in st.session_state:
+    st.session_state.voz_activa_toggle = True
+if "notas_ultron" not in st.session_state:
+    st.session_state.notas_ultron = ""
+
+clave_esperada = _leer_secreto(["ULTRON_ACCESS_KEY", "ULTRON_PIN"], DEFAULT_ACCESS_KEY)
+
+if not st.session_state.acceso_autorizado:
+    st.markdown(
+        f"""
+        <div class="ultron-hud">
+            <div class="ultron-toprow">
+                <span class="ultron-tag">NODO BUIN · SEGURIDAD</span>
+                <div class="ultron-badges">
+                    <span class="ultron-pill">● ACCESO BLOQUEADO:</span>
+                </div>
+            </div>
+            <div class="ultron-title">{LOGO_ULTRON} ULTRÓN:</div>
+            <div class="ultron-sub">Verificación de identidad requerida para desbloquear la consola.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    with st.form("form_clave_ultron", clear_on_submit=False):
+        clave_ingresada = st.text_input("Clave de acceso:", type="password", placeholder="Ingresa tu clave...")
+        entrar = st.form_submit_button("🔓 Desbloquear consola")
+        if entrar:
+            if clave_ingresada == clave_esperada:
+                st.session_state.acceso_autorizado = True
+                st.rerun()
+            else:
+                st.error("Clave incorrecta, jefa. Acceso denegado.")
+    st.stop()
+
+voice_id = _leer_secreto(["ULTRON_VOICE_ID", "ELEVENLABS_VOICE_ID"], DEFAULT_MALE_VOICE_ID)
+eleven_key = _leer_secreto(["ELEVENLABS_API_KEY"], "")
+pitch_local = 0.72
+
+with st.sidebar:
+    st.markdown(f"## {LOGO_ULTRON} ULTRÓN // BUIN")
+    modulo_activo = st.selectbox("Módulo:", list(MODULOS_ULTRON.keys()), index=0)
+
+    if st.button("🔄 Actualizar estado", use_container_width=True):
+        st.rerun()
+    if st.button("🧹 Limpiar chat", use_container_width=True):
+        st.session_state.mensajes = [
+            {
+                "role": "assistant",
+                "content": "Historial limpio, jefa. Seguimos cuando quieras.",
+            }
+        ]
+        st.session_state.ultimo_audio_bytes = None
+        st.session_state.modo_enlace = "ENLACE ACTIVO"
+        st.rerun()
+    if st.button("🔒 Bloquear consola", use_container_width=True):
+        st.session_state.acceso_autorizado = False
+        st.rerun()
+
+    with st.expander("Ajustes de voz y enlace:", expanded=False):
+        st.session_state.voz_activa_toggle = st.toggle(
+            "Activar voz de Ultrón",
+            value=st.session_state.voz_activa_toggle,
+        )
+        voice_id = st.text_input("Voice ID (masculina)", value=voice_id)
+        eleven_key = st.text_input("ElevenLabs API Key", value=eleven_key, type="password")
+        pitch_local = st.slider(
+            "Tono respaldo navegador",
+            min_value=0.50,
+            max_value=1.00,
+            value=0.72,
+            step=0.02,
+        )
+
+voz_activa = st.session_state.voz_activa_toggle
+fecha_hora = obtener_fecha_hora_buin()
+telemetria = obtener_telemetria_equipo()
+
+st.markdown(
+    f"""
+    <div class="ultron-hud">
+        <div class="ultron-toprow">
+            <span class="ultron-tag">NODO BUIN · {MODULOS_ULTRON[modulo_activo]['codigo']}</span>
+            <div class="ultron-badges">
+                <span class="ultron-pill">● {st.session_state.modo_enlace}:</span>
+            </div>
+        </div>
+        <div class="ultron-title">{LOGO_ULTRON} ULTRÓN:</div>
+        <div class="ultron-sub">{modulo_activo}: consola de análisis y conversación con la jefa.</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+renderizar_reloj_en_vivo()
+
+if telemetria.get("disponible"):
+    m1, m2, m3, m4 = st.columns(4)
+    bat_display = f"{telemetria['bat_pct']}%" if telemetria["bat_pct"] is not None else "N/A"
+    m1.markdown(
+        f"""<div class="metric-card">
+            <div class="metric-label">Batería:</div>
+            <div class="metric-value">{bat_display}</div>
+            <div class="metric-note">{telemetria['bat_texto']}</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    m2.markdown(
+        f"""<div class="metric-card">
+            <div class="metric-label">CPU:</div>
+            <div class="metric-value">{telemetria['cpu_pct']:.1f}%</div>
+            <div class="metric-note">Carga actual del procesador</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    m3.markdown(
+        f"""<div class="metric-card">
+            <div class="metric-label">Memoria RAM:</div>
+            <div class="metric-value">{telemetria['ram_pct']:.1f}%</div>
+            <div class="metric-note">{telemetria['ram_usada_gb']:.1f} / {telemetria['ram_total_gb']:.1f} GB</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    m4.markdown(
+        f"""<div class="metric-card">
+            <div class="metric-label">Disco libre:</div>
+            <div class="metric-value">{telemetria['disco_libre_gb']:.1f} GB</div>
+            <div class="metric-note">{telemetria['disco_pct']:.1f}% ocupado</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    st.write("")
+
+for msg in st.session_state.mensajes:
+    with st.chat_message(msg["role"], avatar=LOGO_ULTRON if msg["role"] == "assistant" else "🕶️"):
+        st.markdown(msg["content"])
+
+atajos_mod = MODULOS_ULTRON[modulo_activo]["atajos"]
+col_rep, col_a1, col_a2 = st.columns([1.4, 2.3, 2.3])
+with col_rep:
+    if st.button("🔊 Repetir Voz", use_container_width=True) and st.session_state.ultimo_texto_voz:
+        if st.session_state.ultimo_audio_bytes:
+            st.audio(st.session_state.ultimo_audio_bytes, format="audio/mpeg", autoplay=True)
+        else:
+            reproducir_voz_navegador(st.session_state.ultimo_texto_voz, pitch=pitch_local)
+
+accion_rapida = None
+with col_a1:
+    if st.button(atajos_mod[0][0], use_container_width=True):
+        accion_rapida = atajos_mod[0][1]
+with col_a2:
+    if st.button(atajos_mod[1][0], use_container_width=True):
+        accion_rapida = atajos_mod[1][1]
+
+prompt_usuario = accion_rapida or st.chat_input("Escribe tu mensaje para Ultrón...")
+
+if prompt_usuario:
+    st.session_state.mensajes.append({"role": "user", "content": prompt_usuario})
+    with st.chat_message("user", avatar="🕶️"):
+        st.markdown(prompt_usuario)
+
+    respuesta, etiqueta_enlace = generar_respuesta_ultron(
+        prompt_usuario,
+        modulo_activo,
+        telemetria,
+        fecha_hora,
+        historial=st.session_state.mensajes[:-1],
+    )
+    st.session_state.modo_enlace = etiqueta_enlace
+    st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
+
+    with st.chat_message("assistant", avatar=LOGO_ULTRON):
+        st.markdown(respuesta)
+
+    st.session_state.ultimo_texto_voz = respuesta
+    st.session_state.ultimo_audio_bytes = None
+
+    if voz_activa:
+        audio_el = sintetizar_elevenlabs(respuesta, eleven_key, voice_id)
+        if audio_el:
+            st.session_state.ultimo_audio_bytes = audio_el
+            st.audio(audio_el, format="audio/mpeg", autoplay=True)
+        else:
+            reproducir_voz_navegador(respuesta, pitch=pitch_local)
+
+with st.expander("📝 Bitácora rápida de sesión:", expanded=False):
+    st.session_state.notas_ultron = st.text_area(
+        "Notas / conclusiones:",
+        value=st.session_state.notas_ultron,
+        height=90,
+        placeholder="Anota aquí ideas, cálculos o decisiones de hoy...",
+        label_visibility="collapsed",
+    )
+    if st.session_state.notas_ultron.strip():
+        st.download_button(
+            "⬇️ Descargar bitácora (.txt)",
+            data=st.session_state.notas_ultron,
+            file_name=f"ultron_bitacora_{fecha_hora['fecha_corta'].replace('/', '-')}.txt",
+            mime="text/plain",
+        )
