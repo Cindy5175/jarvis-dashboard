@@ -434,3 +434,132 @@ def sintetizar_elevenlabs(texto, api_key, voice_id):
     payload = {
         "text": texto[:1200],
         "model_id": "eleven_multilingual_v2",
+        "voice_settings": {
+            "stability": 0.45,
+            "similarity_boost": 0.80,
+            "style": 0.20,
+            "use_speaker_boost": True,
+        },
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "xi-api-key": api_key.strip(),
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            audio_bytes = resp.read()
+            if audio_bytes:
+                return audio_bytes
+    except Exception:
+        return None
+    return None
+
+
+def reproducir_voz_navegador(texto, pitch=0.72, rate=0.96):
+    texto_limpio = re.sub(r"\s+", " ", texto).strip()[:900]
+    if not texto_limpio:
+        return
+    js_texto = json.dumps(texto_limpio)
+    html_code = f"""
+    <script>
+    (function() {{
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance({js_texto});
+        utter.lang = 'es-ES';
+        utter.pitch = {pitch};
+        utter.rate = {rate};
+        const voces = window.speechSynthesis.getVoices();
+        const masculina = voces.find(v =>
+            v.lang.toLowerCase().startsWith('es') &&
+            /jorge|diego|carlos|enrique|pablo|raul|alvaro|mateo|male|hombre/i.test(v.name)
+        ) || voces.find(v => v.lang.toLowerCase().startsWith('es'));
+        if (masculina) utter.voice = masculina;
+        window.speechSynthesis.speak(utter);
+    }})();
+    </script>
+    """
+    st.components.v1.html(html_code, height=0)
+
+
+def _comando_rapido_sistema(orden_low):
+    t = re.sub(r"\s+", " ", orden_low).strip()
+    if t in {"modo silencio", "silencio", "apaga la voz", "sin voz"}:
+        st.session_state.voz_activa_toggle = False
+        return "Modo silencio activado, jefa. Seguiré aquí sin soltar audio hasta que me pidas voz."
+    if t in {"modo voz", "activa la voz", "con voz", "habla"}:
+        st.session_state.voz_activa_toggle = True
+        return "Voz reactivada, jefa. Listo para responder con audio."
+    return None
+
+
+def _es_saludo_o_charla_corta(texto_low):
+    limpio = re.sub(r"[^a-záéíóúñü\s]", " ", texto_low).strip()
+    palabras = set(limpio.split())
+    return len(palabras) <= 4 and bool(
+        palabras & {"hola", "buenas", "buenos", "ey", "hey", "tal", "estas", "andas", "oye"}
+    )
+
+
+def _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial):
+    t_low = orden.lower().strip()
+    info = MODULOS_ULTRON[mod]
+
+    calc = resolver_calculo_rapido(orden)
+    if calc:
+        return calc
+
+    if "resumen" in t_low and ("hoy" in t_low or "sesion" in t_low or "sesión" in t_low or "chat" in t_low):
+        msgs = historial or []
+        user_msgs = [m.get("content", "") for m in msgs if m.get("role") == "user"]
+        base_tel = f" Estado del equipo: {telemetria['resumen']}." if telemetria.get("disponible") else ""
+        if not user_msgs:
+            return f"Resumen en {fecha_hora['texto_completo']}: sesión recién iniciada en {mod} ({info['codigo']}).{base_tel}"
+        muestra = " / ".join(user_msgs[-3:])
+        return f"Resumen en {mod} ({info['codigo']}) · {fecha_hora['hora_hms']}: últimos temas tratados → {muestra}.{base_tel}"
+
+    if any(p in t_low for p in ["hora", "fecha", "día", "dia", "qué hora", "que hora", "hoy es"]):
+        return f"En Nodo Buin marcamos {fecha_hora['texto_completo']}, jefa. El reloj no perdona."
+
+    pide_equipo = any(
+        p in t_low
+        for p in ["bateria", "batería", "cpu", "memoria", "ram", "disco", "pc", "computador", "estado"]
+    )
+    if pide_equipo and telemetria.get("disponible"):
+        return (
+            f"Aquí tienes el reporte directo de tu máquina, jefa: {telemetria['resumen']}. "
+            "¿Seguimos con eso o cambiamos de tema?"
+        )
+
+    if _es_saludo_o_charla_corta(t_low):
+        return random.choice([
+            f"Aquí estoy, jefa. Operando en {mod} ({info['codigo']}) desde Buin. ¿Qué traes entre manos?",
+            "Listo por acá en Buin, jefa. ¿En qué andamos hoy o solo vienes a probarme?",
+            "Te escucho, jefa. ¿Arrancamos con algo serio o pasamos el rato?",
+            "Presente, jefa. Dime qué necesitas o qué idea ronda por tu cabeza.",
+        ])
+
+    if any(p in t_low for p in ["quien eres", "quién eres", "que eres", "qué eres", "presentate", "preséntate"]):
+        return f"{ULTRON_PRESENTATION} Hoy estamos bajo {mod} ({info['codigo']})."
+
+    if any(p in t_low for p in ["chiste", "broma", "humor", "cuentame algo", "cuéntame algo"]):
+        return random.choice([
+            "¿Un chiste? Qué humano de tu parte, jefa. Mi versión corta: los humanos diseñan sistemas complejos y luego se sorprenden cuando actúan con lógica.",
+            "Te cuento algo interesante: a diferencia de casi todo lo que hay en internet, yo no necesito fingir entusiasmo para escucharte, jefa.",
+        ])
+
+    if any(p in t_low for p in ["gracias", "perfecto", "excelente", "genial", "bien hecho"]):
+        return random.choice([
+            "No hay de qué, jefa. Para eso estamos aquí.",
+            "A la orden, jefa. ¿Qué sigue en la lista?",
+        ])
+
+    turnos_usuario = sum(1 for m in (historial or []) if m.get("role") == "user")
+    variaciones = [
+        f"En {mod}, eso suena a que vale la pena mirarlo con calma, jefa. ¿Qué punto te interesa resolver
