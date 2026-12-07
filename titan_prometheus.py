@@ -109,7 +109,7 @@ def herramienta_ingenieria(v, ima, cap, ef):
 def herramienta_biotech(c1, v1, c2):
     v2 = (c1 * v1) / c2 if c2 > 0 else 0.0
     return {"v2_ml": round(v2, 3), "solvente_ml": round(max(0.0, v2 - v1), 3), "factor": round(c1 / c2, 2) if c2 > 0 else 0.0}
-with st.sidebar:
+    with st.sidebar:
     st.markdown('<div class="ultron-emblem"><div class="ultron-emblem-inner"></div></div><div class="sidebar-node-title">⚡ NODO BUIN // ULTRÓN</div>', unsafe_allow_html=True)
     st.markdown('<div class="sidebar-section-label">🛡️ Arsenal de Módulos</div>', unsafe_allow_html=True)
     st.session_state.modulo_activo = st.radio("Módulo:", list(MODULOS_ULTRON.keys()), index=list(MODULOS_ULTRON.keys()).index(st.session_state.modulo_activo), label_visibility="collapsed")
