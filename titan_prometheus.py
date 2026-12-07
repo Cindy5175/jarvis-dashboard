@@ -53,63 +53,108 @@ st.markdown(
     """
     <style>
     .stApp {
-        background: radial-gradient(circle at top, #1f0709 0%, #0b0b0f 48%, #060608 100%);
-        color: #f4f4f6;
+        background:
+            radial-gradient(circle at 18% 8%, rgba(255, 42, 52, 0.16) 0%, transparent 42%),
+            radial-gradient(circle at 85% 15%, rgba(160, 18, 28, 0.12) 0%, transparent 45%),
+            linear-gradient(180deg, #0b090c 0%, #07070a 55%, #050507 100%);
+        color: #f5f5f8;
     }
     [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #140608 0%, #0d0d12 100%);
-        border-right: 1px solid rgba(255, 59, 48, 0.28);
+        background: linear-gradient(180deg, #120709 0%, #0a0a0e 100%);
+        border-right: 1px solid rgba(255, 59, 68, 0.24);
     }
     .ultron-hud {
-        background: rgba(18, 12, 15, 0.85);
-        border: 1px solid rgba(255, 59, 48, 0.35);
-        border-left: 4px solid #ff2e36;
-        border-radius: 12px;
-        padding: 16px 20px;
-        margin-bottom: 14px;
-        box-shadow: 0 0 24px rgba(255, 46, 54, 0.08);
+        position: relative;
+        background: linear-gradient(135deg, rgba(26, 11, 15, 0.92) 0%, rgba(14, 12, 18, 0.92) 100%);
+        border: 1px solid rgba(255, 64, 72, 0.34);
+        border-left: 4px solid #ff2e38;
+        border-radius: 14px;
+        padding: 18px 22px;
+        margin-bottom: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(255, 46, 56, 0.06);
+    }
+    .ultron-toprow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 6px;
     }
     .ultron-tag {
-        font-size: 0.75rem;
-        letter-spacing: 0.14em;
+        font-size: 0.74rem;
+        letter-spacing: 0.15em;
         text-transform: uppercase;
-        color: #ff5c62;
+        color: #ff636a;
         font-weight: 700;
-        margin-bottom: 4px;
+    }
+    .ultron-pill {
+        font-size: 0.72rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #ffd0d2;
+        background: rgba(255, 46, 56, 0.16);
+        border: 1px solid rgba(255, 77, 85, 0.4);
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-weight: 600;
     }
     .ultron-title {
-        font-size: 1.65rem;
+        font-size: 1.75rem;
         font-weight: 800;
         color: #ffffff;
+        letter-spacing: 0.03em;
         margin: 0;
+        line-height: 1.15;
     }
     .ultron-sub {
-        font-size: 0.9rem;
-        color: #b8b8c4;
-        margin-top: 4px;
+        font-size: 0.92rem;
+        color: #c2c2d0;
+        margin-top: 6px;
     }
     .metric-card {
-        background: rgba(20, 14, 17, 0.82);
-        border: 1px solid rgba(255, 59, 48, 0.25);
-        border-radius: 10px;
-        padding: 12px 14px;
+        background: linear-gradient(180deg, rgba(22, 13, 17, 0.88) 0%, rgba(12, 12, 17, 0.88) 100%);
+        border: 1px solid rgba(255, 59, 68, 0.24);
+        border-radius: 12px;
+        padding: 13px 15px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
     }
     .metric-label {
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: #b0b0be;
+        letter-spacing: 0.1em;
+        color: #b4b4c4;
+        font-weight: 600;
     }
     .metric-value {
-        font-size: 1.35rem;
-        font-weight: 700;
-        color: #ff6368;
-        margin-top: 2px;
+        font-size: 1.38rem;
+        font-weight: 800;
+        color: #ff6b72;
+        margin-top: 3px;
     }
     .metric-note {
         font-size: 0.78rem;
-        color: #8f8f9e;
-        margin-top: 2px;
+        color: #9393a4;
+        margin-top: 3px;
+    }
+    [data-testid="stChatMessage"] {
+        background: rgba(17, 15, 21, 0.76);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 12px;
+        padding: 10px 14px;
+        margin-bottom: 8px;
+    }
+    .stButton > button {
+        background: linear-gradient(180deg, rgba(44, 14, 19, 0.92) 0%, rgba(24, 10, 14, 0.92) 100%);
+        color: #f6f6fa;
+        border: 1px solid rgba(255, 64, 72, 0.38);
+        border-radius: 10px;
+        font-weight: 600;
+        transition: all 0.18s ease;
+    }
+    .stButton > button:hover {
+        border-color: #ff4852;
+        box-shadow: 0 0 14px rgba(255, 46, 56, 0.22);
     }
     </style>
     """,
@@ -333,32 +378,15 @@ if "ultimo_audio_bytes" not in st.session_state:
 if "ultimo_texto_voz" not in st.session_state:
     st.session_state.ultimo_texto_voz = ""
 
+voice_id = _leer_secreto(["ELEVENLABS_VOICE_ID"], DEFAULT_MALE_VOICE_ID)
+eleven_key = _leer_secreto(["ELEVENLABS_API_KEY"], "")
+voz_activa = True
+pitch_local = 0.72
+
 with st.sidebar:
-    st.markdown("## ⚙️ ULTRÓN // NODO BUIN")
-    modulo_activo = st.selectbox("Módulo activo", list(MODULOS_ULTRON.keys()), index=0)
-    st.caption(f"Código activo: `{MODULOS_ULTRON[modulo_activo]['codigo']}`")
+    st.markdown("## ⚙️ ULTRÓN // BUIN")
+    modulo_activo = st.selectbox("Módulo", list(MODULOS_ULTRON.keys()), index=0)
 
-    st.divider()
-    st.markdown("### 🎙️ Voz")
-    voz_activa = st.toggle("Activar voz de Ultrón", value=True)
-    voice_id = st.text_input(
-        "ElevenLabs Voice ID (masculina)",
-        value=_leer_secreto(["ELEVENLABS_VOICE_ID"], DEFAULT_MALE_VOICE_ID),
-    )
-    eleven_key = st.text_input(
-        "ElevenLabs API Key (opcional)",
-        value=_leer_secreto(["ELEVENLABS_API_KEY"], ""),
-        type="password",
-    )
-    pitch_local = st.slider(
-        "Tono respaldo navegador (grave)",
-        min_value=0.50,
-        max_value=1.00,
-        value=0.72,
-        step=0.02,
-    )
-
-    st.divider()
     if st.button("🔄 Actualizar estado", use_container_width=True):
         st.rerun()
     if st.button("🧹 Limpiar chat", use_container_width=True):
@@ -371,14 +399,29 @@ with st.sidebar:
         st.session_state.ultimo_audio_bytes = None
         st.rerun()
 
+    with st.expander("Ajustes de voz y enlace", expanded=False):
+        voz_activa = st.toggle("Activar voz de Ultrón", value=True)
+        voice_id = st.text_input("Voice ID (masculina)", value=voice_id)
+        eleven_key = st.text_input("ElevenLabs API Key", value=eleven_key, type="password")
+        pitch_local = st.slider(
+            "Tono respaldo navegador",
+            min_value=0.50,
+            max_value=1.00,
+            value=0.72,
+            step=0.02,
+        )
+
 telemetria = obtener_telemetria_equipo()
 
 st.markdown(
     f"""
     <div class="ultron-hud">
-        <div class="ultron-tag">NODO BUIN // {MODULOS_ULTRON[modulo_activo]['codigo']} — {modulo_activo.upper()}</div>
+        <div class="ultron-toprow">
+            <span class="ultron-tag">NODO BUIN · {MODULOS_ULTRON[modulo_activo]['codigo']}</span>
+            <span class="ultron-pill">● ENLACE ACTIVO</span>
+        </div>
         <div class="ultron-title">⚙️ ULTRÓN</div>
-        <div class="ultron-sub">Consola de análisis y conversación · Enlace activo con la jefa</div>
+        <div class="ultron-sub">{modulo_activo} · Consola de análisis y conversación con la jefa</div>
     </div>
     """,
     unsafe_allow_html=True,
