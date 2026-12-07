@@ -49,6 +49,73 @@ MODULOS_ULTRON = {
 
 DEFAULT_MALE_VOICE_ID = "pNInz6obpgDQGcFmaJgB"
 
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background: radial-gradient(circle at top, #1f0709 0%, #0b0b0f 48%, #060608 100%);
+        color: #f4f4f6;
+    }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #140608 0%, #0d0d12 100%);
+        border-right: 1px solid rgba(255, 59, 48, 0.28);
+    }
+    .ultron-hud {
+        background: rgba(18, 12, 15, 0.85);
+        border: 1px solid rgba(255, 59, 48, 0.35);
+        border-left: 4px solid #ff2e36;
+        border-radius: 12px;
+        padding: 16px 20px;
+        margin-bottom: 14px;
+        box-shadow: 0 0 24px rgba(255, 46, 54, 0.08);
+    }
+    .ultron-tag {
+        font-size: 0.75rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #ff5c62;
+        font-weight: 700;
+        margin-bottom: 4px;
+    }
+    .ultron-title {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #ffffff;
+        margin: 0;
+    }
+    .ultron-sub {
+        font-size: 0.9rem;
+        color: #b8b8c4;
+        margin-top: 4px;
+    }
+    .metric-card {
+        background: rgba(20, 14, 17, 0.82);
+        border: 1px solid rgba(255, 59, 48, 0.25);
+        border-radius: 10px;
+        padding: 12px 14px;
+    }
+    .metric-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #b0b0be;
+    }
+    .metric-value {
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: #ff6368;
+        margin-top: 2px;
+    }
+    .metric-note {
+        font-size: 0.78rem;
+        color: #8f8f9e;
+        margin-top: 2px;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 
 def _leer_secreto(claves, por_defecto=""):
     for clave in claves:
@@ -65,13 +132,10 @@ def _leer_secreto(claves, por_defecto=""):
 
 def obtener_telemetria_equipo():
     if psutil is None:
-        return {
-            "disponible": False,
-            "resumen": "psutil no disponible en este entorno.",
-        }
+        return {"disponible": False}
 
     try:
-        cpu_pct = psutil.cpu_percent(interval=0.25)
+        cpu_pct = psutil.cpu_percent(interval=0.2)
         ram = psutil.virtual_memory()
         ram_pct = ram.percent
         ram_usada_gb = ram.used / (1024 ** 3)
@@ -87,18 +151,19 @@ def obtener_telemetria_equipo():
         bat = psutil.sensors_battery()
         if bat is not None:
             bat_pct = round(bat.percent, 1)
-            enchufado = "Conectado a corriente" if bat.power_plugged else "En batería"
+            enchufado = "Corriente conectada" if bat.power_plugged else "En batería"
             if bat.power_plugged:
-                tiempo_bat = "Cargando / corriente"
+                tiempo_bat = "Cargando / AC"
             elif bat.secsleft and bat.secsleft > 0:
                 horas = bat.secsleft // 3600
                 mins = (bat.secsleft % 3600) // 60
-                tiempo_bat = f"~{horas}h {mins}m restantes"
+                tiempo_bat = f"~{horas}h {mins}m"
             else:
-                tiempo_bat = "Tiempo estimado no disponible"
+                tiempo_bat = "Sin estimación"
             bat_texto = f"{bat_pct}% ({enchufado}, {tiempo_bat})"
         else:
-            bat_texto = "Sin batería detectada (PC de escritorio o sensor no expuesto)"
+            bat_pct = None
+            bat_texto = "Sin batería detectada"
 
         resumen = (
             f"Batería: {bat_texto} | CPU: {cpu_pct:.1f}% | "
@@ -108,6 +173,7 @@ def obtener_telemetria_equipo():
 
         return {
             "disponible": True,
+            "bat_pct": bat_pct,
             "bat_texto": bat_texto,
             "cpu_pct": cpu_pct,
             "ram_pct": ram_pct,
@@ -117,11 +183,8 @@ def obtener_telemetria_equipo():
             "disco_pct": disco_pct,
             "resumen": resumen,
         }
-    except Exception as e:
-        return {
-            "disponible": False,
-            "resumen": f"No se pudo leer la telemetría del equipo ({e}).",
-        }
+    except Exception:
+        return {"disponible": False}
 
 
 def sintetizar_elevenlabs(texto, api_key, voice_id):
@@ -197,7 +260,7 @@ def generar_respuesta_ultron(orden, mod, telemetria):
     contexto_equipo = (
         f"Estado actual del computador en Nodo Buin: {telemetria['resumen']}."
         if telemetria.get("disponible")
-        else "Telemetría local no disponible en este momento."
+        else ""
     )
 
     sys_p = (
@@ -207,7 +270,7 @@ def generar_respuesta_ultron(orden, mod, telemetria):
         "Conversa en español natural, fluido y humano, como en una charla real con la jefa. "
         "Mantén la personalidad de Ultrón—seguro, irónico con elegancia, calculador y un toque arrogante—, "
         "pero sin sonar como robot de fábrica ni repetir como loro lo que ella escribió. "
-        "Si te pregunta por batería, CPU, RAM o estado del equipo, usa los datos reales de telemetría. "
+        "Si te pregunta por batería, CPU, RAM o estado del equipo y hay telemetría, usa esos datos reales. "
         "Si te saluda o charla casual, responde de tú a tú de forma breve, ágil y natural."
     )
 
@@ -234,11 +297,14 @@ def generar_respuesta_ultron(orden, mod, telemetria):
         except Exception:
             pass
 
-    pide_equipo = any(p in orden.lower() for p in ["bateria", "batería", "cpu", "memoria", "ram", "disco", "pc", "computador"])
+    pide_equipo = any(
+        p in orden.lower()
+        for p in ["bateria", "batería", "cpu", "memoria", "ram", "disco", "pc", "computador"]
+    )
     if pide_equipo and telemetria.get("disponible"):
         return (
             f"Aquí tienes el reporte directo de tu máquina, jefa: {telemetria['resumen']}. "
-            "¿Te preocupa algún consumo o seguimos con lo que traías en mente?"
+            "¿Seguimos con eso o cambiamos de tema?"
         )
 
     if es_saludo:
@@ -270,6 +336,7 @@ if "ultimo_texto_voz" not in st.session_state:
 with st.sidebar:
     st.markdown("## ⚙️ ULTRÓN // NODO BUIN")
     modulo_activo = st.selectbox("Módulo activo", list(MODULOS_ULTRON.keys()), index=0)
+    st.caption(f"Código activo: `{MODULOS_ULTRON[modulo_activo]['codigo']}`")
 
     st.divider()
     st.markdown("### 🎙️ Voz")
@@ -283,10 +350,16 @@ with st.sidebar:
         value=_leer_secreto(["ELEVENLABS_API_KEY"], ""),
         type="password",
     )
-    pitch_local = st.slider("Tono respaldo navegador (grave)", min_value=0.50, max_value=1.00, value=0.72, step=0.02)
+    pitch_local = st.slider(
+        "Tono respaldo navegador (grave)",
+        min_value=0.50,
+        max_value=1.00,
+        value=0.72,
+        step=0.02,
+    )
 
     st.divider()
-    if st.button("🔄 Actualizar estado del equipo", use_container_width=True):
+    if st.button("🔄 Actualizar estado", use_container_width=True):
         st.rerun()
     if st.button("🧹 Limpiar chat", use_container_width=True):
         st.session_state.mensajes = [
@@ -300,25 +373,59 @@ with st.sidebar:
 
 telemetria = obtener_telemetria_equipo()
 
-st.title("⚙️ ULTRÓN — Consola Nodo Buin")
+st.markdown(
+    f"""
+    <div class="ultron-hud">
+        <div class="ultron-tag">NODO BUIN // {MODULOS_ULTRON[modulo_activo]['codigo']} — {modulo_activo.upper()}</div>
+        <div class="ultron-title">⚙️ ULTRÓN</div>
+        <div class="ultron-sub">Consola de análisis y conversación · Enlace activo con la jefa</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 if telemetria.get("disponible"):
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Batería", f"{telemetria['bat_pct']}%")
-    c2.metric("CPU", f"{telemetria['cpu_pct']:.1f}%")
-    c3.metric("Memoria RAM", f"{telemetria['ram_pct']:.1f}%")
-    c4.metric("Disco libre", f"{telemetria['disco_libre_gb']:.1f} GB")
-    st.caption(f"Estado de energía: {telemetria['bat_texto']}")
-else:
-    st.caption(telemetria.get("resumen", "Telemetría no disponible."))
-
-st.divider()
+    m1, m2, m3, m4 = st.columns(4)
+    bat_display = f"{telemetria['bat_pct']}%" if telemetria["bat_pct"] is not None else "N/A"
+    m1.markdown(
+        f"""<div class="metric-card">
+            <div class="metric-label">Batería</div>
+            <div class="metric-value">{bat_display}</div>
+            <div class="metric-note">{telemetria['bat_texto']}</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    m2.markdown(
+        f"""<div class="metric-card">
+            <div class="metric-label">CPU</div>
+            <div class="metric-value">{telemetria['cpu_pct']:.1f}%</div>
+            <div class="metric-note">Carga actual del procesador</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    m3.markdown(
+        f"""<div class="metric-card">
+            <div class="metric-label">Memoria RAM</div>
+            <div class="metric-value">{telemetria['ram_pct']:.1f}%</div>
+            <div class="metric-note">{telemetria['ram_usada_gb']:.1f} / {telemetria['ram_total_gb']:.1f} GB</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    m4.markdown(
+        f"""<div class="metric-card">
+            <div class="metric-label">Disco libre</div>
+            <div class="metric-value">{telemetria['disco_libre_gb']:.1f} GB</div>
+            <div class="metric-note">{telemetria['disco_pct']:.1f}% ocupado</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    st.write("")
 
 for msg in st.session_state.mensajes:
     with st.chat_message(msg["role"], avatar="⚙️" if msg["role"] == "assistant" else "🕶️"):
         st.markdown(msg["content"])
 
-col_rep, _ = st.columns([1, 4])
+col_rep, _ = st.columns([1.4, 4.6])
 with col_rep:
     if st.button("🔊 Repetir Voz", use_container_width=True) and st.session_state.ultimo_texto_voz:
         if st.session_state.ultimo_audio_bytes:
