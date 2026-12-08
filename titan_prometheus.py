@@ -29,6 +29,12 @@ ULTRON_PRESENTATION = (
     "con precisión, elegancia e ironía medida."
 )
 
+TONOS_ULTRON = {
+    "Irónico": "Mantén tu ironía medida, elegancia y seguridad calculada sin perder fluidez.",
+    "Directo": "Responde al grano, con claridad, concisión y cero rodeos innecesarios.",
+    "Analítico": "Estructura la respuesta con criterio lógico, pros/contras y foco en datos.",
+}
+
 MODULOS_ULTRON = {
     "Núcleo Central": {
         "codigo": "CORE-00",
@@ -211,6 +217,19 @@ st.markdown(
         color: #96a0ae;
         margin-top: 4px;
     }
+    .metric-alert {
+        font-size: 0.73rem;
+        color: #ff8a90;
+        margin-top: 4px;
+        font-weight: 700;
+    }
+    .mod-stamp {
+        font-size: 0.70rem;
+        letter-spacing: 0.08em;
+        color: #9ba5b4;
+        margin-top: 6px;
+        text-transform: uppercase;
+    }
     [data-testid="stChatMessage"] {
         background: linear-gradient(135deg, rgba(33, 37, 46, 0.88) 0%, rgba(18, 21, 27, 0.92) 100%);
         border: 1px solid rgba(176, 188, 204, 0.18);
@@ -388,6 +407,7 @@ def obtener_telemetria_equipo():
         disco_libre_gb = disco.free / (1024 ** 3)
 
         bat = psutil.sensors_battery()
+        alerta_bat = ""
         if bat is not None:
             bat_pct = round(bat.percent, 1)
             enchufado = "Corriente conectada" if bat.power_plugged else "En batería"
@@ -400,9 +420,15 @@ def obtener_telemetria_equipo():
             else:
                 tiempo_bat = "Sin estimación"
             bat_texto = f"{bat_pct}% ({enchufado}, {tiempo_bat})"
+            if not bat.power_plugged and bat_pct <= 20:
+                alerta_bat = "⚠ Batería baja: conecta el cargador"
         else:
             bat_pct = None
             bat_texto = "Sin batería detectada"
+
+        alerta_cpu = "⚠ Carga alta de CPU" if cpu_pct >= 85 else ""
+        alerta_ram = "⚠ Memoria RAM exigida" if ram_pct >= 85 else ""
+        alerta_disco = "⚠ Poco espacio disponible" if disco_libre_gb < 10 else ""
 
         resumen = (
             f"Batería: {bat_texto} | CPU: {cpu_pct:.1f}% | "
@@ -414,12 +440,16 @@ def obtener_telemetria_equipo():
             "disponible": True,
             "bat_pct": bat_pct,
             "bat_texto": bat_texto,
+            "alerta_bat": alerta_bat,
             "cpu_pct": cpu_pct,
+            "alerta_cpu": alerta_cpu,
             "ram_pct": ram_pct,
             "ram_usada_gb": ram_usada_gb,
             "ram_total_gb": ram_total_gb,
+            "alerta_ram": alerta_ram,
             "disco_libre_gb": disco_libre_gb,
             "disco_pct": disco_pct,
+            "alerta_disco": alerta_disco,
             "resumen": resumen,
         }
     except Exception:
@@ -496,6 +526,18 @@ def _comando_rapido_sistema(orden_low):
     if t in {"modo voz", "activa la voz", "con voz", "habla"}:
         st.session_state.voz_activa_toggle = True
         return "Voz reactivada, jefa. Listo para responder con audio."
+    if t in {"modo directo", "directo"}:
+        st.session_state.tono_ultron = "Directo"
+        return "Tono ajustado a **Directo**, jefa. Sin rodeos."
+    if t in {"modo analitico", "modo analítico", "analitico", "analítico"}:
+        st.session_state.tono_ultron = "Analítico"
+        return "Tono ajustado a **Analítico**, jefa. Datos y estructura primero."
+    if t in {"modo ironico", "modo irónico", "ironico", "irónico"}:
+        st.session_state.tono_ultron = "Irónico"
+        return "Tono ajustado a **Irónico**, jefa. Elegancia con filo."
+    if t in {"limpiar notas", "borrar bitacora", "borrar bitácora"}:
+        st.session_state.notas_ultron = ""
+        return "Bitácora rápida limpiada, jefa. Lista para nuevas notas."
     return None
 
 
@@ -507,7 +549,7 @@ def _es_saludo_o_charla_corta(texto_low):
     )
 
 
-def _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial):
+def _respuesta_respaldo_fluida(orden, mod, tono, telemetria, fecha_hora, historial):
     t_low = orden.lower().strip()
     info = MODULOS_ULTRON[mod]
 
@@ -538,6 +580,10 @@ def _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial):
         )
 
     if _es_saludo_o_charla_corta(t_low):
+        if tono == "Directo":
+            return f"Operando en {mod} ({info['codigo']}), jefa. ¿Qué necesitas?"
+        if tono == "Analítico":
+            return f"Enlace estable en {mod} ({info['codigo']}) desde Nodo Buin. Indica el objetivo o variable a evaluar."
         return random.choice([
             f"Aquí estoy, jefa. Operando en {mod} ({info['codigo']}) desde Buin. ¿Qué traes entre manos?",
             "Listo por acá en Buin, jefa. ¿En qué andamos hoy o solo vienes a probarme?",
@@ -546,7 +592,7 @@ def _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial):
         ])
 
     if any(p in t_low for p in ["quien eres", "quién eres", "que eres", "qué eres", "presentate", "preséntate"]):
-        return f"{ULTRON_PRESENTATION} Hoy estamos bajo {mod} ({info['codigo']})."
+        return f"{ULTRON_PRESENTATION} Hoy estamos bajo {mod} ({info['codigo']}) en tono {tono}."
 
     if any(p in t_low for p in ["chiste", "broma", "humor", "cuentame algo", "cuéntame algo"]):
         return random.choice([
@@ -570,12 +616,13 @@ def _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial):
     return variaciones[turnos_usuario % len(variaciones)]
 
 
-def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora, historial=None):
+def generar_respuesta_ultron(orden, mod, tono, telemetria, fecha_hora, historial=None):
     cmd_resp = _comando_rapido_sistema(orden.lower())
     if cmd_resp:
         return cmd_resp, "COMANDO"
 
     info = MODULOS_ULTRON[mod]
+    estilo_tono = TONOS_ULTRON.get(tono, TONOS_ULTRON["Irónico"])
     contexto_equipo = (
         f"Estado actual del computador en Nodo Buin: {telemetria['resumen']}."
         if telemetria.get("disponible")
@@ -586,10 +633,10 @@ def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora, historial=None)
         f"{ULTRON_PRESENTATION}\n"
         f"Fecha y hora actual en Nodo Buin: {fecha_hora['texto_completo']}.\n"
         f"Módulo activo: {mod} ({info['codigo']}). {info['prompt_extra']}\n"
+        f"Tono solicitado ({tono}): {estilo_tono}\n"
         f"{contexto_equipo}\n"
         "Conversa en español natural, fluido y humano, como en una charla real con la jefa. "
-        "Mantén la personalidad de Ultrón—seguro, irónico con elegancia, calculador y un toque arrogante—, "
-        "pero sin sonar como robot de fábrica ni repetir como loro lo que ella escribió. "
+        "Evita sonar como robot de fábrica o repetir como loro lo que ella escribió. "
         "Si te pregunta por la hora, fecha o día, responde con precisión usando la fecha y hora actual. "
         "Si te pregunta por batería, CPU, RAM o estado del equipo y hay telemetría, usa esos datos reales. "
         "Si te saluda o charla casual, responde de tú a tú de forma breve, ágil y natural."
@@ -626,7 +673,7 @@ def generar_respuesta_ultron(orden, mod, telemetria, fecha_hora, historial=None)
         except Exception:
             pass
 
-    return _respuesta_respaldo_fluida(orden, mod, telemetria, fecha_hora, historial), "RESPALDO LOCAL"
+    return _respuesta_respaldo_fluida(orden, mod, tono, telemetria, fecha_hora, historial), "RESPALDO LOCAL"
 
 
 if "acceso_autorizado" not in st.session_state:
@@ -636,6 +683,7 @@ if "mensajes" not in st.session_state:
         {
             "role": "assistant",
             "content": "Sistemas en línea en Nodo Buin, jefa. ¿Qué tenemos hoy o solo venimos a conversar?",
+            "sello": "CORE-00 · Irónico",
         }
     ]
 if "ultimo_audio_bytes" not in st.session_state:
@@ -646,6 +694,8 @@ if "modo_enlace" not in st.session_state:
     st.session_state.modo_enlace = "ENLACE ACTIVO"
 if "voz_activa_toggle" not in st.session_state:
     st.session_state.voz_activa_toggle = True
+if "tono_ultron" not in st.session_state:
+    st.session_state.tono_ultron = "Irónico"
 if "notas_ultron" not in st.session_state:
     st.session_state.notas_ultron = ""
 
@@ -685,6 +735,12 @@ pitch_local = 0.72
 with st.sidebar:
     st.markdown(f"## {LOGO_ULTRON} ULTRÓN // BUIN")
     modulo_activo = st.selectbox("Módulo:", list(MODULOS_ULTRON.keys()), index=0)
+    tono_actual = st.selectbox(
+        "Tono:",
+        list(TONOS_ULTRON.keys()),
+        index=list(TONOS_ULTRON.keys()).index(st.session_state.tono_ultron),
+    )
+    st.session_state.tono_ultron = tono_actual
 
     if st.button("🔄 Actualizar estado", use_container_width=True):
         st.rerun()
@@ -693,6 +749,7 @@ with st.sidebar:
             {
                 "role": "assistant",
                 "content": "Historial limpio, jefa. Seguimos cuando quieras.",
+                "sello": f"{MODULOS_ULTRON[modulo_activo]['codigo']} · {st.session_state.tono_ultron}",
             }
         ]
         st.session_state.ultimo_audio_bytes = None
@@ -725,7 +782,7 @@ st.markdown(
     f"""
     <div class="ultron-hud">
         <div class="ultron-toprow">
-            <span class="ultron-tag">NODO BUIN · {MODULOS_ULTRON[modulo_activo]['codigo']}</span>
+            <span class="ultron-tag">NODO BUIN · {MODULOS_ULTRON[modulo_activo]['codigo']} · {st.session_state.tono_ultron.upper()}</span>
             <div class="ultron-badges">
                 <span class="ultron-pill">● {st.session_state.modo_enlace}:</span>
             </div>
@@ -741,11 +798,33 @@ renderizar_reloj_en_vivo()
 if telemetria.get("disponible"):
     m1, m2, m3, m4 = st.columns(4)
     bat_display = f"{telemetria['bat_pct']}%" if telemetria["bat_pct"] is not None else "N/A"
+    alerta_bat_html = (
+        f'<div class="metric-alert">{telemetria["alerta_bat"]}</div>'
+        if telemetria.get("alerta_bat")
+        else ""
+    )
+    alerta_cpu_html = (
+        f'<div class="metric-alert">{telemetria["alerta_cpu"]}</div>'
+        if telemetria.get("alerta_cpu")
+        else ""
+    )
+    alerta_ram_html = (
+        f'<div class="metric-alert">{telemetria["alerta_ram"]}</div>'
+        if telemetria.get("alerta_ram")
+        else ""
+    )
+    alerta_disco_html = (
+        f'<div class="metric-alert">{telemetria["alerta_disco"]}</div>'
+        if telemetria.get("alerta_disco")
+        else ""
+    )
+
     m1.markdown(
         f"""<div class="metric-card">
             <div class="metric-label">Batería:</div>
             <div class="metric-value">{bat_display}</div>
             <div class="metric-note">{telemetria['bat_texto']}</div>
+            {alerta_bat_html}
         </div>""",
         unsafe_allow_html=True,
     )
@@ -754,6 +833,7 @@ if telemetria.get("disponible"):
             <div class="metric-label">CPU:</div>
             <div class="metric-value">{telemetria['cpu_pct']:.1f}%</div>
             <div class="metric-note">Carga actual del procesador</div>
+            {alerta_cpu_html}
         </div>""",
         unsafe_allow_html=True,
     )
@@ -762,6 +842,7 @@ if telemetria.get("disponible"):
             <div class="metric-label">Memoria RAM:</div>
             <div class="metric-value">{telemetria['ram_pct']:.1f}%</div>
             <div class="metric-note">{telemetria['ram_usada_gb']:.1f} / {telemetria['ram_total_gb']:.1f} GB</div>
+            {alerta_ram_html}
         </div>""",
         unsafe_allow_html=True,
     )
@@ -770,12 +851,13 @@ if telemetria.get("disponible"):
             <div class="metric-label">Disco libre:</div>
             <div class="metric-value">{telemetria['disco_libre_gb']:.1f} GB</div>
             <div class="metric-note">{telemetria['disco_pct']:.1f}% ocupado</div>
+            {alerta_disco_html}
         </div>""",
         unsafe_allow_html=True,
     )
     st.write("")
 
-# 1. Los 3 botones rápidos justo debajo del reloj
+# 1. Los 3 botones rápidos debajo del reloj
 atajos_mod = MODULOS_ULTRON[modulo_activo]["atajos"]
 col_rep, col_a1, col_a2 = st.columns([1.4, 2.3, 2.3])
 with col_rep:
@@ -812,10 +894,12 @@ with st.expander("📝 Bitácora rápida de sesión:", expanded=False):
 
 st.write("")
 
-# 3. Conversación ("Sistemas en línea..." arriba de "hola...") y caja de chat libre abajo
+# 3. Conversación y caja de chat libre al final
 for msg in st.session_state.mensajes:
     with st.chat_message(msg["role"], avatar=LOGO_ULTRON if msg["role"] == "assistant" else "🕶️"):
         st.markdown(msg["content"])
+        if msg["role"] == "assistant" and msg.get("sello"):
+            st.markdown(f'<div class="mod-stamp">{msg["sello"]}</div>', unsafe_allow_html=True)
 
 prompt_usuario = accion_rapida or st.chat_input("Escribe tu mensaje para Ultrón...")
 
@@ -827,15 +911,18 @@ if prompt_usuario:
     respuesta, etiqueta_enlace = generar_respuesta_ultron(
         prompt_usuario,
         modulo_activo,
+        st.session_state.tono_ultron,
         telemetria,
         fecha_hora,
         historial=st.session_state.mensajes[:-1],
     )
+    sello_resp = f"{MODULOS_ULTRON[modulo_activo]['codigo']} · {st.session_state.tono_ultron}"
     st.session_state.modo_enlace = etiqueta_enlace
-    st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
+    st.session_state.mensajes.append({"role": "assistant", "content": respuesta, "sello": sello_resp})
 
     with st.chat_message("assistant", avatar=LOGO_ULTRON):
         st.markdown(respuesta)
+        st.markdown(f'<div class="mod-stamp">{sello_resp}</div>', unsafe_allow_html=True)
 
     st.session_state.ultimo_texto_voz = respuesta
     st.session_state.ultimo_audio_bytes = None
