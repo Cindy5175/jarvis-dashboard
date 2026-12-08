@@ -398,4 +398,58 @@ def _modulo_monitor_objetivos() -> None:
         for idx, obj in enumerate(st.session_state.ultron_objectives):
             badge_class = {
                 "CRÍTICO": "ultron-badge-critico",
-                "MODERADO": "ultron-
+                "MODERADO": "ultron-badge-moderado",
+                "BAJO": "ultron-badge-bajo",
+            }.get(obj["prioridad"], "ultron-badge-bajo")
+
+            r1, r2, r3 = st.columns([4, 3, 1])
+            with r1:
+                st.markdown(
+                    f"**{obj['titulo']}** <span class='ultron-badge {badge_class}'>{obj['prioridad']}</span>",
+                    unsafe_allow_html=True,
+                )
+            with r2:
+                nuevo_val = st.slider(
+                    f"Progreso #{idx + 1}",
+                    0,
+                    100,
+                    int(obj["progreso"]),
+                    step=5,
+                    key=f"slider_obj_{idx}",
+                    label_visibility="collapsed",
+                )
+                st.session_state.ultron_objectives[idx]["progreso"] = nuevo_val
+                st.progress(nuevo_val / 100.0)
+            with r3:
+                if st.button("Quitar", key=f"del_obj_{idx}", use_container_width=True):
+                    st.session_state.ultron_objectives.pop(idx)
+                    st.rerun()
+
+
+def render_ultron_suite() -> None:
+    """Renderiza los 5 módulos alineados a la izquierda con fecha y hora en vivo."""
+    _init_ultron_state()
+    _inyectar_estilo_ultron()
+
+    col_izq, _ = st.columns([2, 1])
+    with col_izq:
+        st.markdown(
+            """
+            <div class="ultron-panel-header">
+                <p class="ultron-panel-title">SUBSISTEMA ULTRÓN // ANÁLISIS, RIESGO Y CONTROL</p>
+                <p class="ultron-panel-sub">Módulos operativos alineados a la izquierda con telemetría de tiempo sincronizada.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        _render_barra_tiempo()
+        _modulo_radar_anomalias()
+        _modulo_simulador_escenarios()
+        _modulo_analizador_texto()
+        _modulo_bitacora_decisiones()
+        _modulo_monitor_objetivos()
+
+
+if __name__ == "__main__":
+    st.set_page_config(page_title="ULTRÓN — Subsistema Analítico", layout="wide")
+    render_ultron_suite()
