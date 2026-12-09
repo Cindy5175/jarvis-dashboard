@@ -194,3 +194,38 @@ def _respuesta_local_fluida(mensaje_usuario: str) -> str:
     ):
         return f"Buena pregunta sobre '{limpio}'. Si conectas OPENAI_API_KEY o GEMINI_API_KEY en Secrets responderé preguntas abiertas con detalle."
     return f"Entendido: '{limpio}'. Lo anoto en la sesión. ¿Qué quieres revisar o calcular?"
+
+
+def _generar_respuesta_ultron(mensaje_usuario: str) -> str:
+    fecha_str, hora_str = _formatear_fecha_hora(_ahora_buin())
+    ctx = (
+        f"Eres ULTRON.IA, asistente analítico y directo en Streamlit. "
+        f"Responde siempre en español claro y natural. Contexto: {fecha_str}, {hora_str} en Buin, Chile."
+    )
+    hist = st.session_state.get("ultron_chat", [])
+    return (
+        _llamar_openai(hist, mensaje_usuario, ctx)
+        or _llamar_gemini(hist, mensaje_usuario, ctx)
+        or _respuesta_local_fluida(mensaje_usuario)
+    )
+
+
+def _disparar_voz_masculina(texto: str, rate: float = 0.96, pitch: float = 0.78) -> None:
+    js_html = (
+        "<script>"
+        "const U_TXT=" + json.dumps(str(texto)) + ";const U_RATE=" + json.dumps(float(rate)) + ";const U_PITCH=" + json.dumps(float(pitch)) + ";"
+        "(function(){if(!('speechSynthesis' in window))return;"
+        "const hints=['jorge','diego','carlos','juan','mateo','alejandro','pablo','enrique','miguel','david','daniel','mark','alex','male','man','guy','arthur','george'];"
+        "function go(){const s=window.speechSynthesis,vs=s.getVoices()||[];"
+        "const sc=vs.map(v=>{const n=(v.name||'').toLowerCase(),l=(v.lang||'').toLowerCase();let p=0;if(l.startsWith('es'))p+=30;if(hints.some(h=>n.includes(h)))p+=50;if(n.includes('google')&&l.startsWith('es'))p+=10;return{v,p};}).sort((a,b)=>b.p-a.p);"
+        "s.cancel();const u=new SpeechSynthesisUtterance(U_TXT);if(sc.length&&sc[0].p>0){u.voice=sc[0].v;u.lang=sc[0].v.lang||'es-CL';}else{u.lang='es-CL';}u.rate=U_RATE;u.pitch=U_PITCH;s.speak(u);}"
+        "if(window.speechSynthesis.getVoices().length>0)go();else{window.speechSynthesis.onvoiceschanged=go;setTimeout(go,150);}})();"
+        "</script>"
+    )
+    st_html(js_html, height=0)
+
+
+def _inyectar_estilo_ultron() -> None:
+    st.markdown(
+        "<style>"
+        "section[data-testid='stSidebar']{min-width:3
