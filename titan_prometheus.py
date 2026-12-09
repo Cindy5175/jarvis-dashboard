@@ -187,4 +187,10 @@ def _respuesta_local_fluida(mensaje_usuario: str) -> str:
     if limpio.endswith("?") or any(
         bajo.startswith(w)
         for w in (
-            "que ", "qué ", "como ", "cómo ", "por que ", "por qué
+            "que ", "qué ", "como ", "cómo ", "por que ", "por qué ",
+            "cuando ", "cuándo ", "donde ", "dónde ", "cual ", "cuál ",
+            "cuanto ", "cuánto ",
+        )
+    ):
+        return f"Buena pregunta sobre '{limpio}'. Si conectas OPENAI_API_KEY o GEMINI_API_KEY en Secrets responderé preguntas abiertas con detalle."
+    return f"Entendido: '{limpio}'. Lo anoto en la sesión. ¿Qué quieres revisar o calcular?"
