@@ -343,7 +343,7 @@ if __name__ == "__main__":
     st.set_page_config(page_title="ULTRON.IA", layout="wide")
     render_ultron_suite()
 # ==============================================================================
-# BLOQUE INFERIOR COMPLETO // TRON EN SIDEBAR (SIN MOVER NODOS DE REACT)
+# BLOQUE COMPLETO // SIDEBAR: CABECERA NÚCLEO BUIN + TRON (2x2) + MÓDULOS 1-5
 # ==============================================================================
 def _tron_esta_desbloqueado() -> bool:
     for clave in (
@@ -364,8 +364,8 @@ if _tron_esta_desbloqueado():
         """
         <style>
             section[data-testid="stSidebar"] {
-                min-width: 310px !important;
-                max-width: 360px !important;
+                min-width: 315px !important;
+                max-width: 365px !important;
             }
             button[data-testid="stSidebarCollapsedControl"],
             div[data-testid="stSidebarCollapsedControl"] button {
@@ -374,10 +374,33 @@ if _tron_esta_desbloqueado():
                 color: #f8fafc !important;
                 border-radius: 8px !important;
             }
+            .nucleo-side-header {
+                border: 1px solid rgba(220, 65, 55, 0.42);
+                background: rgba(255, 255, 255, 0.03);
+                border-radius: 10px;
+                padding: 12px 10px;
+                margin-bottom: 12px;
+                text-align: center;
+                font-family: "Source Sans Pro", sans-serif;
+            }
+            .nucleo-side-title {
+                font-size: 0.92rem;
+                font-weight: 700;
+                letter-spacing: 0.6px;
+                color: #f8fafc !important;
+                line-height: 1.25;
+            }
+            .nucleo-side-sub {
+                font-size: 0.72rem;
+                color: #fca5a5 !important;
+                margin-top: 3px;
+                letter-spacing: 0.4px;
+            }
             .tron-mod-wrap {
-                margin-top: 12px;
-                padding-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.08);
+                margin-top: 6px;
+                margin-bottom: 14px;
+                padding-bottom: 10px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
                 font-family: "Source Sans Pro", sans-serif;
             }
             .tron-mod-label {
@@ -439,6 +462,18 @@ if _tron_esta_desbloqueado():
     )
 
     with st.sidebar:
+        # 1. Cabecera arriba de Tron
+        st.markdown(
+            """
+            <div class="nucleo-side-header">
+                <div class="nucleo-side-title">NÚCLEO BUIN // ULTRON.IA</div>
+                <div class="nucleo-side-sub">NODO -33.73°S, -70.74°W · CHILE</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # 2. Panel Tron // Favoritas Clave (2x2)
         st.markdown(
             """
             <div id="tron-favoritas-anchor" class="tron-mod-wrap">
@@ -465,3 +500,39 @@ if _tron_esta_desbloqueado():
             """,
             unsafe_allow_html=True,
         )
+
+        # 3. Debajo de Tron: Arsenal de Control + Módulos Operativos (1 al 5)
+        st.markdown("### Arsenal de Control")
+        if st.button("Purgar Chat", key="sb_purgar_chat", use_container_width=True):
+            st.session_state["solicitar_purga_chat"] = True
+        if st.button("Bloquear Sistema", key="sb_bloquear_sis", use_container_width=True):
+            for clave in (
+                "autorizado",
+                "autenticado",
+                "acceso_concedido",
+                "logged_in",
+                "desbloqueado",
+                "ultron_desbloqueado",
+            ):
+                if clave in st.session_state:
+                    st.session_state[clave] = False
+            st.rerun()
+        if st.button("Reinicio Total", key="sb_reinicio_tot", use_container_width=True):
+            st.rerun()
+        if st.button("Sincronizar Hora", key="sb_sync_hora", use_container_width=True):
+            st.session_state["sync_hora_buin"] = True
+
+        st.markdown("### Módulos Operativos")
+        with st.expander("Clave de Acceso y Voz de Hombre", expanded=False):
+            st.caption("Control de clave y síntesis de voz del núcleo.")
+        with st.expander("1. Radar de Anomalías y Alertas Inteligentes", expanded=False):
+            val_ref = st.number_input("Valor de referencia", value=100.0, step=1.0, key="sb_val_ref")
+            st.caption(f"Umbral activo: {val_ref}")
+        with st.expander("2. Simulador de Escenarios (What-If)", expanded=False):
+            st.caption("Simulación de variables y contingencias.")
+        with st.expander("3. Analizador de Texto y Patrones", expanded=False):
+            st.caption("Extracción y revisión de patrones textuales.")
+        with st.expander("4. Registro de Decisiones y Bitácora del Sistema", expanded=False):
+            st.caption("Historial de acciones y eventos del nodo.")
+        with st.expander("5. Monitor de Tareas y Objetivos Críticos", expanded=False):
+            st.caption("Seguimiento de objetivos activos en Buin.")
