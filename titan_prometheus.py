@@ -343,69 +343,59 @@ if __name__ == "__main__":
     st.set_page_config(page_title="ULTRON.IA", layout="wide")
     render_ultron_suite()
 # ==============================================================================
-# BLOQUE INFERIOR COMPLETO // TRONO DE FAVORITAS CLAVE (2x2)
+# BLOQUE INFERIOR COMPLETO // TRON DE FAVORITAS CLAVE (2x2)
 # ==============================================================================
-try:
-    _t_pri = C_PRI
-    _t_hov = C_HOV
-    _t_bg = C_BG
-    _t_card = C_CARD
-    _t_grad = C_GRAD
-    _t_btxt = C_BTXT
-except NameError:
-    _t_pri = "#00f3ff"
-    _t_hov = "#0088cc"
-    _t_bg = "#060913"
-    _t_card = "rgba(0, 243, 255, 0.06)"
-    _t_grad = "#0a1128"
-    _t_btxt = "#060913"
+_tron_pri = globals().get("C_PRI", "#ff3b30")
+_tron_bg = globals().get("C_BG", "#09090b")
+_tron_card = globals().get("C_CARD", "rgba(255, 59, 48, 0.06)")
+_tron_grad = globals().get("C_GRAD", "#1c0a09")
+_tron_btxt = globals().get("C_BTXT", "#09090b")
 
 st.markdown(
     f"""
     <style>
-        .tron-panel-box {{
-            border: 1.5px solid {_t_pri};
-            background: linear-gradient(180deg, {_t_grad} 0%, {_t_bg} 100%);
+        .tron-grid-wrap {{
+            border: 1.5px solid {_tron_pri};
+            background: linear-gradient(180deg, {_tron_grad} 0%, {_tron_bg} 100%);
             border-radius: 10px;
             padding: 12px 14px;
-            margin: 14px auto 10px auto;
-            max-width: 860px;
+            margin: 16px auto 12px auto;
+            max-width: 920px;
             font-family: monospace;
-            color: {_t_pri} !important;
         }}
-        .tron-panel-title {{
-            font-size: 0.85rem;
+        .tron-grid-head {{
+            font-size: 0.84rem;
             font-weight: bold;
             letter-spacing: 1px;
             text-align: center;
             padding-bottom: 8px;
             margin-bottom: 10px;
-            border-bottom: 1px solid {_t_pri}55;
-            color: {_t_pri} !important;
+            border-bottom: 1px solid {_tron_pri}55;
+            color: {_tron_pri} !important;
         }}
-        .tron-tile {{
+        .tron-card-link {{
             display: block;
-            border: 1px solid {_t_pri}99;
-            background: {_t_card};
+            border: 1px solid {_tron_pri}99;
+            background: {_tron_card};
             border-radius: 7px;
             padding: 10px 8px;
             text-align: center;
             text-decoration: none;
-            color: {_t_pri} !important;
+            color: {_tron_pri} !important;
             font-family: monospace;
             transition: background-color 0.2s ease, color 0.2s ease;
         }}
-        .tron-tile:hover {{
-            background: {_t_pri};
-            color: {_t_btxt} !important;
+        .tron-card-link:hover {{
+            background: {_tron_pri};
+            color: {_tron_btxt} !important;
         }}
-        .tron-tile-name {{
+        .tron-card-title {{
             display: block;
             font-size: 0.82rem;
             font-weight: bold;
             line-height: 1.25;
         }}
-        .tron-tile-desc {{
+        .tron-card-sub {{
             display: block;
             font-size: 0.68rem;
             opacity: 0.88;
@@ -417,49 +407,48 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-if st.session_state.get("autorizado", False):
+st.markdown(
+    '<div class="tron-grid-wrap">'
+    '<div class="tron-grid-head">👑 TRON // FAVORITAS CLAVE</div>',
+    unsafe_allow_html=True,
+)
+
+tron_r1_c1, tron_r1_c2 = st.columns(2)
+with tron_r1_c1:
     st.markdown(
-        '<div class="tron-panel-box">'
-        '<div class="tron-panel-title">👑 TRONO // FAVORITAS CLAVE</div>',
+        '<a class="tron-card-link" href="https://www.wolframalpha.com/" target="_blank">'
+        '<span class="tron-card-title">🧮 WolframAlpha</span>'
+        '<span class="tron-card-sub">Cálculo y ciencia</span>'
+        '</a>',
+        unsafe_allow_html=True,
+    )
+with tron_r1_c2:
+    st.markdown(
+        '<a class="tron-card-link" href="https://www.phind.com/" target="_blank">'
+        '<span class="tron-card-title">💻 Phind</span>'
+        '<span class="tron-card-sub">Código y técnica</span>'
+        '</a>',
         unsafe_allow_html=True,
     )
 
-    f1_c1, f1_c2 = st.columns(2)
-    with f1_c1:
-        st.markdown(
-            '<a class="tron-tile" href="https://www.wolframalpha.com/" target="_blank">'
-            '<span class="tron-tile-name">🧮 WolframAlpha</span>'
-            '<span class="tron-tile-desc">Cálculo y ciencia</span>'
-            '</a>',
-            unsafe_allow_html=True,
-        )
-    with f1_c2:
-        st.markdown(
-            '<a class="tron-tile" href="https://www.phind.com/" target="_blank">'
-            '<span class="tron-tile-name">💻 Phind</span>'
-            '<span class="tron-tile-desc">Código y técnica</span>'
-            '</a>',
-            unsafe_allow_html=True,
-        )
+st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
 
-    st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
+tron_r2_c1, tron_r2_c2 = st.columns(2)
+with tron_r2_c1:
+    st.markdown(
+        '<a class="tron-card-link" href="https://archive.ph/" target="_blank">'
+        '<span class="tron-card-title">🗄️ archive.ph</span>'
+        '<span class="tron-card-sub">Respaldo web</span>'
+        '</a>',
+        unsafe_allow_html=True,
+    )
+with tron_r2_c2:
+    st.markdown(
+        '<a class="tron-card-link" href="https://www.virustotal.com/" target="_blank">'
+        '<span class="tron-card-title">🛡️ VirusTotal</span>'
+        '<span class="tron-card-sub">Análisis enlaces</span>'
+        '</a>',
+        unsafe_allow_html=True,
+    )
 
-    f2_c1, f2_c2 = st.columns(2)
-    with f2_c1:
-        st.markdown(
-            '<a class="tron-tile" href="https://archive.ph/" target="_blank">'
-            '<span class="tron-tile-name">🗄️ archive.ph</span>'
-            '<span class="tron-tile-desc">Respaldo web</span>'
-            '</a>',
-            unsafe_allow_html=True,
-        )
-    with f2_c2:
-        st.markdown(
-            '<a class="tron-tile" href="https://www.virustotal.com/" target="_blank">'
-            '<span class="tron-tile-name">🛡️ VirusTotal</span>'
-            '<span class="tron-tile-desc">Análisis enlaces</span>'
-            '</a>',
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("</div>", unsafe_allow_html=True)
+st.markdown("</div>", unsafe_allow_html=True)
