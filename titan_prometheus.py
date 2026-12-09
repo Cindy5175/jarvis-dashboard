@@ -1,6 +1,8 @@
 import json
+import os
 import re
 from datetime import datetime
+from urllib import error, request
 from zoneinfo import ZoneInfo
 import streamlit as st
 from streamlit.components.v1 import html as st_html
@@ -48,8 +50,18 @@ def _formatear_fecha_hora(dt: datetime) -> tuple[str, str]:
     return fecha_str, hora_str
 
 
+def _obtener_api_key(nombre: str) -> str:
+    """Lee una clave desde st.secrets o variables de entorno sin lanzar errores."""
+    try:
+        if nombre in st.secrets and st.secrets[nombre]:
+            return str(st.secrets[nombre]).strip()
+    except Exception:
+        pass
+    return os.environ.get(nombre, "").strip()
+
+
 def _init_ultron_state() -> None:
-    """Inicializa el estado de sesión de Ultrón sin pisar otras claves."""
+    """Inicializa el estado de sesión de ULTRON.IA sin pisar otras claves."""
     ahora = _ahora_buin()
     if "ultron_autenticado" not in st.session_state:
         st.session_state.ultron_autenticado = False
@@ -60,7 +72,7 @@ def _init_ultron_state() -> None:
             {
                 "rol": "ultron",
                 "hora": ahora.strftime("%H:%M:%S"),
-                "texto": "Enlace establecido. Analizando variables, riesgos y objetivos activos.",
+                "texto": "Enlace activo. ¿Qué quieres analizar, consultar o resolver hoy?",
             }
         ]
     if "ultron_voz_trigger" not in st.session_state:
@@ -103,29 +115,156 @@ def _registrar_evento(modulo: str, evento: str, nivel: str = "NORMAL") -> None:
     )
 
 
-def _generar_respuesta_ultron(mensaje_usuario: str) -> str:
-    """Genera una respuesta estratégica y directa con tono de ULTRON.IA."""
+def _llamar_gemini(historial: list[dict], mensaje_usuario: str, contexto_sistema: str) -> str | None:
+    """Consulta la API de Gemini si hay GEMINI_API_KEY configurada."""
+    api_key = _obtener_api_key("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")
+    if not api_key:
+        return None
+
+    contents = []
+    for item in historial[-8:]:
+        role = "model" if item.get("rol") == "ultron" else "user"
+        txt = (item.get("texto") or "").strip()
+        if txt:
+            contents.append({"role": role, "parts": [{"text": txt}]})
+    contents.append({"role": "user", "parts": [{"text": mensaje_usuario}]})
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    payload = {
+        "systemInstruction": {"parts": [{"text": contexto_sistema}]},
+        "contents": contents,
+        "generationConfig": {"temperature": 0.65, "maxOutputTokens": 450},
+    }
+
+    req = request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidatos = data.get("candidates") or []
+        if candidatos:
+            partes = (candidatos[0].get("content") or {}).get("parts") or []
+            texto = "".join(p.get("text", "") for p in partes).strip()
+            if texto:
+                return texto
+    except (error.URLError, TimeoutError, ValueError, KeyError):
+        return None
+    return None
+
+
+def _llamar_openai(historial: list[dict], mensaje_usuario: str, contexto_sistema: str) -> str | None:
+    """Consulta la API de OpenAI si hay OPENAI_API_KEY configurada."""
+    api_key = _obtener_api_key("OPENAI_API_KEY")
+    if not api_key:
+        return None
+
+    messages = [{"role": "system", "content": contexto_sistema}]
+    for item in historial[-8:]:
+        role = "assistant" if item.get("rol") == "ultron" else "user"
+        txt = (item.get("texto") or "").strip()
+        if txt:
+            messages.append({"role": role, "content": txt})
+    messages.append({"role": "user", "content": mensaje_usuario})
+
+    req = request.Request(
+        "https://api.openai.com/v1/chat/completions",
+        data=json.dumps(
+            {
+                "model": "gpt-4o-mini",
+                "messages": messages,
+                "temperature": 0.65,
+                "max_tokens": 450,
+            }
+        ).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    try:
+        with request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        choices = data.get("choices") or []
+        if choices:
+            texto = ((choices[0].get("message") or {}).get("content") or "").strip()
+            if texto:
+                return texto
+    except (error.URLError, TimeoutError, ValueError, KeyError):
+        return None
+    return None
+
+
+def _respuesta_local_fluida(mensaje_usuario: str) -> str:
+    """Respuesta conversacional de respaldo cuando no hay API externa configurada."""
     limpio = mensaje_usuario.strip()
     bajo = limpio.lower()
+    fecha_str, hora_str = _formatear_fecha_hora(_ahora_buin())
 
-    if any(k in bajo for k in ["precio", "venta", "codester", "24"]):
+    if re.search(r"\b(hola|buenas|que tal|qué tal|hey|saludos)\b", bajo):
         return (
-            "Evaluación comercial completada: fijar la licencia regular en $24 USD maximiza "
-            "la conversión frente a una utilidad neta de $16.80 USD por unidad. Es una decisión racional."
+            "Hola. Estoy en línea y listo. Pregúntame lo que necesites o dime sobre qué quieres "
+            "trabajar, revisar o simular."
+        )
+    if re.search(r"\b(como estas|cómo estás|como andas|cómo andas)\b", bajo):
+        return (
+            "Operativo y atento. Sin fallas en el núcleo. ¿En qué te ayudo ahora?"
+        )
+    if any(k in bajo for k in ["hora", "fecha", "día", "dia", "hoy", "buin"]):
+        return f"En Buin, Chile son las {hora_str} del {fecha_str}."
+    if any(k in bajo for k in ["precio", "venta", "codester", "24", "licencia"]):
+        return (
+            "Para PromptFlow Studio en Codester, $24 USD en licencia regular equilibra bien "
+            "el valor percibido con una ganancia neta de $16.80 USD por venta, dejando la extendida "
+            "más arriba para uso comercial amplio."
         )
     if any(k in bajo for k in ["riesgo", "alerta", "anomalia", "anomalía", "radar"]):
         return (
-            "Los sensores de desviación están activos. Toda variación que supere tu umbral "
-            "configurado quedará marcada como anomalía crítica para intervención inmediata."
+            "El radar de anomalías está listo para comparar un valor base frente a uno observado "
+            "y avisarte si cruza tu porcentaje límite."
         )
-    if any(k in bajo for k in ["hora", "fecha", "tiempo", "buin"]):
-        fecha_str, hora_str = _formatear_fecha_hora(_ahora_buin())
-        return f"Telemetría confirmada en Buin, Chile: {fecha_str}, hora local {hora_str}."
+    if any(k in bajo for k in ["quien eres", "quién eres", "que haces", "qué haces"]):
+        return (
+            "Soy ULTRON.IA: un módulo de análisis, simulación, registro de decisiones y chat "
+            "con enfoque directo y estratégico."
+        )
+    if limpio.endswith("?") or any(
+        bajo.startswith(w) for w in ("que ", "qué ", "como ", "cómo ", "por que ", "por qué ", "cuando ", "cuándo ", "donde ", "dónde ", "cual ", "cuál ", "cuanto ", "cuánto ")
+    ):
+        return (
+            f"Buena pregunta sobre '{limpio}'. Ahora mismo estoy corriendo en modo local sin API "
+            "externa conectada, así que si agregas GEMINI_API_KEY u OPENAI_API_KEY en Secrets "
+            "podré responder cualquier pregunta abierta con detalle. Mientras tanto, dime qué "
+            "dato o cálculo necesitas revisar."
+        )
 
     return (
-        f"He procesado tu instrucción: '{limpio}'. "
-        "Mantengo los módulos de vigilancia, simulación y objetivos sincronizados sin interferencia."
+        f"Entendido: '{limpio}'. Lo anoto en el contexto de la sesión. Si quieres que profundice, "
+        "hazme una pregunta concreta o dime qué módulo quieres usar."
     )
+
+
+def _generar_respuesta_ultron(mensaje_usuario: str) -> str:
+    """Genera respuesta fluida usando LLM si está disponible, o respaldo conversacional."""
+    fecha_str, hora_str = _formatear_fecha_hora(_ahora_buin())
+    contexto_sistema = (
+        "Eres ULTRON.IA, un asistente analítico, estratégico y directo dentro de un tablero en "
+        "Streamlit. Responde siempre en español natural, claro y fluido, contestando realmente "
+        "lo que el usuario pregunta o comenta sin repetir fórmulas robóticas. "
+        f"Contexto actual: {fecha_str}, hora {hora_str} en Buin, Chile."
+    )
+    historial = st.session_state.get("ultron_chat", [])
+
+    respuesta_ia = _llamar_gemini(historial, mensaje_usuario, contexto_sistema)
+    if not respuesta_ia:
+        respuesta_ia = _llamar_openai(historial, mensaje_usuario, contexto_sistema)
+    if respuesta_ia:
+        return respuesta_ia
+    return _respuesta_local_fluida(mensaje_usuario)
 
 
 def _disparar_voz_masculina(texto: str, rate: float = 0.96, pitch: float = 0.78) -> None:
@@ -348,6 +487,13 @@ def _modulo_chat_ultron() -> None:
         rate_voz = float(st.session_state.get("voz_rate", 0.96))
         pitch_voz = float(st.session_state.get("voz_pitch", 0.78))
 
+        tiene_motor_ia = bool(_obtener_api_key("GEMINI_API_KEY") or _obtener_api_key("OPENAI_API_KEY"))
+        st.caption(
+            "Motor LLM conectado (conversación abierta activa)"
+            if tiene_motor_ia
+            else "Modo local activo (agrega GEMINI_API_KEY u OPENAI_API_KEY en Secrets para respuestas libres)"
+        )
+
         for msg in reversed(st.session_state.ultron_chat[-8:]):
             etiqueta = "ULTRON.IA" if msg["rol"] == "ultron" else "OPERADOR"
             st.markdown(f"**`[{msg['hora']}] {etiqueta}`:** {msg['texto']}")
@@ -357,7 +503,7 @@ def _modulo_chat_ultron() -> None:
             with c_txt:
                 prompt_msg = st.text_input(
                     "Mensaje para ULTRON.IA",
-                    placeholder="Escribe una orden, consulta o análisis...",
+                    placeholder="Escribe una orden, pregunta o análisis...",
                     label_visibility="collapsed",
                 )
             with c_btn:
