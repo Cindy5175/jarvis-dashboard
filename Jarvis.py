@@ -325,22 +325,35 @@ def describir_clima_codigo(code):
 
 @st.cache_data(ttl=600)
 def obtener_clima_buin():
-  url = (
-      f"https://api.open-meteo.com/v1/forecast"
-      f"?latitude={BUIN_LAT}&longitude={BUIN_LON}"
-      f"&current=temperature_2m,weather_code&timezone=America%2FSantiago"
-  )
-  try:
-    resp = requests.get(url, timeout=4)
-    if resp.status_code == 200:
-      current = resp.json().get("current") or {}
-      temp = current.get("temperature_2m")
-      code = int(current.get("weather_code", 0))
-      if temp is not None:
-        return {
-            "temp_c": round(float(temp), 1),
-            "condicion": describir_clima_codigo(code),
-        }
-  except Exception:
-    pass
-  return {"temp_c": None, "condicion": "sin lectura en vivo"}
+    url = (
+        f"https://api.open-meteo.com/v1/forecast"
+        f"?latitude={BUIN_LAT}&longitude={BUIN_LON}"
+        f"&current=temperature_2m,weather_code&timezone=America%2FSantiago"
+    )
+    try:
+        resp = requests.get(url, timeout=4)
+        if resp.status_code == 200:
+            current = resp.json().get("current") or {}
+            temp = current.get("temperature_2m")
+            code = int(current.get("weather_code", 0))
+            if temp is not None:
+                return {
+                    "temp_c": round(float(temp), 1),
+                    "condicion": describir_clima_codigo(code),
+                }
+    except Exception:
+        pass
+    return {"temp_c": None, "condicion": "sin lectura en vivo"}
+
+
+@st.cache_data(ttl=600)
+def obtener_noticias_rss(consulta="Chile tecnología finanzas", limite=5):
+    q_encoded = urllib.parse.quote(consulta.strip() or "Chile")
+    url = f"https://news.google.com/rss/search?q={q_encoded}&hl=es-419&gl=CL&ceid=CL:es-419"
+    headers = {"User-Agent": "Mozilla/5.0 (JARVIS-Node-Buin/1.0)"}
+    resultados = []
+    try:
+        resp = requests.get(url, headers=headers, timeout=4)
+        if resp.status_code == 200 and resp.content:
+            root = ET.fromstring(resp.content)
+            for item in root.findall(".//item")[:limite
