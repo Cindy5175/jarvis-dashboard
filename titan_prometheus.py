@@ -343,13 +343,9 @@ if __name__ == "__main__":
     st.set_page_config(page_title="ULTRON.IA", layout="wide")
     render_ultron_suite()
 # ==============================================================================
-# BLOQUE INFERIOR COMPLETO // TRON DE FAVORITAS CLAVE EN BARRA IZQUIERDA (2x2)
+# BLOQUE INFERIOR COMPLETO // TRON INTEGRADO BAJO MÓDULO 5 (COLUMNA IZQUIERDA)
 # ==============================================================================
-_tron_pri = globals().get("C_PRI", "#ff3b30")
-_tron_bg = globals().get("C_BG", "#09090b")
-_tron_card = globals().get("C_CARD", "rgba(255, 59, 48, 0.07)")
-_tron_grad = globals().get("C_GRAD", "#1c0a09")
-_tron_btxt = globals().get("C_BTXT", "#09090b")
+import streamlit.components.v1 as components
 
 
 def _tron_esta_desbloqueado() -> bool:
@@ -368,107 +364,127 @@ def _tron_esta_desbloqueado() -> bool:
 
 if _tron_esta_desbloqueado():
     st.markdown(
-        f"""
+        """
         <style>
-            section[data-testid="stSidebar"] .tron-side-header {{
-                border: 1px solid {_tron_pri};
-                background: linear-gradient(180deg, {_tron_grad} 0%, {_tron_bg} 100%);
-                border-radius: 7px 7px 0 0;
-                padding: 6px 8px;
-                margin-top: 10px;
-                margin-bottom: 6px;
-                text-align: center;
-                font-family: monospace;
-                font-size: 0.72rem;
-                font-weight: bold;
-                letter-spacing: 0.8px;
-                color: {_tron_pri} !important;
-            }}
-            section[data-testid="stSidebar"] a.tron-side-card,
-            section[data-testid="stSidebar"] a.tron-side-card:link,
-            section[data-testid="stSidebar"] a.tron-side-card:visited,
-            section[data-testid="stSidebar"] a.tron-side-card:active {{
+            /* Oculta la barra lateral vacía de Streamlit para mantener 2 columnas limpias */
+            section[data-testid="stSidebar"],
+            button[data-testid="stSidebarCollapsedControl"] {
+                display: none !important;
+            }
+
+            /* Contenedor y tarjetas con la misma estética que Módulos Operativos */
+            .tron-mod-wrap {
+                margin-top: 12px;
+                padding-top: 8px;
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+                font-family: "Source Sans Pro", sans-serif;
+            }
+            .tron-mod-label {
+                font-size: 0.95rem;
+                font-weight: 700;
+                color: #f1f5f9 !important;
+                margin-bottom: 10px;
+                letter-spacing: 0.2px;
+            }
+            .tron-mod-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+            }
+            a.tron-mod-btn,
+            a.tron-mod-btn:link,
+            a.tron-mod-btn:visited,
+            a.tron-mod-btn:active {
                 display: flex;
                 flex-direction: column;
                 justify-content: center;
                 align-items: center;
                 min-height: 54px;
-                border: 1px solid {_tron_pri}88;
-                background: {_tron_card};
-                border-radius: 6px;
-                padding: 6px 5px;
+                padding: 8px 6px;
+                border-radius: 8px;
+                border: 1px solid rgba(220, 65, 55, 0.32);
+                background: rgba(255, 255, 255, 0.03);
+                color: #f1f5f9 !important;
                 text-align: center;
                 text-decoration: none !important;
-                color: {_tron_pri} !important;
-                font-family: monospace;
-                transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
-            }}
-            section[data-testid="stSidebar"] a.tron-side-card:hover {{
-                background: {_tron_pri};
-                border-color: {_tron_pri};
-                color: {_tron_btxt} !important;
+                transition: border-color 0.2s ease, background-color 0.2s ease;
+            }
+            a.tron-mod-btn:hover {
+                border-color: rgba(220, 65, 55, 0.78);
+                background: rgba(220, 65, 55, 0.12);
+                color: #ffffff !important;
                 text-decoration: none !important;
-            }}
-            section[data-testid="stSidebar"] .tron-side-name {{
+            }
+            .tron-mod-title {
                 display: block;
-                font-size: 0.72rem;
-                font-weight: bold;
+                font-size: 0.80rem;
+                font-weight: 600;
+                color: #f8fafc !important;
+                line-height: 1.2;
+                text-decoration: none !important;
+            }
+            .tron-mod-sub {
+                display: block;
+                font-size: 0.68rem;
+                color: #cbd5e1 !important;
+                opacity: 0.85;
+                margin-top: 2px;
                 line-height: 1.15;
                 text-decoration: none !important;
-            }}
-            section[data-testid="stSidebar"] .tron-side-sub {{
-                display: block;
-                font-size: 0.58rem;
-                opacity: 0.86;
-                margin-top: 2px;
-                line-height: 1.1;
-                text-decoration: none !important;
-            }}
+            }
         </style>
+
+        <div id="tron-favoritas-anchor" class="tron-mod-wrap">
+            <div class="tron-mod-label">👑 Tron // Favoritas Clave</div>
+            <div class="tron-mod-grid">
+                <a class="tron-mod-btn" href="https://www.wolframalpha.com/" target="_blank">
+                    <span class="tron-mod-title">🧮 WolframAlpha</span>
+                    <span class="tron-mod-sub">Cálculo y ciencia</span>
+                </a>
+                <a class="tron-mod-btn" href="https://explainshell.com/" target="_blank">
+                    <span class="tron-mod-title">💻 ExplainShell</span>
+                    <span class="tron-mod-sub">Comandos terminal</span>
+                </a>
+                <a class="tron-mod-btn" href="https://archive.ph/" target="_blank">
+                    <span class="tron-mod-title">🗄️ archive.ph</span>
+                    <span class="tron-mod-sub">Respaldo web</span>
+                </a>
+                <a class="tron-mod-btn" href="https://www.virustotal.com/" target="_blank">
+                    <span class="tron-mod-title">🛡️ VirusTotal</span>
+                    <span class="tron-mod-sub">Análisis enlaces</span>
+                </a>
+            </div>
+        </div>
         """,
         unsafe_allow_html=True,
     )
 
-    with st.sidebar:
-        st.markdown(
-            '<div class="tron-side-header">👑 TRON // FAVORITAS CLAVE</div>',
-            unsafe_allow_html=True,
-        )
+    components.html(
+        """
+        <script>
+        (function() {
+            function ubicarTronBajoModulo5() {
+                const doc = window.parent.document;
+                const tron = doc.getElementById("tron-favoritas-anchor");
+                if (!tron) return;
 
-        side_r1_c1, side_r1_c2 = st.columns(2)
-        with side_r1_c1:
-            st.markdown(
-                '<a class="tron-side-card" href="https://www.wolframalpha.com/" target="_blank">'
-                '<span class="tron-side-name">🧮 WolframAlpha</span>'
-                '<span class="tron-side-sub">Cálculo y ciencia</span>'
-                "</a>",
-                unsafe_allow_html=True,
-            )
-        with side_r1_c2:
-            st.markdown(
-                '<a class="tron-side-card" href="https://explainshell.com/" target="_blank">'
-                '<span class="tron-side-name">💻 ExplainShell</span>'
-                '<span class="tron-side-sub">Comandos terminal</span>'
-                "</a>",
-                unsafe_allow_html=True,
-            )
+                const bloques = Array.from(doc.querySelectorAll('[data-testid="stVerticalBlock"]'));
+                const colModulos = bloques.find(b =>
+                    b.innerText &&
+                    b.innerText.includes("Módulos Operativos") &&
+                    b.innerText.includes("Monitor de Tareas")
+                );
 
-        st.markdown('<div style="height:6px;"></div>', unsafe_allow_html=True)
-
-        side_r2_c1, side_r2_c2 = st.columns(2)
-        with side_r2_c1:
-            st.markdown(
-                '<a class="tron-side-card" href="https://archive.ph/" target="_blank">'
-                '<span class="tron-side-name">🗄️ archive.ph</span>'
-                '<span class="tron-side-sub">Respaldo web</span>'
-                "</a>",
-                unsafe_allow_html=True,
-            )
-        with side_r2_c2:
-            st.markdown(
-                '<a class="tron-side-card" href="https://www.virustotal.com/" target="_blank">'
-                '<span class="tron-side-name">🛡️ VirusTotal</span>'
-                '<span class="tron-side-sub">Análisis enlaces</span>'
-                "</a>",
-                unsafe_allow_html=True,
-            )
+                if (colModulos && tron.parentElement !== colModulos) {
+                    const contenedorPadre = tron.closest('[data-testid="element-container"]') || tron;
+                    colModulos.appendChild(contenedorPadre);
+                }
+            }
+            ubicarTronBajoModulo5();
+            setTimeout(ubicarTronBajoModulo5, 250);
+            setTimeout(ubicarTronBajoModulo5, 800);
+        })();
+        </script>
+        """,
+        height=0,
+    )
