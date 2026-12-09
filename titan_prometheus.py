@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -6,6 +7,8 @@ from streamlit.components.v1 import html as st_html
 
 
 TZ_BUIN = ZoneInfo("America/Santiago")
+CLAVE_ACCESO_ULTRON = "ULTRON-01"
+
 DIAS_ES = [
     "Lunes",
     "Martes",
@@ -46,8 +49,22 @@ def _formatear_fecha_hora(dt: datetime) -> tuple[str, str]:
 
 
 def _init_ultron_state() -> None:
-    """Inicializa el estado de sesión sin pisar otras claves."""
+    """Inicializa el estado de sesión de Ultrón sin pisar otras claves."""
     ahora = _ahora_buin()
+    if "ultron_autenticado" not in st.session_state:
+        st.session_state.ultron_autenticado = False
+    if "ultron_clave_activa" not in st.session_state:
+        st.session_state.ultron_clave_activa = CLAVE_ACCESO_ULTRON
+    if "ultron_chat" not in st.session_state:
+        st.session_state.ultron_chat = [
+            {
+                "rol": "ultron",
+                "hora": ahora.strftime("%H:%M:%S"),
+                "texto": "Enlace establecido. Analizando variables, riesgos y objetivos activos.",
+            }
+        ]
+    if "ultron_voz_trigger" not in st.session_state:
+        st.session_state.ultron_voz_trigger = None
     if "ultron_logs" not in st.session_state:
         st.session_state.ultron_logs = [
             {
@@ -70,8 +87,6 @@ def _init_ultron_state() -> None:
                 "progreso": 50,
             },
         ]
-    if "ultron_live_clock" not in st.session_state:
-        st.session_state.ultron_live_clock = True
 
 
 def _registrar_evento(modulo: str, evento: str, nivel: str = "NORMAL") -> None:
@@ -88,17 +103,97 @@ def _registrar_evento(modulo: str, evento: str, nivel: str = "NORMAL") -> None:
     )
 
 
+def _generar_respuesta_ultron(mensaje_usuario: str) -> str:
+    """Genera una respuesta estratégica y directa con tono de Ultrón."""
+    limpio = mensaje_usuario.strip()
+    bajo = limpio.lower()
+
+    if any(k in bajo for k in ["precio", "venta", "codester", "24"]):
+        return (
+            "Evaluación comercial completada: fijar la licencia regular en $24 USD maximiza "
+            "la conversión frente a una utilidad neta de $16.80 USD por unidad. Es una decisión racional."
+        )
+    if any(k in bajo for k in ["riesgo", "alerta", "anomalia", "anomalía", "radar"]):
+        return (
+            "Los sensores de desviación están activos. Toda variación que supere tu umbral "
+            "configurado quedará marcada como anomalía crítica para intervención inmediata."
+        )
+    if any(k in bajo for k in ["hora", "fecha", "tiempo", "buin"]):
+        fecha_str, hora_str = _formatear_fecha_hora(_ahora_buin())
+        return f"Telemetría confirmada en Buin, Chile: {fecha_str}, hora local {hora_str}."
+
+    return (
+        f"He procesado tu instrucción: '{limpio}'. "
+        "Mantengo los módulos de vigilancia, simulación y objetivos sincronizados sin interferencia."
+    )
+
+
+def _disparar_voz_masculina(texto: str, rate: float = 0.96, pitch: float = 0.78) -> None:
+    """Reproduce un texto con voz masculina en el navegador usando Web Speech API."""
+    payload = json.dumps({"text": texto, "rate": rate, "pitch": pitch})
+    st_html(
+        f"""
+        <script>
+        (function() {{
+            const cfg = {payload};
+            if (!("speechSynthesis" in window)) return;
+
+            function speakWithMaleVoice() {{
+                const synth = window.speechSynthesis;
+                const voices = synth.getVoices() || [];
+                const maleHints = [
+                    "jorge", "diego", "carlos", "juan", "mateo", "alejandro",
+                    "pablo", "enrique", "miguel", "david", "daniel", "mark",
+                    "alex", "male", "man", "guy", "arthur", "george"
+                ];
+
+                const scored = voices.map((v) => {{
+                    const name = (v.name || "").toLowerCase();
+                    const lang = (v.lang || "").toLowerCase();
+                    let score = 0;
+                    if (lang.startsWith("es")) score += 30;
+                    if (maleHints.some((h) => name.includes(h))) score += 50;
+                    if (name.includes("google") && lang.startsWith("es")) score += 10;
+                    return {{ voice: v, score: score }};
+                }}).sort((a, b) => b.score - a.score);
+
+                synth.cancel();
+                const utter = new SpeechSynthesisUtterance(cfg.text);
+                if (scored.length > 0 && scored[0].score > 0) {{
+                    utter.voice = scored[0].voice;
+                    utter.lang = scored[0].voice.lang || "es-CL";
+                }} else {{
+                    utter.lang = "es-CL";
+                }}
+                utter.rate = cfg.rate;
+                utter.pitch = cfg.pitch;
+                synth.speak(utter);
+            }}
+
+            if (window.speechSynthesis.getVoices().length > 0) {{
+                speakWithMaleVoice();
+            }} else {{
+                window.speechSynthesis.onvoiceschanged = speakWithMaleVoice;
+                setTimeout(speakWithMaleVoice, 150);
+            }}
+        }})();
+        </script>
+        """,
+        height=0,
+    )
+
+
 def _inyectar_estilo_ultron() -> None:
-    """Restaura la estética oscura con acentos azul/cian sobrios y simetría limpia."""
+    """Aplica la estética original de Ultrón con acentos carmesí/oscuros y simetría limpia."""
     st.markdown(
         """
         <style>
         .ultron-panel-header {
-            background: linear-gradient(90deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.78));
-            border-left: 3px solid #38bdf8;
-            border-top: 1px solid rgba(148, 163, 184, 0.16);
-            border-right: 1px solid rgba(148, 163, 184, 0.16);
-            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            background: linear-gradient(90deg, rgba(69, 10, 10, 0.88), rgba(24, 24, 27, 0.92));
+            border-left: 3px solid #dc2626;
+            border-top: 1px solid rgba(220, 38, 38, 0.28);
+            border-right: 1px solid rgba(113, 113, 122, 0.22);
+            border-bottom: 1px solid rgba(113, 113, 122, 0.22);
             padding: 12px 16px;
             border-radius: 8px;
             margin-bottom: 12px;
@@ -106,18 +201,18 @@ def _inyectar_estilo_ultron() -> None:
         .ultron-panel-title {
             font-size: 1.05rem;
             font-weight: 700;
-            letter-spacing: 0.05em;
-            color: #e2e8f0;
+            letter-spacing: 0.06em;
+            color: #fecaca;
             margin: 0;
         }
         .ultron-panel-sub {
             font-size: 0.84rem;
-            color: #94a3b8;
+            color: #d4d4d8;
             margin: 3px 0 0 0;
         }
         .ultron-reloj-box {
-            background: rgba(15, 23, 42, 0.85);
-            border: 1px solid rgba(56, 189, 248, 0.28);
+            background: rgba(24, 24, 27, 0.9);
+            border: 1px solid rgba(220, 38, 38, 0.35);
             border-radius: 8px;
             padding: 10px 14px;
             margin-bottom: 12px;
@@ -125,13 +220,13 @@ def _inyectar_estilo_ultron() -> None:
         .ultron-reloj-hora {
             font-size: 1.25rem;
             font-weight: 700;
-            color: #38bdf8;
+            color: #f87171;
             font-variant-numeric: tabular-nums;
             margin: 0;
         }
         .ultron-reloj-fecha {
             font-size: 0.82rem;
-            color: #cbd5e1;
+            color: #e4e4e7;
             margin: 2px 0 0 0;
         }
         .ultron-badge {
@@ -143,19 +238,19 @@ def _inyectar_estilo_ultron() -> None:
             margin-left: 6px;
         }
         .ultron-badge-critico {
-            color: #f87171;
-            background: rgba(248, 113, 113, 0.14);
-            border: 1px solid rgba(248, 113, 113, 0.35);
+            color: #fca5a5;
+            background: rgba(220, 38, 38, 0.22);
+            border: 1px solid rgba(248, 113, 113, 0.45);
         }
         .ultron-badge-moderado {
-            color: #fbbf24;
-            background: rgba(251, 191, 36, 0.14);
-            border: 1px solid rgba(251, 191, 36, 0.35);
+            color: #fcd34d;
+            background: rgba(217, 119, 6, 0.20);
+            border: 1px solid rgba(251, 191, 36, 0.40);
         }
         .ultron-badge-bajo {
-            color: #38bdf8;
-            background: rgba(56, 189, 248, 0.14);
-            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #e4e4e7;
+            background: rgba(113, 113, 122, 0.22);
+            border: 1px solid rgba(161, 161, 170, 0.35);
         }
         </style>
         """,
@@ -164,16 +259,16 @@ def _inyectar_estilo_ultron() -> None:
 
 
 def _render_barra_tiempo() -> None:
-    """Muestra fecha y hora actuales de Buin, Chile, con reloj vivo en navegador y sincronización Python."""
+    """Muestra fecha y hora actuales de Buin, Chile, con reloj en vivo y bloqueo de acceso."""
     ahora = _ahora_buin()
     fecha_str, hora_str = _formatear_fecha_hora(ahora)
 
-    col_reloj, col_sync = st.columns([4, 1])
+    col_reloj, col_sync, col_lock = st.columns([4, 1, 1])
     with col_reloj:
         st.markdown(
             f"""
             <div class="ultron-reloj-box">
-                <p class="ultron-reloj-hora" id="ultron-live-clock">{hora_str} <span style="font-size:0.78rem;font-weight:500;color:#94a3b8;">(CLT)</span></p>
+                <p class="ultron-reloj-hora" id="ultron-live-clock">{hora_str} <span style="font-size:0.78rem;font-weight:500;color:#a1a1aa;">(CLT)</span></p>
                 <p class="ultron-reloj-fecha">{fecha_str} · Buin, Chile</p>
             </div>
             """,
@@ -183,36 +278,120 @@ def _render_barra_tiempo() -> None:
         st.write("")
         if st.button("Actualizar", key="btn_sync_hora", use_container_width=True):
             st.rerun()
+    with col_lock:
+        st.write("")
+        if st.button("Bloquear", key="btn_lock_ultron", use_container_width=True):
+            st.session_state.ultron_autenticado = False
+            st.rerun()
 
-    if st.session_state.ultron_live_clock:
-        st_html(
-            """
-            <script>
-            (function() {
-                function tickClock() {
-                    const el = window.parent.document.getElementById("ultron-live-clock");
-                    if (!el) return;
-                    const now = new Date();
-                    const opts = {
-                        timeZone: "America/Santiago",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        second: "2-digit",
-                        hour12: false
-                    };
-                    const formatted = new Intl.DateTimeFormat("es-CL", opts).format(now);
-                    el.innerHTML = `${formatted} <span style="font-size:0.78rem;font-weight:500;color:#94a3b8;">(CLT)</span>`;
+    st_html(
+        """
+        <script>
+        (function() {
+            function tickClock() {
+                const el = window.parent.document.getElementById("ultron-live-clock");
+                if (!el) return;
+                const now = new Date();
+                const opts = {
+                    timeZone: "America/Santiago",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: false
+                };
+                const formatted = new Intl.DateTimeFormat("es-CL", opts).format(now);
+                el.innerHTML = `${formatted} <span style="font-size:0.78rem;font-weight:500;color:#a1a1aa;">(CLT)</span>`;
+            }
+            tickClock();
+            if (window.__ultronClockInterval) {
+                clearInterval(window.__ultronClockInterval);
+            }
+            window.__ultronClockInterval = setInterval(tickClock, 1000);
+        })();
+        </script>
+        """,
+        height=0,
+    )
+
+
+def _modulo_control_acceso() -> None:
+    """Control de contraseña y configuración de voz masculina."""
+    with st.expander("Clave de Acceso y Voz de Hombre", expanded=False):
+        c1, c2 = st.columns(2)
+        with c1:
+            nueva_clave = st.text_input(
+                "Clave actual del núcleo",
+                value=st.session_state.ultron_clave_activa,
+                type="password",
+                key="input_nueva_clave",
+            )
+            if st.button("Guardar clave", key="btn_guardar_clave", use_container_width=True):
+                if nueva_clave.strip():
+                    st.session_state.ultron_clave_activa = nueva_clave.strip()
+                    _registrar_evento("SEGURIDAD", "Clave de acceso actualizada.", "MODERADO")
+                    st.success("Clave actualizada.")
+        with c2:
+            rate_voz = st.slider("Velocidad de voz", 0.75, 1.15, 0.96, 0.01, key="voz_rate")
+            pitch_voz = st.slider("Tono grave (voz masculina)", 0.55, 1.00, 0.78, 0.01, key="voz_pitch")
+            if st.button("Probar voz masculina", key="btn_test_voz", use_container_width=True):
+                st.session_state.ultron_voz_trigger = {
+                    "texto": "Sistema Ultrón en línea. Protocolos de análisis activos.",
+                    "rate": rate_voz,
+                    "pitch": pitch_voz,
                 }
-                tickClock();
-                if (window.__ultronClockInterval) {
-                    clearInterval(window.__ultronClockInterval);
-                }
-                window.__ultronClockInterval = setInterval(tickClock, 1000);
-            })();
-            </script>
-            """,
-            height=0,
-        )
+                st.rerun()
+
+
+def _modulo_chat_ultron() -> None:
+    """Caja de chat interactiva con Ultrón y lectura por voz masculina."""
+    with st.expander("Caja de Chat // Comando Ultrón", expanded=True):
+        rate_voz = float(st.session_state.get("voz_rate", 0.96))
+        pitch_voz = float(st.session_state.get("voz_pitch", 0.78))
+
+        for msg in reversed(st.session_state.ultron_chat[-8:]):
+            etiqueta = "ULTRÓN" if msg["rol"] == "ultron" else "OPERADOR"
+            st.markdown(f"**`[{msg['hora']}] {etiqueta}`:** {msg['texto']}")
+
+        with st.form("form_chat_ultron", clear_on_submit=True):
+            c_txt, c_btn = st.columns([4, 1])
+            with c_txt:
+                prompt_msg = st.text_input(
+                    "Mensaje para Ultrón",
+                    placeholder="Escribe una orden, consulta o análisis...",
+                    label_visibility="collapsed",
+                )
+            with c_btn:
+                enviar = st.form_submit_button("Enviar", use_container_width=True)
+
+        col_v1, col_v2 = st.columns([2, 1])
+        with col_v1:
+            if st.button("Escuchar última respuesta (Voz masculina)", key="btn_leer_ultimo", use_container_width=True):
+                respuestas = [m["texto"] for m in st.session_state.ultron_chat if m["rol"] == "ultron"]
+                if respuestas:
+                    st.session_state.ultron_voz_trigger = {
+                        "texto": respuestas[-1],
+                        "rate": rate_voz,
+                        "pitch": pitch_voz,
+                    }
+                    st.rerun()
+        with col_v2:
+            if st.button("Limpiar chat", key="btn_limpiar_chat", use_container_width=True):
+                st.session_state.ultron_chat = []
+                st.rerun()
+
+        if enviar and prompt_msg.strip():
+            ahora_str = _ahora_buin().strftime("%H:%M:%S")
+            texto_u = prompt_msg.strip()
+            respuesta_u = _generar_respuesta_ultron(texto_u)
+            st.session_state.ultron_chat.append({"rol": "usuario", "hora": ahora_str, "texto": texto_u})
+            st.session_state.ultron_chat.append({"rol": "ultron", "hora": ahora_str, "texto": respuesta_u})
+            _registrar_evento("CHAT ULTRÓN", f"Consulta procesada: {texto_u[:60]}", "NORMAL")
+            st.session_state.ultron_voz_trigger = {
+                "texto": respuesta_u,
+                "rate": rate_voz,
+                "pitch": pitch_voz,
+            }
+            st.rerun()
 
 
 def _modulo_radar_anomalias() -> None:
@@ -427,7 +606,7 @@ def _modulo_monitor_objetivos() -> None:
 
 
 def render_ultron_suite() -> None:
-    """Renderiza los 5 módulos alineados a la izquierda con fecha y hora en vivo."""
+    """Renderiza Ultrón alineado a la izquierda con clave, chat, voz masculina y 5 módulos."""
     _init_ultron_state()
     _inyectar_estilo_ultron()
 
@@ -437,17 +616,44 @@ def render_ultron_suite() -> None:
             """
             <div class="ultron-panel-header">
                 <p class="ultron-panel-title">SUBSISTEMA ULTRÓN // ANÁLISIS, RIESGO Y CONTROL</p>
-                <p class="ultron-panel-sub">Módulos operativos alineados a la izquierda con telemetría de tiempo sincronizada.</p>
+                <p class="ultron-panel-sub">Núcleo de comando con acceso protegido, chat táctico y síntesis de voz masculina.</p>
             </div>
             """,
             unsafe_allow_html=True,
         )
+
+        if not st.session_state.ultron_autenticado:
+            st.warning("Acceso restringido. Ingresa la clave de seguridad para habilitar Ultrón.")
+            with st.form("form_login_ultron"):
+                clave_ingresada = st.text_input("Contraseña de acceso", type="password")
+                entrar = st.form_submit_button("Desbloquear Ultrón")
+            st.caption(f"Clave inicial configurada: `{st.session_state.ultron_clave_activa}`")
+            if entrar:
+                if clave_ingresada == st.session_state.ultron_clave_activa:
+                    st.session_state.ultron_autenticado = True
+                    _registrar_evento("ACCESO", "Sesión de Ultrón desbloqueada.", "NORMAL")
+                    st.rerun()
+                else:
+                    st.error("Clave incorrecta. Intenta nuevamente.")
+            return
+
         _render_barra_tiempo()
+        _modulo_chat_ultron()
+        _modulo_control_acceso()
         _modulo_radar_anomalias()
         _modulo_simulador_escenarios()
         _modulo_analizador_texto()
         _modulo_bitacora_decisiones()
         _modulo_monitor_objetivos()
+
+        if st.session_state.ultron_voz_trigger:
+            voz_data = st.session_state.ultron_voz_trigger
+            st.session_state.ultron_voz_trigger = None
+            _disparar_voz_masculina(
+                voz_data["texto"],
+                rate=voz_data.get("rate", 0.96),
+                pitch=voz_data.get("pitch", 0.78),
+            )
 
 
 if __name__ == "__main__":
