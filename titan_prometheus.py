@@ -446,9 +446,9 @@ if _tron_esta_desbloqueado():
             )
         with side_r1_c2:
             st.markdown(
-                '<a class="tron-side-card" href="https://www.phind.com/" target="_blank">'
-                '<span class="tron-side-name">💻 Phind</span>'
-                '<span class="tron-side-sub">Código y técnica</span>'
+                '<a class="tron-side-card" href="https://explainshell.com/" target="_blank">'
+                '<span class="tron-side-name">💻 ExplainShell</span>'
+                '<span class="tron-side-sub">Comandos terminal</span>'
                 "</a>",
                 unsafe_allow_html=True,
             )
