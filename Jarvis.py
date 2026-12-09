@@ -325,7 +325,22 @@ def describir_clima_codigo(code):
 
 @st.cache_data(ttl=600)
 def obtener_clima_buin():
-    url = (
-        f"https://api.open-meteo.com/v1/forecast"
-        f"?latitude={BUIN_LAT}&longitude={BUIN_LON}"
-        f"&current=temperature_2m,weather_code&timezone=
+  url = (
+      f"https://api.open-meteo.com/v1/forecast"
+      f"?latitude={BUIN_LAT}&longitude={BUIN_LON}"
+      f"&current=temperature_2m,weather_code&timezone=America%2FSantiago"
+  )
+  try:
+    resp = requests.get(url, timeout=4)
+    if resp.status_code == 200:
+      current = resp.json().get("current") or {}
+      temp = current.get("temperature_2m")
+      code = int(current.get("weather_code", 0))
+      if temp is not None:
+        return {
+            "temp_c": round(float(temp), 1),
+            "condicion": describir_clima_codigo(code),
+        }
+  except Exception:
+    pass
+  return {"temp_c": None, "condicion": "sin lectura en vivo"}
