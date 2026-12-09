@@ -7,7 +7,7 @@ from streamlit.components.v1 import html as st_html
 
 
 TZ_BUIN = ZoneInfo("America/Santiago")
-CLAVE_ACCESO_ULTRON = "ULTRON-01"
+CLAVE_ACCESO_ULTRON = "lajefa"
 
 DIAS_ES = [
     "Lunes",
