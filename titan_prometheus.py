@@ -69,7 +69,7 @@ def _init_ultron_state() -> None:
         st.session_state.ultron_logs = [
             {
                 "hora": ahora.strftime("%H:%M:%S"),
-                "modulo": "NÚCLEO ULTRÓN",
+                "modulo": "NÚCLEO ULTRON.IA",
                 "evento": "Subsistema analítico inicializado y sincronizado.",
                 "nivel": "NORMAL",
             }
@@ -104,7 +104,7 @@ def _registrar_evento(modulo: str, evento: str, nivel: str = "NORMAL") -> None:
 
 
 def _generar_respuesta_ultron(mensaje_usuario: str) -> str:
-    """Genera una respuesta estratégica y directa con tono de Ultrón."""
+    """Genera una respuesta estratégica y directa con tono de ULTRON.IA."""
     limpio = mensaje_usuario.strip()
     bajo = limpio.lower()
 
@@ -184,7 +184,7 @@ def _disparar_voz_masculina(texto: str, rate: float = 0.96, pitch: float = 0.78)
 
 
 def _inyectar_estilo_ultron() -> None:
-    """Aplica la estética original de Ultrón con acentos carmesí/oscuros y simetría limpia."""
+    """Aplica la estética original de ULTRON.IA con acentos carmesí/oscuros y simetría limpia."""
     st.markdown(
         """
         <style>
@@ -199,9 +199,9 @@ def _inyectar_estilo_ultron() -> None:
             margin-bottom: 12px;
         }
         .ultron-panel-title {
-            font-size: 1.05rem;
+            font-size: 1.15rem;
             font-weight: 700;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.08em;
             color: #fecaca;
             margin: 0;
         }
@@ -335,7 +335,7 @@ def _modulo_control_acceso() -> None:
             pitch_voz = st.slider("Tono grave (voz masculina)", 0.55, 1.00, 0.78, 0.01, key="voz_pitch")
             if st.button("Probar voz masculina", key="btn_test_voz", use_container_width=True):
                 st.session_state.ultron_voz_trigger = {
-                    "texto": "Sistema Ultrón en línea. Protocolos de análisis activos.",
+                    "texto": "Sistema ULTRON.IA en línea. Protocolos de análisis activos.",
                     "rate": rate_voz,
                     "pitch": pitch_voz,
                 }
@@ -343,20 +343,20 @@ def _modulo_control_acceso() -> None:
 
 
 def _modulo_chat_ultron() -> None:
-    """Caja de chat interactiva con Ultrón y lectura por voz masculina."""
-    with st.expander("Caja de Chat // Comando Ultrón", expanded=True):
+    """Caja de chat interactiva con ULTRON.IA y lectura por voz masculina."""
+    with st.expander("Caja de Chat // Comando ULTRON.IA", expanded=True):
         rate_voz = float(st.session_state.get("voz_rate", 0.96))
         pitch_voz = float(st.session_state.get("voz_pitch", 0.78))
 
         for msg in reversed(st.session_state.ultron_chat[-8:]):
-            etiqueta = "ULTRÓN" if msg["rol"] == "ultron" else "OPERADOR"
+            etiqueta = "ULTRON.IA" if msg["rol"] == "ultron" else "OPERADOR"
             st.markdown(f"**`[{msg['hora']}] {etiqueta}`:** {msg['texto']}")
 
         with st.form("form_chat_ultron", clear_on_submit=True):
             c_txt, c_btn = st.columns([4, 1])
             with c_txt:
                 prompt_msg = st.text_input(
-                    "Mensaje para Ultrón",
+                    "Mensaje para ULTRON.IA",
                     placeholder="Escribe una orden, consulta o análisis...",
                     label_visibility="collapsed",
                 )
@@ -385,7 +385,7 @@ def _modulo_chat_ultron() -> None:
             respuesta_u = _generar_respuesta_ultron(texto_u)
             st.session_state.ultron_chat.append({"rol": "usuario", "hora": ahora_str, "texto": texto_u})
             st.session_state.ultron_chat.append({"rol": "ultron", "hora": ahora_str, "texto": respuesta_u})
-            _registrar_evento("CHAT ULTRÓN", f"Consulta procesada: {texto_u[:60]}", "NORMAL")
+            _registrar_evento("CHAT ULTRON.IA", f"Consulta procesada: {texto_u[:60]}", "NORMAL")
             st.session_state.ultron_voz_trigger = {
                 "texto": respuesta_u,
                 "rate": rate_voz,
@@ -606,7 +606,7 @@ def _modulo_monitor_objetivos() -> None:
 
 
 def render_ultron_suite() -> None:
-    """Renderiza Ultrón alineado a la izquierda con clave, chat, voz masculina y 5 módulos."""
+    """Renderiza ULTRON.IA alineado a la izquierda con clave, chat, voz masculina y 5 módulos."""
     _init_ultron_state()
     _inyectar_estilo_ultron()
 
@@ -615,7 +615,7 @@ def render_ultron_suite() -> None:
         st.markdown(
             """
             <div class="ultron-panel-header">
-                <p class="ultron-panel-title">SUBSISTEMA ULTRÓN // ANÁLISIS, RIESGO Y CONTROL</p>
+                <p class="ultron-panel-title">ULTRON.IA</p>
                 <p class="ultron-panel-sub">Núcleo de comando con acceso protegido, chat táctico y síntesis de voz masculina.</p>
             </div>
             """,
@@ -623,15 +623,15 @@ def render_ultron_suite() -> None:
         )
 
         if not st.session_state.ultron_autenticado:
-            st.warning("Acceso restringido. Ingresa la clave de seguridad para habilitar Ultrón.")
+            st.warning("Acceso restringido. Ingresa la clave de seguridad para habilitar ULTRON.IA.")
             with st.form("form_login_ultron"):
                 clave_ingresada = st.text_input("Contraseña de acceso", type="password")
-                entrar = st.form_submit_button("Desbloquear Ultrón")
+                entrar = st.form_submit_button("Desbloquear ULTRON.IA")
             st.caption(f"Clave inicial configurada: `{st.session_state.ultron_clave_activa}`")
             if entrar:
                 if clave_ingresada == st.session_state.ultron_clave_activa:
                     st.session_state.ultron_autenticado = True
-                    _registrar_evento("ACCESO", "Sesión de Ultrón desbloqueada.", "NORMAL")
+                    _registrar_evento("ACCESO", "Sesión de ULTRON.IA desbloqueada.", "NORMAL")
                     st.rerun()
                 else:
                     st.error("Clave incorrecta. Intenta nuevamente.")
@@ -657,5 +657,5 @@ def render_ultron_suite() -> None:
 
 
 if __name__ == "__main__":
-    st.set_page_config(page_title="ULTRÓN — Subsistema Analítico", layout="wide")
+    st.set_page_config(page_title="ULTRON.IA", layout="wide")
     render_ultron_suite()
