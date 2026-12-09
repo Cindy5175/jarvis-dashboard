@@ -343,7 +343,7 @@ if __name__ == "__main__":
     st.set_page_config(page_title="ULTRON.IA", layout="wide")
     render_ultron_suite()
 # ==============================================================================
-# BLOQUE INFERIOR COMPLETO // TRON INTEGRADO BAJO MÓDULO 5 (COLUMNA IZQUIERDA)
+# BLOQUE INFERIOR COMPLETO // TODOS LOS MÓDULOS + TRON A LA IZQUIERDA (MODO OCULTO)
 # ==============================================================================
 import streamlit.components.v1 as components
 
@@ -366,16 +366,24 @@ if _tron_esta_desbloqueado():
     st.markdown(
         """
         <style>
-            /* Oculta la barra lateral vacía de Streamlit para mantener 2 columnas limpias */
-            section[data-testid="stSidebar"],
-            button[data-testid="stSidebarCollapsedControl"] {
-                display: none !important;
+            /* Ancho cómodo para la barra lateral izquierda desplegable */
+            section[data-testid="stSidebar"] {
+                min-width: 320px !important;
+                max-width: 360px !important;
+            }
+            /* Botón superior izquierdo bien visible para abrir/ocultar el panel */
+            button[data-testid="stSidebarCollapsedControl"],
+            div[data-testid="stSidebarCollapsedControl"] button {
+                border: 1px solid rgba(220, 65, 55, 0.55) !important;
+                background: rgba(20, 20, 24, 0.92) !important;
+                color: #f8fafc !important;
+                border-radius: 8px !important;
             }
 
-            /* Contenedor y tarjetas con la misma estética que Módulos Operativos */
+            /* Estética de Tron idéntica a Módulos Operativos */
             .tron-mod-wrap {
                 margin-top: 12px;
-                padding-top: 8px;
+                padding-top: 10px;
                 border-top: 1px solid rgba(255, 255, 255, 0.08);
                 font-family: "Source Sans Pro", sans-serif;
             }
@@ -417,7 +425,7 @@ if _tron_esta_desbloqueado():
             }
             .tron-mod-title {
                 display: block;
-                font-size: 0.80rem;
+                font-size: 0.78rem;
                 font-weight: 600;
                 color: #f8fafc !important;
                 line-height: 1.2;
@@ -425,7 +433,7 @@ if _tron_esta_desbloqueado():
             }
             .tron-mod-sub {
                 display: block;
-                font-size: 0.68rem;
+                font-size: 0.66rem;
                 color: #cbd5e1 !important;
                 opacity: 0.85;
                 margin-top: 2px;
@@ -433,56 +441,86 @@ if _tron_esta_desbloqueado():
                 text-decoration: none !important;
             }
         </style>
-
-        <div id="tron-favoritas-anchor" class="tron-mod-wrap">
-            <div class="tron-mod-label">👑 Tron // Favoritas Clave</div>
-            <div class="tron-mod-grid">
-                <a class="tron-mod-btn" href="https://www.wolframalpha.com/" target="_blank">
-                    <span class="tron-mod-title">🧮 WolframAlpha</span>
-                    <span class="tron-mod-sub">Cálculo y ciencia</span>
-                </a>
-                <a class="tron-mod-btn" href="https://explainshell.com/" target="_blank">
-                    <span class="tron-mod-title">💻 ExplainShell</span>
-                    <span class="tron-mod-sub">Comandos terminal</span>
-                </a>
-                <a class="tron-mod-btn" href="https://archive.ph/" target="_blank">
-                    <span class="tron-mod-title">🗄️ archive.ph</span>
-                    <span class="tron-mod-sub">Respaldo web</span>
-                </a>
-                <a class="tron-mod-btn" href="https://www.virustotal.com/" target="_blank">
-                    <span class="tron-mod-title">🛡️ VirusTotal</span>
-                    <span class="tron-mod-sub">Análisis enlaces</span>
-                </a>
-            </div>
-        </div>
         """,
         unsafe_allow_html=True,
     )
+
+    with st.sidebar:
+        st.markdown(
+            """
+            <div id="tron-favoritas-anchor" class="tron-mod-wrap">
+                <div class="tron-mod-label">👑 Tron // Favoritas Clave</div>
+                <div class="tron-mod-grid">
+                    <a class="tron-mod-btn" href="https://www.wolframalpha.com/" target="_blank">
+                        <span class="tron-mod-title">🧮 WolframAlpha</span>
+                        <span class="tron-mod-sub">Cálculo y ciencia</span>
+                    </a>
+                    <a class="tron-mod-btn" href="https://explainshell.com/" target="_blank">
+                        <span class="tron-mod-title">💻 ExplainShell</span>
+                        <span class="tron-mod-sub">Comandos terminal</span>
+                    </a>
+                    <a class="tron-mod-btn" href="https://archive.ph/" target="_blank">
+                        <span class="tron-mod-title">🗄️ archive.ph</span>
+                        <span class="tron-mod-sub">Respaldo web</span>
+                    </a>
+                    <a class="tron-mod-btn" href="https://www.virustotal.com/" target="_blank">
+                        <span class="tron-mod-title">🛡️ VirusTotal</span>
+                        <span class="tron-mod-sub">Análisis enlaces</span>
+                    </a>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     components.html(
         """
         <script>
         (function() {
-            function ubicarTronBajoModulo5() {
+            function moverTodoALaIzquierdaOculto() {
                 const doc = window.parent.document;
-                const tron = doc.getElementById("tron-favoritas-anchor");
-                if (!tron) return;
+                const sidebarContent = doc.querySelector('section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]')
+                    || doc.querySelector('section[data-testid="stSidebar"] > div');
+                const tronAnchor = doc.getElementById("tron-favoritas-anchor");
+                if (!sidebarContent || !tronAnchor) return;
 
-                const bloques = Array.from(doc.querySelectorAll('[data-testid="stVerticalBlock"]'));
-                const colModulos = bloques.find(b =>
-                    b.innerText &&
-                    b.innerText.includes("Módulos Operativos") &&
-                    b.innerText.includes("Monitor de Tareas")
+                const tronElem = tronAnchor.closest('[data-testid="element-container"]') || tronAnchor;
+
+                // Localiza la columna izquierda que contiene Arsenal de Control y Módulos Operativos
+                const columnas = Array.from(doc.querySelectorAll('[data-testid="column"], [data-testid="stColumn"]'));
+                const colIzquierda = columnas.find(c =>
+                    c.innerText &&
+                    c.innerText.includes("Arsenal de Control") &&
+                    c.innerText.includes("Módulos Operativos")
                 );
 
-                if (colModulos && tron.parentElement !== colModulos) {
-                    const contenedorPadre = tron.closest('[data-testid="element-container"]') || tron;
-                    colModulos.appendChild(contenedorPadre);
+                if (colIzquierda) {
+                    const hijos = Array.from(colIzquierda.children);
+                    hijos.forEach(h => {
+                        sidebarContent.insertBefore(h, tronElem);
+                    });
+                    colIzquierda.style.display = "none";
+                }
+
+                // Asegura que el Tron quede siempre al final, debajo del Módulo 5
+                sidebarContent.appendChild(tronElem);
+
+                // Colapsa la barra lateral una vez al cargar para dejarla en modo oculto
+                if (!window.parent.__tronSidebarColapsado) {
+                    const sidebar = doc.querySelector('section[data-testid="stSidebar"]');
+                    const btnCerrar = doc.querySelector('section[data-testid="stSidebar"] button[kind="header"]')
+                        || doc.querySelector('[data-testid="stSidebarHeader"] button')
+                        || doc.querySelector('section[data-testid="stSidebar"] button');
+                    if (sidebar && sidebar.getAttribute("aria-expanded") !== "false" && btnCerrar) {
+                        btnCerrar.click();
+                        window.parent.__tronSidebarColapsado = true;
+                    }
                 }
             }
-            ubicarTronBajoModulo5();
-            setTimeout(ubicarTronBajoModulo5, 250);
-            setTimeout(ubicarTronBajoModulo5, 800);
+
+            moverTodoALaIzquierdaOculto();
+            setTimeout(moverTodoALaIzquierdaOculto, 300);
+            setTimeout(moverTodoALaIzquierdaOculto, 900);
         })();
         </script>
         """,
