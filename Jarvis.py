@@ -726,4 +726,264 @@ def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad
     html_banner = (
         f'<div style="border:1.5px solid {color_main};background:linear-gradient(135deg,{grad_start} 0%,{bg_dark} 100%);'
         f'padding:14px 18px;border-radius:10px;margin:0 auto 14px auto;max-width:860px;font-family:monospace;color:{color_main};">'
-        f'<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.68rem;letter-spacing:1px;opacity:0.85;margin-bottom:
+        f'<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.68rem;letter-spacing:1px;opacity:0.85;margin-bottom:8px;border-bottom:1px solid {color_main}33;padding-bottom:5px;">'
+        f'<span>STARK-HUD // NODO BUIN (-33.73°S, -70.74°W)</span>'
+        f'<span>POWER 100% • ARC-CORE LOCKED</span>'
+        f'</div>'
+        f'<div style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;">'
+        f'{emblema_svg}'
+        f'<div style="text-align:left;">'
+        f'<h2 style="margin:0;color:{color_main};font-size:1.5rem;letter-spacing:1px;">J.A.R.V.I.S. // {nucleo_activo}</h2>'
+        f'<div id="reloj-vivo-buin" style="font-size:0.84rem;opacity:0.94;color:{color_main};margin-top:3px;">'
+        f'NODO BUIN, CHILE • {ahora_chile.strftime("%d/%m/%Y %H:%M:%S")} • {capa_radar}</div>'
+        f'</div>'
+        f'</div>'
+        f'</div>'
+        "<script>(function(){try{"
+        'const el=document.getElementById("reloj-vivo-buin");'
+        f'const capa={json.dumps(capa_radar)};'
+        "function pad(n){return String(n).padStart(2,'0');}"
+        "function actualizarReloj(){"
+        "if(!el)return;"
+        "const now=new Date();"
+        "const utcMs=now.getTime()+(now.getTimezoneOffset()*60000);"
+        "const cl=new Date(utcMs-(3*3600000));"
+        "const fecha=pad(cl.getDate())+'/'+pad(cl.getMonth()+1)+'/'+cl.getFullYear();"
+        "const hora=pad(cl.getHours())+':'+pad(cl.getMinutes())+':'+pad(cl.getSeconds());"
+        "el.textContent='NODO BUIN, CHILE • '+fecha+' '+hora+' • '+capa;"
+        "}"
+        "if(window.__jarvisRelojTimer)clearInterval(window.__jarvisRelojTimer);"
+        "actualizarReloj();"
+        "window.__jarvisRelojTimer=setInterval(actualizarReloj,1000);"
+        "}catch(e){}})();</script>"
+    )
+    try:
+        components.html(html_banner, height=122)
+    except Exception:
+        st.markdown(
+            f'<div class="holo-brain-box">'
+            f'<div style="display:flex;align-items:center;justify-content:center;gap:12px;">'
+            f'{emblema_svg}'
+            f'<div style="text-align:left;">'
+            f'<h2 style="margin:0;">J.A.R.V.I.S. // {nucleo_activo}</h2>'
+            f'<div style="font-size:0.86rem;opacity:0.9;">NODO BUIN, CHILE • {ahora_chile.strftime("%d/%m/%Y %H:%M:%S")} • {capa_radar}</div>'
+            f'</div></div></div>',
+            unsafe_allow_html=True,
+        )
+
+
+def renderizar_globo_orbital(capa_actual, color_main="#00f3ff"):
+    html_globo = (
+        f'<div style="border:1px solid {color_main};background:#040a17;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;box-sizing:border-box;">'
+        '<canvas id="holo-globe-canvas" width="250" height="106" style="width:100%;height:106px;border-radius:4px;display:block;"></canvas>'
+        f'<div style="font-size:0.65rem;line-height:1.25;opacity:0.92;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ORBITAL LINK • {capa_actual}</div>'
+        '<div style="font-size:0.59rem;line-height:1.2;opacity:0.75;margin-top:2px;">TELEMETRÍA ORBITAL • -33.73°S, -70.74°W</div>'
+        "</div>"
+        "<script>(function(){try{"
+        'const c=document.getElementById("holo-globe-canvas");'
+        "if(!c)return;const ctx=c.getContext('2d');"
+        f'const mainColor={json.dumps(color_main)};'
+        "let ang=0;"
+        "function step(){ang+=0.04;ctx.clearRect(0,0,c.width,c.height);"
+        "const cx=c.width/2,cy=c.height/2,r=34;"
+        "ctx.strokeStyle=mainColor+'66';ctx.lineWidth=1;"
+        "ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();"
+        "ctx.beginPath();ctx.ellipse(cx,cy,r*Math.cos(ang*0.4)||5,r,0,0,Math.PI*2);ctx.stroke();"
+        "ctx.beginPath();ctx.ellipse(cx,cy,r,r*0.35,0.25,0,Math.PI*2);ctx.stroke();"
+        "const ox=cx+Math.cos(ang)*(r+12);const oy=cy+Math.sin(ang)*11;"
+        "ctx.fillStyle='#39ff14';ctx.beginPath();ctx.arc(ox,oy,3,0,Math.PI*2);ctx.fill();"
+        "ctx.fillStyle=mainColor;ctx.font='9px monospace';"
+        "ctx.fillText('BUIN -33.73°S',6,11);ctx.fillText('SAT-07 [LOCK]',c.width-76,c.height-6);}"
+        "if(window.__jarvisGloboTimer)clearInterval(window.__jarvisGloboTimer);"
+        "window.__jarvisGloboTimer=setInterval(step,70);"
+        "step();"
+        "}catch(e){}})();</script>"
+    )
+    try:
+        components.html(html_globo, height=168)
+    except Exception:
+        pass
+
+
+def renderizar_camara_nocturna(modo_camara, color_tema="#00f3ff"):
+    es_ir = "INFRARROJO" in modo_camara
+    color_main = color_tema if es_ir else "#39ff14"
+    filtro_css = (
+        "grayscale(100%) contrast(155%) brightness(115%) sepia(100%) hue-rotate(155deg) saturate(320%)"
+        if es_ir
+        else "grayscale(100%) contrast(150%) brightness(120%) sepia(100%) hue-rotate(68deg) saturate(350%)"
+    )
+    html_cam = (
+        f'<div style="border:1px solid {color_main};background:#030906;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};">'
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:0.70rem;font-weight:bold;margin-bottom:4px;">'
+        "<span>● CAM-01 // BUIN</span>"
+        f'<button id="btn-cam-real" type="button" style="background:{color_main};color:#040a07;border:none;border-radius:4px;padding:2px 6px;font-family:monospace;font-size:0.65rem;font-weight:bold;cursor:pointer;">Activar Cámara</button>'
+        "</div>"
+        '<video id="cam-real-video" autoplay playsinline muted style="display:none;"></video>'
+        '<canvas id="cam-nocturna-canvas" width="250" height="135" style="width:100%;height:135px;border-radius:4px;background:#020704;"></canvas>'
+        '<div id="estado-cam-jarvis" style="font-size:0.66rem;opacity:0.85;margin-top:3px;">Modo simulado listo • Pulsa "Activar Cámara"</div>'
+        "</div>"
+        "<script>(function(){try{"
+        'const c=document.getElementById("cam-nocturna-canvas");'
+        'const v=document.getElementById("cam-real-video");'
+        'const btn=document.getElementById("btn-cam-real");'
+        'const stEl=document.getElementById("estado-cam-jarvis");'
+        "if(!c)return;"
+        'const ctx=c.getContext("2d");'
+        f'const mainColor={json.dumps(color_main)};const filtro={json.dumps(filtro_css)};'
+        "let scanY=0,t=0,camActiva=false;"
+        "async function iniciarCamaraReal(){try{"
+        "if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){"
+        'if(stEl)stEl.textContent="Cámara no soportada • Modo simulado";return;}'
+        "if(window.__jarvisCamStream){window.__jarvisCamStream.getTracks().forEach(tr=>tr.stop());}"
+        'const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});'
+        "window.__jarvisCamStream=stream;if(v){v.srcObject=stream;await v.play();}"
+        'camActiva=true;if(stEl)stEl.textContent="Cámara real activa con filtro nocturno";}'
+        'catch(e){camActiva=false;if(stEl)stEl.textContent="Permiso denegado o sin HTTPS • Simulado";}}'
+        "if(btn)btn.onclick=iniciarCamaraReal;"
+        "function draw(){t+=0.05;ctx.save();"
+        'if(camActiva&&v&&v.readyState>=2){ctx.filter=filtro;ctx.drawImage(v,0,0,c.width,c.height);ctx.filter="none";}'
+        'else{ctx.fillStyle="#030a06";ctx.fillRect(0,0,c.width,c.height);'
+        'ctx.strokeStyle=mainColor+"22";ctx.lineWidth=1;'
+        "for(let x=0;x<c.width;x+=25){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke();}"
+        "for(let y=0;y<c.height;y+=22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke();}"
+        'ctx.fillStyle=mainColor+"33";ctx.fillRect(20,78,52,34);ctx.fillRect(165,68,64,44);'
+        "ctx.beginPath();ctx.arc(125+Math.sin(t)*14,62+Math.cos(t*1.3)*6,7,0,Math.PI*2);"
+        "ctx.strokeStyle=mainColor;ctx.stroke();"
+        "for(let i=0;i<60;i++){const nx=(i*37+Math.floor(t*90))%c.width;const ny=(i*53+Math.floor(t*45))%c.height;"
+        'ctx.fillStyle=mainColor+"44";ctx.fillRect(nx,ny,2,2);}}'
+        'scanY=(scanY+2.2)%c.height;ctx.strokeStyle=mainColor+"aa";ctx.beginPath();'
+        "ctx.moveTo(0,scanY);ctx.lineTo(c.width,scanY);ctx.stroke();"
+        'ctx.fillStyle=mainColor;ctx.font="bold 10px monospace";'
+        'ctx.fillText(camActiva?"LIVE CAM [●] NIGHT-OPTIC":"SIM [●] IR-GAIN: +24dB",8,14);'
+        'ctx.fillText("SECTOR BUIN SUR",8,c.height-8);ctx.restore();}'
+        "if(window.__jarvisCamTimer)clearInterval(window.__jarvisCamTimer);"
+        "window.__jarvisCamTimer=setInterval(draw,80);draw();"
+        "}catch(e){}})();</script>"
+    )
+    try:
+        components.html(html_cam, height=192)
+    except Exception:
+        pass
+
+
+def limpiar_texto_para_voz(texto):
+    limpio = re.sub(r"^\[[^\]]+\]\s*", "", texto or "")
+    limpio = re.sub(r"\[[^\]]+\]\([^)]+\)", " enlace ", limpio)
+    limpio = re.sub(r"https?://\S+", " enlace ", limpio)
+    limpio = re.sub(r"[*_`#>\[\]|]+", " ", limpio)
+    limpio = re.sub(r"([.!?])\s+", r"\1 ", limpio)
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    if len(limpio) <= 900:
+        return limpio
+    corte = limpio[:900]
+    ultimo_fin = max(corte.rfind(". "), corte.rfind("! "), corte.rfind("? "))
+    return corte[: ultimo_fin + 1] if ultimo_fin > 300 else corte
+
+
+def programar_voz(texto, idioma=None):
+    if st.session_state.get("voz_masculina_activa", True):
+        _, cfg = obtener_config_idioma()
+        lang_final = idioma or cfg["code"]
+        limpio = limpiar_texto_para_voz(texto)
+        if limpio:
+            st.session_state["pendiente_voz"] = {"texto": limpio, "idioma": lang_final}
+
+
+def reproducir_voz_pendiente():
+    pendiente = st.session_state.get("pendiente_voz")
+    if not pendiente or not st.session_state.get("voz_masculina_activa", True):
+        return
+    st.session_state["pendiente_voz"] = None
+    txt_json = json.dumps(pendiente["texto"])
+    lang = pendiente["idioma"]
+    lang_prefix = lang.split("-")[0]
+    js_voz = (
+        "<script>(function(){try{if(!('speechSynthesis' in window))return;"
+        "if(window.__jarvisVozTimer){clearTimeout(window.__jarvisVozTimer);}"
+        "window.speechSynthesis.cancel();"
+        "function elegirVoz(voices){"
+        "if(!voices||!voices.length)return null;"
+        f"const exactas=voices.filter(v=>new RegExp('^{lang}','i').test(v.lang||''));"
+        f"const familia=voices.filter(v=>new RegExp('^{lang_prefix}(-|_|$)','i').test(v.lang||''));"
+        "const pool=exactas.length?exactas:(familia.length?familia:voices);"
+        "return pool.find(v=>/jorge|diego|carlos|enrique|pablo|mateo|alonso|raul|daniel|david|thomas|pierre|lucas|marco|male|hombre|man/i.test(v.name||''))||pool[0]||voices[0];}"
+        "let yaHablo=false;"
+        "function hablarUnaVez(){"
+        "if(yaHablo)return;yaHablo=true;"
+        "window.speechSynthesis.cancel();"
+        f"const u=new SpeechSynthesisUtterance({txt_json});"
+        f"u.lang={json.dumps(lang)};u.rate=1.0;u.pitch=0.92;"
+        "const v=elegirVoz(window.speechSynthesis.getVoices());if(v)u.voice=v;"
+        "window.speechSynthesis.speak(u);}"
+        "if(window.speechSynthesis.getVoices().length){hablarUnaVez();}"
+        "else{window.speechSynthesis.onvoiceschanged=function(){window.speechSynthesis.onvoiceschanged=null;hablarUnaVez();};"
+        "window.__jarvisVozTimer=setTimeout(hablarUnaVez,140);}"
+        "}catch(e){}})();</script>"
+    )
+    try:
+        components.html(js_voz, height=1)
+    except Exception:
+        pass
+
+
+def transcribir_audio_con_groq(archivo_audio, etiquetar_hablantes=False):
+    if client_groq is None or archivo_audio is None:
+        return ""
+    try:
+        raw_bytes = archivo_audio.getvalue()
+        nombre = getattr(archivo_audio, "name", "nota_voz.wav")
+        tr = client_groq.audio.transcriptions.create(
+            file=(nombre, raw_bytes),
+            model="whisper-large-v3",
+            response_format="text",
+        )
+        texto = (tr if isinstance(tr, str) else getattr(tr, "text", "") or "").strip()
+        if not texto:
+            return ""
+        if etiquetar_hablantes:
+            sys_fmt = (
+                "Formatea esta transcripción como nota clara. Si hay distintos turnos o hablantes, "
+                "etiquétalos como [Hablante 1] / [Hablante 2] o [Jefa] cuando sea evidente, "
+                "sin inventar nombres ni alterar el sentido."
+            )
+            resp = client_groq.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[
+                    {"role": "system", "content": sys_fmt},
+                    {"role": "user", "content": texto},
+                ],
+                temperature=0.3,
+                max_tokens=500,
+            )
+            formateado = (resp.choices[0].message.content or "").strip()
+            return formateado or texto
+        return texto
+    except Exception:
+        return ""
+
+
+def renderizar_microfono_voz(color_main="#00f3ff", btn_text="#060913"):
+    _, cfg = obtener_config_idioma()
+    lang_mic = cfg["code"]
+    js_mic = (
+        '<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px 0;flex-wrap:wrap;">'
+        f'<button id="btn-mic-jarvis" type="button" style="background:{color_main};color:{btn_text};'
+        f'border:1.5px solid {color_main};border-radius:6px;padding:6px 12px;font-family:monospace;'
+        'font-weight:bold;font-size:0.78rem;cursor:pointer;">🎤 Hablar por Voz</button>'
+        f'<span id="estado-mic-jarvis" style="color:{color_main};font-family:monospace;'
+        f'font-size:0.75rem;opacity:0.85;">Micrófono listo ({lang_mic})</span></div>'
+        "<script>(function(){try{"
+        'const btn=document.getElementById("btn-mic-jarvis");'
+        'const stEl=document.getElementById("estado-mic-jarvis");'
+        "if(!btn||!stEl)return;"
+        "const SR=window.SpeechRecognition||window.webkitSpeechRecognition;"
+        'if(!SR){stEl.textContent="Dictado por voz no soportado en este navegador";return;}'
+        "btn.onclick=function(){try{const rec=new SR();rec.lang=" + json.dumps(lang_mic) + ";"
+        "rec.interimResults=false;rec.maxAlternatives=1;"
+        'stEl.textContent="Escuchando, jefa...";'
+        "rec.onresult=function(ev){"
+        "const r0=ev.results&&ev.results[0]&&ev.results[0][0];"
+        'const dicho=(r0&&r0.transcript)||"";'
+        'stEl.textContent=dicho?("Escuchado: "+dicho):"No se captó audio";'
+        "if(!d
