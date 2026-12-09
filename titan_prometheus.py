@@ -228,4 +228,389 @@ def _disparar_voz_masculina(texto: str, rate: float = 0.96, pitch: float = 0.78)
 def _inyectar_estilo_ultron() -> None:
     st.markdown(
         "<style>"
-        "section[data-testid='stSidebar']{min-width:3
+        "section[data-testid='stSidebar']{min-width:315px !important;max-width:365px !important;background:linear-gradient(180deg,#18181b 0%,#121215 100%);border-right:1px solid #3f3f46;}"
+        "button[data-testid='stSidebarCollapsedControl'],div[data-testid='stSidebarCollapsedControl'] button{border:1px solid rgba(220,38,38,.55) !important;background:rgba(24,24,27,.94) !important;color:#f4f4f5 !important;border-radius:8px !important;}"
+        ".ultron-sidebar-card{background:linear-gradient(145deg,#27272a 0%,#18181b 55%,#3f1316 100%);border:1px solid #52525b;box-shadow:inset 0 1px 0 rgba(244,244,245,.16),0 4px 12px rgba(0,0,0,.35);border-radius:10px;padding:12px 14px;margin-bottom:12px;}"
+        ".ultron-core-badge{text-align:center;font-weight:800;font-size:.92rem;letter-spacing:.08em;color:#f4f4f5;}"
+        ".ultron-core-sub{text-align:center;font-size:.70rem;letter-spacing:.05em;color:#fca5a5;margin-top:3px;}"
+        ".tron-mod-wrap{margin:6px 0 14px 0;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.09);}"
+        ".tron-mod-label{font-size:.92rem;font-weight:700;color:#e4e4e7;margin-bottom:8px;letter-spacing:.02em;}"
+        ".tron-mod-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}"
+        "a.tron-mod-btn,a.tron-mod-btn:link,a.tron-mod-btn:visited,a.tron-mod-btn:active{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:54px;padding:8px 6px;border-radius:8px;background:linear-gradient(135deg,#2d2d33 0%,#1e1e22 65%,#2e1518 100%);border:1px solid #52525b;box-shadow:inset 0 1px 0 rgba(255,255,255,.10);color:#e4e4e7 !important;text-align:center;text-decoration:none !important;transition:border-color .18s ease,background .18s ease;}"
+        "a.tron-mod-btn:hover{border-color:#dc2626;background:linear-gradient(135deg,#3b1418 0%,#241316 100%);color:#ffffff !important;text-decoration:none !important;}"
+        ".tron-mod-title{display:block;font-size:.78rem;font-weight:700;color:#f4f4f5 !important;line-height:1.2;text-decoration:none !important;}"
+        ".tron-mod-sub{display:block;font-size:.66rem;color:#a1a1aa !important;margin-top:2px;line-height:1.15;text-decoration:none !important;}"
+        ".ultron-hud-banner{background:linear-gradient(110deg,#27272a 0%,#3b1418 52%,#18181b 100%);border:1px solid #71717a;border-left:4px solid #dc2626;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 16px rgba(0,0,0,.35);border-radius:10px;padding:14px 18px;margin-bottom:12px;}"
+        ".ultron-hud-kicker{font-size:.74rem;letter-spacing:.08em;color:#fca5a5;font-weight:700;margin:0 0 4px 0;}"
+        ".ultron-hud-title{font-size:1.35rem;font-weight:800;letter-spacing:.08em;color:#f4f4f5;margin:0;}"
+        ".ultron-hud-sub{font-size:.83rem;color:#d4d4d8;margin:4px 0 0 0;}"
+        ".ultron-kpi-box{background:linear-gradient(160deg,#323238 0%,#1f1f23 100%);border:1px solid #52525b;box-shadow:inset 0 1px 0 rgba(255,255,255,.12);border-radius:8px;padding:10px 12px;margin-bottom:12px;}"
+        ".ultron-kpi-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#a1a1aa;margin:0;}"
+        ".ultron-kpi-val{font-size:1.02rem;font-weight:700;color:#f4f4f5;font-variant-numeric:tabular-nums;margin:3px 0 0 0;}"
+        ".ultron-chat-box{background:linear-gradient(180deg,#232328 0%,#18181b 100%);border:1px solid #52525b;box-shadow:inset 0 1px 0 rgba(255,255,255,.09);border-radius:10px;padding:14px 16px;margin-bottom:12px;}"
+        "div[data-testid='stExpander']>details{background:linear-gradient(135deg,#2d2d33 0%,#1e1e22 65%,#2e1518 100%);border:1px solid #52525b;box-shadow:inset 0 1px 0 rgba(255,255,255,.10);border-radius:8px;margin-bottom:8px;}"
+        "div[data-testid='stExpander']>details>summary{color:#e4e4e7;font-weight:600;}"
+        ".ultron-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:.75rem;font-weight:600;margin-left:6px;}"
+        ".ultron-badge-critico{color:#fca5a5;background:rgba(220,38,38,.24);border:1px solid rgba(248,113,113,.45);}"
+        ".ultron-badge-moderado{color:#fcd34d;background:rgba(217,119,6,.22);border:1px solid rgba(251,191,36,.40);}"
+        ".ultron-badge-bajo{color:#e4e4e7;background:rgba(161,161,170,.22);border:1px solid rgba(212,212,216,.35);}"
+        "</style>",
+        unsafe_allow_html=True,
+    )
+
+
+def _inyectar_reloj_vivo() -> None:
+    st_html(
+        "<script>(function(){function t(){const e=window.parent.document.getElementById('ultron-live-clock');if(!e)return;e.textContent=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())+' CLT';}t();if(window.__ultronClockInterval)clearInterval(window.__ultronClockInterval);window.__ultronClockInterval=setInterval(t,1000);})();</script>",
+        height=0,
+    )
+
+
+def _render_tron_favoritas() -> None:
+    st.markdown(
+        """
+        <div class="tron-mod-wrap">
+            <div class="tron-mod-label">👑 Tron // Favoritas Clave</div>
+            <div class="tron-mod-grid">
+                <a class="tron-mod-btn" href="https://www.wolframalpha.com/" target="_blank">
+                    <span class="tron-mod-title">🧮 WolframAlpha</span>
+                    <span class="tron-mod-sub">Cálculo y ciencia</span>
+                </a>
+                <a class="tron-mod-btn" href="https://explainshell.com/" target="_blank">
+                    <span class="tron-mod-title">💻 ExplainShell</span>
+                    <span class="tron-mod-sub">Comandos terminal</span>
+                </a>
+                <a class="tron-mod-btn" href="https://archive.ph/" target="_blank">
+                    <span class="tron-mod-title">🗄️ archive.ph</span>
+                    <span class="tron-mod-sub">Respaldo web</span>
+                </a>
+                <a class="tron-mod-btn" href="https://www.virustotal.com/" target="_blank">
+                    <span class="tron-mod-title">🛡️ VirusTotal</span>
+                    <span class="tron-mod-sub">Análisis enlaces</span>
+                </a>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _modulo_control_acceso() -> None:
+    with st.expander("Clave de Acceso y Voz de Hombre", expanded=False):
+        nueva_clave = st.text_input(
+            "Clave actual del núcleo",
+            value=st.session_state.ultron_clave_activa,
+            type="password",
+            key="input_nueva_clave",
+        )
+        if st.button("Guardar clave", key="btn_guardar_clave", use_container_width=True) and nueva_clave.strip():
+            st.session_state.ultron_clave_activa = nueva_clave.strip()
+            _registrar_evento("SEGURIDAD", "Clave de acceso actualizada.", "MODERADO")
+            st.success("Clave actualizada.")
+        st.slider("Velocidad de voz", 0.75, 1.15, 0.96, 0.01, key="voz_rate")
+        st.slider("Tono grave (voz masculina)", 0.55, 1.00, 0.78, 0.01, key="voz_pitch")
+
+
+def _modulo_radar_anomalias() -> None:
+    with st.expander("1. Radar de Anomalías y Alertas Inteligentes", expanded=False):
+        base = st.number_input("Valor de referencia", value=100.0, step=1.0, key="radar_base")
+        actual = st.number_input("Valor observado", value=106.5, step=0.5, key="radar_actual")
+        umbral = st.slider("Umbral de alerta (%)", 1.0, 25.0, 5.0, 0.5, key="radar_umbral")
+        var_pct = ((actual - base) / base * 100.0) if base != 0 else 0.0
+        anom = abs(var_pct) >= umbral
+        m1, m2 = st.columns(2)
+        m1.metric("Variación", f"{var_pct:+.2f}%")
+        m2.metric("Estado", "ANOMALÍA" if anom else "ESTABLE")
+        if anom:
+            st.warning(f"Desviación detectada ({var_pct:+.2f}%), supera ±{umbral:.1f}%.")
+            if st.button("Registrar alerta en bitácora", key="btn_radar_log", use_container_width=True):
+                _registrar_evento(
+                    "RADAR DE ANOMALÍAS",
+                    f"Desviación {var_pct:+.2f}% ({base} -> {actual}).",
+                    "CRÍTICO",
+                )
+                st.success("Alerta registrada.")
+        else:
+            st.info("Parámetros dentro del margen esperado.")
+
+
+def _modulo_simulador_escenarios() -> None:
+    with st.expander("2. Simulador de Escenarios (What-If)", expanded=False):
+        monto = st.number_input("Monto / Escala base", value=1000.0, step=50.0, key="sim_base")
+        ajuste = st.slider("Ajuste proyectado (%)", -50.0, 100.0, 15.0, 1.0, key="sim_ajuste")
+        ciclos = st.number_input("Ciclos / Periodos", 1, 36, 3, 1, key="sim_ciclos")
+        proy = monto * ((1.0 + ajuste / 100.0) ** ciclos)
+        m1, m2 = st.columns(2)
+        m1.metric("Proyección", f"{proy:,.2f}")
+        m2.metric("Impacto", f"{proy - monto:+,.2f}")
+        if st.button("Guardar escenario en bitácora", key="btn_sim_log", use_container_width=True):
+            _registrar_evento(
+                "SIMULADOR WHAT-IF",
+                f"Base {monto:,.2f} con {ajuste:+.1f}% en {ciclos} ciclos -> {proy:,.2f}.",
+                "MODERADO",
+            )
+            st.success("Escenario guardado.")
+
+
+def _modulo_analizador_texto() -> None:
+    with st.expander("3. Analizador de Texto y Patrones", expanded=False):
+        txt = st.text_area(
+            "Texto a inspeccionar",
+            height=95,
+            placeholder="Pega aquí un informe, nota o texto...",
+            key="txt_input",
+        )
+        if txt.strip():
+            palabras = re.findall(r"\b\w+\b", txt.lower())
+            oraciones = [s.strip() for s in re.split(r"[.!?]+", txt) if s.strip()]
+            stops = {
+                "de", "la", "el", "en", "y", "a", "los", "las", "del", "que",
+                "un", "una", "por", "con", "para", "se", "es", "al", "lo",
+                "como", "más", "pero", "su",
+            }
+            freq = {}
+            for p in palabras:
+                if len(p) > 2 and p not in stops:
+                    freq[p] = freq.get(p, 0) + 1
+            top = sorted(freq.items(), key=lambda x: x[1], reverse=True)[:4]
+            c1, c2 = st.columns(2)
+            c1.metric("Palabras", len(palabras))
+            c2.metric("Oraciones", len(oraciones))
+            st.caption(oraciones[0] if oraciones else txt.strip()[:140])
+            if top:
+                st.markdown("**Patrones:** " + ", ".join(f"`{k}` ({v})" for k, v in top))
+        else:
+            st.caption("Ingresa un texto para calcular métricas y patrones clave.")
+
+
+def _modulo_bitacora_decisiones() -> None:
+    with st.expander("4. Registro de Decisiones y Bitácora del Sistema", expanded=False):
+        nivel = st.selectbox("Nivel", ["NORMAL", "MODERADO", "CRÍTICO"], key="log_nivel")
+        nota = st.text_input(
+            "Decisión o evento del sistema",
+            placeholder="Ej. Precio regular fijado en $24 USD",
+            key="log_nota",
+        )
+        b1, b2 = st.columns(2)
+        if b1.button("Anotar", key="btn_log_add", use_container_width=True) and nota.strip():
+            _registrar_evento("DECISIÓN MANUAL", nota.strip(), nivel)
+            st.rerun()
+        if b2.button("Purgar", key="btn_log_clear", use_container_width=True):
+            st.session_state.ultron_logs = []
+            st.rerun()
+        for item in st.session_state.ultron_logs[:6]:
+            st.markdown(f"- **`[{item['hora']}]`** **{item['modulo']}** (`{item['nivel']}`) — {item['evento']}")
+        if not st.session_state.ultron_logs:
+            st.caption("Bitácora vacía.")
+
+
+def _modulo_monitor_objetivos() -> None:
+    with st.expander("5. Monitor de Tareas y Objetivos Críticos", expanded=False):
+        tit = st.text_input(
+            "Nuevo objetivo",
+            placeholder="Ej. Subir capturas a Codester",
+            key="obj_titulo",
+        )
+        prio = st.selectbox("Prioridad", ["CRÍTICO", "MODERADO", "BAJO"], key="obj_prio")
+        prog = st.slider("Avance (%)", 0, 100, 25, 5, key="obj_prog")
+        if st.button("Añadir", key="btn_obj_add", use_container_width=True) and tit.strip():
+            st.session_state.ultron_objectives.append(
+                {"titulo": tit.strip(), "prioridad": prio, "progreso": prog}
+            )
+            st.rerun()
+        for idx, obj in enumerate(st.session_state.ultron_objectives):
+            badge = {
+                "CRÍTICO": "ultron-badge-critico",
+                "MODERADO": "ultron-badge-moderado",
+                "BAJO": "ultron-badge-bajo",
+            }.get(obj["prioridad"], "ultron-badge-bajo")
+            st.markdown(
+                f"**{obj['titulo']}** <span class='ultron-badge {badge}'>{obj['prioridad']}</span>",
+                unsafe_allow_html=True,
+            )
+            c_s, c_q = st.columns([4, 1])
+            nuevo_val = c_s.slider(
+                f"Progreso #{idx + 1}",
+                0,
+                100,
+                int(obj["progreso"]),
+                5,
+                key=f"slider_obj_{idx}",
+                label_visibility="collapsed",
+            )
+            st.session_state.ultron_objectives[idx]["progreso"] = nuevo_val
+            c_s.progress(nuevo_val / 100.0)
+            if c_q.button("Quitar", key=f"del_obj_{idx}", use_container_width=True):
+                st.session_state.ultron_objectives.pop(idx)
+                st.rerun()
+
+
+def _render_panel_izquierdo_en_sidebar() -> None:
+    if not st.session_state.ultron_autenticado:
+        return
+    with st.sidebar:
+        st.markdown(
+            '<div class="ultron-sidebar-card">'
+            '<div class="ultron-core-badge">NÚCLEO BUIN // ULTRON.IA</div>'
+            '<div class="ultron-core-sub">NODO -33.73°S, -70.74°W · CHILE</div>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        _render_tron_favoritas()
+        st.markdown("**Arsenal de Control**")
+        if st.button("Purgar Chat", key="side_purgar_chat", use_container_width=True):
+            st.session_state.ultron_chat = []
+            st.rerun()
+        if st.button("Bloquear Sistema", key="side_bloquear", use_container_width=True):
+            st.session_state.ultron_autenticado = False
+            st.rerun()
+        if st.button("Reinicio Total", key="side_reinicio", use_container_width=True):
+            for k in ("ultron_chat", "ultron_logs", "ultron_objectives", "ultron_voz_trigger"):
+                st.session_state.pop(k, None)
+            _init_ultron_state()
+            st.rerun()
+        if st.button("Sincronizar Hora", key="side_sync_hora", use_container_width=True):
+            st.rerun()
+        st.markdown("**Módulos Operativos**")
+        _modulo_control_acceso()
+        _modulo_radar_anomalias()
+        _modulo_simulador_escenarios()
+        _modulo_analizador_texto()
+        _modulo_bitacora_decisiones()
+        _modulo_monitor_objetivos()
+        tiene_ia = bool(_obtener_api_key("OPENAI_API_KEY") or _obtener_api_key("GEMINI_API_KEY"))
+        st.markdown("- **Voz masculina:** Activa")
+        st.markdown(f"- **Motor chat:** {'LLM Conectado' if tiene_ia else 'Modo Local'}")
+
+
+def _render_hud_superior() -> None:
+    fecha_str, hora_str = _formatear_fecha_hora(_ahora_buin())
+    tiene_ia = bool(_obtener_api_key("OPENAI_API_KEY") or _obtener_api_key("GEMINI_API_KEY"))
+    criticas = sum(1 for x in st.session_state.ultron_logs if x.get("nivel") == "CRÍTICO")
+    st.markdown(
+        f'<div class="ultron-hud-banner">'
+        f'<p class="ultron-hud-kicker">ULTRON-HUD // NODO BUIN (-33.73°S, -70.74°W)</p>'
+        f'<p class="ultron-hud-title">ULTRON.IA</p>'
+        f'<p class="ultron-hud-sub">{fecha_str} · Satelital // Buin, Chile</p>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(
+        f'<div class="ultron-kpi-box"><p class="ultron-kpi-label">Hora Buin</p>'
+        f'<p class="ultron-kpi-val" id="ultron-live-clock">{hora_str} CLT</p></div>',
+        unsafe_allow_html=True,
+    )
+    k2.markdown(
+        f'<div class="ultron-kpi-box"><p class="ultron-kpi-label">Núcleo Chat</p>'
+        f'<p class="ultron-kpi-val">{"LLM Conectado" if tiene_ia else "LOCAL"}</p></div>',
+        unsafe_allow_html=True,
+    )
+    k3.markdown(
+        f'<div class="ultron-kpi-box"><p class="ultron-kpi-label">Alertas Críticas</p>'
+        f'<p class="ultron-kpi-val">{criticas}</p></div>',
+        unsafe_allow_html=True,
+    )
+    k4.markdown(
+        f'<div class="ultron-kpi-box"><p class="ultron-kpi-label">Objetivos Activos</p>'
+        f'<p class="ultron-kpi-val">{len(st.session_state.ultron_objectives)}</p></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def _render_consola_chat() -> None:
+    rate_voz = float(st.session_state.get("voz_rate", 0.96))
+    pitch_voz = float(st.session_state.get("voz_pitch", 0.78))
+    b1, b2, b3 = st.columns([2, 2, 1])
+    if b1.button("Escuchar última respuesta", key="btn_leer_ultimo", use_container_width=True):
+        resp = [m["texto"] for m in st.session_state.ultron_chat if m["rol"] == "ultron"]
+        if resp:
+            st.session_state.ultron_voz_trigger = {"texto": resp[-1], "rate": rate_voz, "pitch": pitch_voz}
+            st.rerun()
+    if b2.button("Probar voz masculina", key="btn_test_voz_hud", use_container_width=True):
+        st.session_state.ultron_voz_trigger = {
+            "texto": "Sistema ULTRON.IA en línea. Protocolos de análisis activos.",
+            "rate": rate_voz,
+            "pitch": pitch_voz,
+        }
+        st.rerun()
+    if b3.button("Limpiar", key="btn_limpiar_chat_hud", use_container_width=True):
+        st.session_state.ultron_chat = []
+        st.rerun()
+
+    st.markdown('<div class="ultron-chat-box">', unsafe_allow_html=True)
+    for msg in st.session_state.ultron_chat[-8:]:
+        st.markdown(f"**`[{msg['hora']}] {'ULTRON.IA' if msg['rol'] == 'ultron' else 'OPERADOR'}`:** {msg['texto']}")
+    if not st.session_state.ultron_chat:
+        st.caption("Sin mensajes en la consola activa.")
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    with st.form("form_chat_ultron", clear_on_submit=True):
+        c_txt, c_btn = st.columns([5, 1])
+        prompt_msg = c_txt.text_input(
+            "Escribe tu orden o conversa con ULTRON.IA",
+            placeholder="Escribe tu orden, pregunta o análisis...",
+            label_visibility="collapsed",
+        )
+        if c_btn.form_submit_button("Enviar", use_container_width=True) and prompt_msg.strip():
+            ahora_str = _ahora_buin().strftime("%H:%M:%S")
+            texto_u = prompt_msg.strip()
+            respuesta_u = _generar_respuesta_ultron(texto_u)
+            st.session_state.ultron_chat.extend(
+                [
+                    {"rol": "usuario", "hora": ahora_str, "texto": texto_u},
+                    {"rol": "ultron", "hora": ahora_str, "texto": respuesta_u},
+                ]
+            )
+            _registrar_evento("CHAT ULTRON.IA", f"Consulta procesada: {texto_u[:60]}", "NORMAL")
+            st.session_state.ultron_voz_trigger = {
+                "texto": respuesta_u,
+                "rate": rate_voz,
+                "pitch": pitch_voz,
+            }
+            st.rerun()
+
+
+def render_ultron_suite() -> None:
+    _init_ultron_state()
+    _inyectar_estilo_ultron()
+    if not st.session_state.ultron_autenticado:
+        _, col_login, _ = st.columns([1, 2, 1])
+        with col_login:
+            st.markdown(
+                '<div class="ultron-hud-banner">'
+                '<p class="ultron-hud-kicker">ULTRON-HUD // ACCESO PROTEGIDO</p>'
+                '<p class="ultron-hud-title">ULTRON.IA</p>'
+                '<p class="ultron-hud-sub">Ingresa la clave de seguridad para activar el núcleo.</p>'
+                "</div>",
+                unsafe_allow_html=True,
+            )
+            with st.form("form_login_ultron"):
+                clave = st.text_input("Contraseña de acceso", type="password")
+                if st.form_submit_button("Desbloquear ULTRON.IA", use_container_width=True):
+                    if clave == st.session_state.ultron_clave_activa:
+                        st.session_state.ultron_autenticado = True
+                        _registrar_evento("ACCESO", "Sesión de ULTRON.IA desbloqueada.", "NORMAL")
+                        st.rerun()
+                    else:
+                        st.error("Clave incorrecta. Intenta nuevamente.")
+        return
+
+    _render_panel_izquierdo_en_sidebar()
+    _render_hud_superior()
+    _render_consola_chat()
+    _inyectar_reloj_vivo()
+
+    if st.session_state.ultron_voz_trigger:
+        voz = st.session_state.ultron_voz_trigger
+        st.session_state.ultron_voz_trigger = None
+        _disparar_voz_masculina(voz["texto"], voz.get("rate", 0.96), voz.get("pitch", 0.78))
+
+
+if __name__ == "__main__":
+    st.set_page_config(
+        page_title="ULTRON.IA",
+        layout="wide",
+        initial_sidebar_state="collapsed",
+    )
+    render_ultron_suite()
