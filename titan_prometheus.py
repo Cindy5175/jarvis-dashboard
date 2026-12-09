@@ -343,11 +343,8 @@ if __name__ == "__main__":
     st.set_page_config(page_title="ULTRON.IA", layout="wide")
     render_ultron_suite()
 # ==============================================================================
-# BLOQUE INFERIOR COMPLETO // TODOS LOS MÓDULOS + TRON A LA IZQUIERDA (MODO OCULTO)
+# BLOQUE INFERIOR COMPLETO // TRON EN SIDEBAR (SIN MOVER NODOS DE REACT)
 # ==============================================================================
-import streamlit.components.v1 as components
-
-
 def _tron_esta_desbloqueado() -> bool:
     for clave in (
         "autorizado",
@@ -366,12 +363,10 @@ if _tron_esta_desbloqueado():
     st.markdown(
         """
         <style>
-            /* Ancho cómodo para la barra lateral izquierda desplegable */
             section[data-testid="stSidebar"] {
-                min-width: 320px !important;
+                min-width: 310px !important;
                 max-width: 360px !important;
             }
-            /* Botón superior izquierdo bien visible para abrir/ocultar el panel */
             button[data-testid="stSidebarCollapsedControl"],
             div[data-testid="stSidebarCollapsedControl"] button {
                 border: 1px solid rgba(220, 65, 55, 0.55) !important;
@@ -379,8 +374,6 @@ if _tron_esta_desbloqueado():
                 color: #f8fafc !important;
                 border-radius: 8px !important;
             }
-
-            /* Estética de Tron idéntica a Módulos Operativos */
             .tron-mod-wrap {
                 margin-top: 12px;
                 padding-top: 10px;
@@ -472,57 +465,3 @@ if _tron_esta_desbloqueado():
             """,
             unsafe_allow_html=True,
         )
-
-    components.html(
-        """
-        <script>
-        (function() {
-            function moverTodoALaIzquierdaOculto() {
-                const doc = window.parent.document;
-                const sidebarContent = doc.querySelector('section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]')
-                    || doc.querySelector('section[data-testid="stSidebar"] > div');
-                const tronAnchor = doc.getElementById("tron-favoritas-anchor");
-                if (!sidebarContent || !tronAnchor) return;
-
-                const tronElem = tronAnchor.closest('[data-testid="element-container"]') || tronAnchor;
-
-                // Localiza la columna izquierda que contiene Arsenal de Control y Módulos Operativos
-                const columnas = Array.from(doc.querySelectorAll('[data-testid="column"], [data-testid="stColumn"]'));
-                const colIzquierda = columnas.find(c =>
-                    c.innerText &&
-                    c.innerText.includes("Arsenal de Control") &&
-                    c.innerText.includes("Módulos Operativos")
-                );
-
-                if (colIzquierda) {
-                    const hijos = Array.from(colIzquierda.children);
-                    hijos.forEach(h => {
-                        sidebarContent.insertBefore(h, tronElem);
-                    });
-                    colIzquierda.style.display = "none";
-                }
-
-                // Asegura que el Tron quede siempre al final, debajo del Módulo 5
-                sidebarContent.appendChild(tronElem);
-
-                // Colapsa la barra lateral una vez al cargar para dejarla en modo oculto
-                if (!window.parent.__tronSidebarColapsado) {
-                    const sidebar = doc.querySelector('section[data-testid="stSidebar"]');
-                    const btnCerrar = doc.querySelector('section[data-testid="stSidebar"] button[kind="header"]')
-                        || doc.querySelector('[data-testid="stSidebarHeader"] button')
-                        || doc.querySelector('section[data-testid="stSidebar"] button');
-                    if (sidebar && sidebar.getAttribute("aria-expanded") !== "false" && btnCerrar) {
-                        btnCerrar.click();
-                        window.parent.__tronSidebarColapsado = true;
-                    }
-                }
-            }
-
-            moverTodoALaIzquierdaOculto();
-            setTimeout(moverTodoALaIzquierdaOculto, 300);
-            setTimeout(moverTodoALaIzquierdaOculto, 900);
-        })();
-        </script>
-        """,
-        height=0,
-    )
