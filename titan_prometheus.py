@@ -326,44 +326,47 @@ def _disparar_voz_masculina(texto: str, rate: float = 0.96, pitch: float = 0.78)
 
 
 def _inyectar_estilo_ultron() -> None:
-    """Aplica la estética carmesí/oscura de ULTRON.IA con distribución simétrica tipo panel de control."""
+    """Aplica mezcla de color metal (titanio/acero cepillado) con acentos carmesí sobrios."""
     st.markdown(
         """
         <style>
         .ultron-sidebar-card {
-            background: rgba(24, 24, 27, 0.92);
-            border: 1px solid rgba(220, 38, 38, 0.30);
+            background: linear-gradient(145deg, #27272a 0%, #18181b 55%, #3f1316 100%);
+            border: 1px solid #52525b;
+            box-shadow: inset 0 1px 0 rgba(244, 244, 245, 0.16), 0 4px 12px rgba(0, 0, 0, 0.35);
             border-radius: 10px;
             padding: 14px;
             margin-bottom: 12px;
         }
         .ultron-core-badge {
             text-align: center;
-            font-weight: 700;
+            font-weight: 800;
             font-size: 0.92rem;
-            letter-spacing: 0.06em;
-            color: #fca5a5;
-            margin-top: 6px;
+            letter-spacing: 0.08em;
+            color: #e4e4e7;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+            margin-top: 4px;
         }
         .ultron-hud-banner {
-            background: linear-gradient(90deg, rgba(69, 10, 10, 0.88), rgba(24, 24, 27, 0.94));
-            border: 1px solid rgba(220, 38, 38, 0.42);
+            background: linear-gradient(110deg, #27272a 0%, #3b1418 52%, #18181b 100%);
+            border: 1px solid #71717a;
             border-left: 4px solid #dc2626;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.35);
             border-radius: 10px;
             padding: 14px 18px;
             margin-bottom: 12px;
         }
         .ultron-hud-kicker {
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             letter-spacing: 0.08em;
             color: #fca5a5;
-            font-weight: 600;
+            font-weight: 700;
             margin: 0 0 4px 0;
         }
         .ultron-hud-title {
             font-size: 1.35rem;
             font-weight: 800;
-            letter-spacing: 0.07em;
+            letter-spacing: 0.08em;
             color: #f4f4f5;
             margin: 0;
         }
@@ -373,8 +376,9 @@ def _inyectar_estilo_ultron() -> None:
             margin: 4px 0 0 0;
         }
         .ultron-kpi-box {
-            background: rgba(24, 24, 27, 0.92);
-            border: 1px solid rgba(220, 38, 38, 0.32);
+            background: linear-gradient(160deg, #323238 0%, #1f1f23 100%);
+            border: 1px solid #52525b;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
             border-radius: 8px;
             padding: 10px 12px;
             margin-bottom: 12px;
@@ -389,16 +393,28 @@ def _inyectar_estilo_ultron() -> None:
         .ultron-kpi-val {
             font-size: 1.02rem;
             font-weight: 700;
-            color: #fca5a5;
+            color: #f4f4f5;
             font-variant-numeric: tabular-nums;
             margin: 3px 0 0 0;
         }
         .ultron-chat-box {
-            background: rgba(15, 23, 42, 0.55);
-            border: 1px solid rgba(220, 38, 38, 0.28);
+            background: linear-gradient(180deg, #232328 0%, #18181b 100%);
+            border: 1px solid #52525b;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
             border-radius: 10px;
             padding: 14px 16px;
             margin-bottom: 12px;
+        }
+        div[data-testid="stExpander"] > details {
+            background: linear-gradient(135deg, #2d2d33 0%, #1e1e22 65%, #2e1518 100%);
+            border: 1px solid #52525b;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        div[data-testid="stExpander"] > details > summary {
+            color: #e4e4e7;
+            font-weight: 600;
         }
         .ultron-badge {
             display: inline-block;
@@ -410,18 +426,18 @@ def _inyectar_estilo_ultron() -> None:
         }
         .ultron-badge-critico {
             color: #fca5a5;
-            background: rgba(220, 38, 38, 0.22);
+            background: rgba(220, 38, 38, 0.24);
             border: 1px solid rgba(248, 113, 113, 0.45);
         }
         .ultron-badge-moderado {
             color: #fcd34d;
-            background: rgba(217, 119, 6, 0.20);
+            background: rgba(217, 119, 6, 0.22);
             border: 1px solid rgba(251, 191, 36, 0.40);
         }
         .ultron-badge-bajo {
             color: #e4e4e7;
-            background: rgba(113, 113, 122, 0.22);
-            border: 1px solid rgba(161, 161, 170, 0.35);
+            background: rgba(161, 161, 170, 0.22);
+            border: 1px solid rgba(212, 212, 216, 0.35);
         }
         </style>
         """,
@@ -460,8 +476,211 @@ def _inyectar_reloj_vivo() -> None:
     )
 
 
+def _modulo_control_acceso() -> None:
+    """Control de contraseña y ajuste de voz masculina."""
+    with st.expander("Clave de Acceso y Voz de Hombre", expanded=False):
+        nueva_clave = st.text_input(
+            "Clave actual del núcleo",
+            value=st.session_state.ultron_clave_activa,
+            type="password",
+            key="input_nueva_clave",
+        )
+        if st.button("Guardar clave", key="btn_guardar_clave", use_container_width=True):
+            if nueva_clave.strip():
+                st.session_state.ultron_clave_activa = nueva_clave.strip()
+                _registrar_evento("SEGURIDAD", "Clave de acceso actualizada.", "MODERADO")
+                st.success("Clave actualizada.")
+        st.slider("Velocidad de voz", 0.75, 1.15, 0.96, 0.01, key="voz_rate")
+        st.slider("Tono grave (voz masculina)", 0.55, 1.00, 0.78, 0.01, key="voz_pitch")
+
+
+def _modulo_radar_anomalias() -> None:
+    """1. Radar de anomalías y alertas inteligentes."""
+    with st.expander("1. Radar de Anomalías y Alertas Inteligentes", expanded=False):
+        valor_base = st.number_input("Valor de referencia", value=100.0, step=1.0, key="radar_base")
+        valor_actual = st.number_input("Valor observado", value=106.5, step=0.5, key="radar_actual")
+        umbral_pct = st.slider(
+            "Umbral de alerta (%)",
+            min_value=1.0,
+            max_value=25.0,
+            value=5.0,
+            step=0.5,
+            key="radar_umbral",
+        )
+
+        variacion_pct = ((valor_actual - valor_base) / valor_base * 100.0) if valor_base != 0 else 0.0
+        anomalia_detectada = abs(variacion_pct) >= umbral_pct
+
+        m1, m2 = st.columns(2)
+        m1.metric("Variación", f"{variacion_pct:+.2f}%")
+        m2.metric("Estado", "ANOMALÍA" if anomalia_detectada else "ESTABLE")
+
+        if anomalia_detectada:
+            st.warning(
+                f"Desviación detectada ({variacion_pct:+.2f}%), supera el umbral de ±{umbral_pct:.1f}%."
+            )
+            if st.button("Registrar alerta en bitácora", key="btn_radar_log", use_container_width=True):
+                _registrar_evento(
+                    "RADAR DE ANOMALÍAS",
+                    f"Desviación {variacion_pct:+.2f}% (base {valor_base} -> actual {valor_actual}).",
+                    "CRÍTICO",
+                )
+                st.success("Alerta registrada en la bitácora.")
+        else:
+            st.info("Parámetros dentro del margen esperado.")
+
+
+def _modulo_simulador_escenarios() -> None:
+    """2. Simulador de escenarios (What-If)."""
+    with st.expander("2. Simulador de Escenarios (What-If)", expanded=False):
+        monto_inicial = st.number_input("Monto / Escala base", value=1000.0, step=50.0, key="sim_base")
+        ajuste_pct = st.slider(
+            "Ajuste proyectado (%)",
+            min_value=-50.0,
+            max_value=100.0,
+            value=15.0,
+            step=1.0,
+            key="sim_ajuste",
+        )
+        ciclos = st.number_input("Ciclos / Periodos", min_value=1, max_value=36, value=3, step=1, key="sim_ciclos")
+
+        factor = 1.0 + (ajuste_pct / 100.0)
+        proyeccion_final = monto_inicial * (factor ** ciclos)
+        delta_total = proyeccion_final - monto_inicial
+
+        m1, m2 = st.columns(2)
+        m1.metric("Proyección", f"{proyeccion_final:,.2f}")
+        m2.metric("Impacto", f"{delta_total:+,.2f}")
+
+        if st.button("Guardar escenario en bitácora", key="btn_sim_log", use_container_width=True):
+            _registrar_evento(
+                "SIMULADOR WHAT-IF",
+                f"Base {monto_inicial:,.2f} con {ajuste_pct:+.1f}% en {ciclos} ciclos -> {proyeccion_final:,.2f}.",
+                "MODERADO",
+            )
+            st.success("Escenario guardado en la bitácora.")
+
+
+def _modulo_analizador_texto() -> None:
+    """3. Analizador de texto y patrones."""
+    with st.expander("3. Analizador de Texto y Patrones", expanded=False):
+        texto_entrada = st.text_area(
+            "Texto a inspeccionar",
+            height=95,
+            placeholder="Pega aquí un informe, nota o texto...",
+            key="txt_input",
+        )
+
+        if texto_entrada.strip():
+            palabras = re.findall(r"\b\w+\b", texto_entrada.lower())
+            oraciones = [s.strip() for s in re.split(r"[.!?]+", texto_entrada) if s.strip()]
+            stopwords = {
+                "de", "la", "el", "en", "y", "a", "los", "las", "del", "que", "un", "una",
+                "por", "con", "para", "se", "es", "al", "lo", "como", "más", "pero", "su",
+            }
+            frecuencias = {}
+            for p in palabras:
+                if len(p) > 2 and p not in stopwords:
+                    frecuencias[p] = frecuencias.get(p, 0) + 1
+
+            top_patrones = sorted(frecuencias.items(), key=lambda x: x[1], reverse=True)[:4]
+
+            c1, c2 = st.columns(2)
+            c1.metric("Palabras", len(palabras))
+            c2.metric("Oraciones", len(oraciones))
+
+            resumen_corto = oraciones[0] if oraciones else texto_entrada.strip()[:140]
+            st.caption(resumen_corto)
+
+            if top_patrones:
+                patrones_str = ", ".join([f"`{k}` ({v})" for k, v in top_patrones])
+                st.markdown(f"**Patrones:** {patrones_str}")
+        else:
+            st.caption("Ingresa un texto para calcular métricas y patrones clave.")
+
+
+def _modulo_bitacora_decisiones() -> None:
+    """4. Registro de decisiones y bitácora del sistema."""
+    with st.expander("4. Registro de Decisiones y Bitácora del Sistema", expanded=False):
+        nivel_nuevo = st.selectbox("Nivel", ["NORMAL", "MODERADO", "CRÍTICO"], key="log_nivel")
+        nota_decision = st.text_input(
+            "Decisión o evento del sistema",
+            placeholder="Ej. Precio regular fijado en $24 USD",
+            key="log_nota",
+        )
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button("Anotar", key="btn_log_add", use_container_width=True):
+                if nota_decision.strip():
+                    _registrar_evento("DECISIÓN MANUAL", nota_decision.strip(), nivel_nuevo)
+                    st.rerun()
+        with b2:
+            if st.button("Purgar", key="btn_log_clear", use_container_width=True):
+                st.session_state.ultron_logs = []
+                st.rerun()
+
+        if st.session_state.ultron_logs:
+            for item in st.session_state.ultron_logs[:6]:
+                st.markdown(
+                    f"- **`[{item['hora']}]`** **{item['modulo']}** (`{item['nivel']}`) — {item['evento']}"
+                )
+        else:
+            st.caption("Bitácora vacía.")
+
+
+def _modulo_monitor_objetivos() -> None:
+    """5. Monitor de tareas y objetivos críticos."""
+    with st.expander("5. Monitor de Tareas y Objetivos Críticos", expanded=False):
+        nuevo_obj = st.text_input(
+            "Nuevo objetivo",
+            placeholder="Ej. Subir capturas a Codester",
+            key="obj_titulo",
+        )
+        nueva_prio = st.selectbox("Prioridad", ["CRÍTICO", "MODERADO", "BAJO"], key="obj_prio")
+        nuevo_prog = st.slider("Avance (%)", 0, 100, 25, step=5, key="obj_prog")
+        if st.button("Añadir", key="btn_obj_add", use_container_width=True):
+            if nuevo_obj.strip():
+                st.session_state.ultron_objectives.append(
+                    {
+                        "titulo": nuevo_obj.strip(),
+                        "prioridad": nueva_prio,
+                        "progreso": nuevo_prog,
+                    }
+                )
+                st.rerun()
+
+        for idx, obj in enumerate(st.session_state.ultron_objectives):
+            badge_class = {
+                "CRÍTICO": "ultron-badge-critico",
+                "MODERADO": "ultron-badge-moderado",
+                "BAJO": "ultron-badge-bajo",
+            }.get(obj["prioridad"], "ultron-badge-bajo")
+
+            st.markdown(
+                f"**{obj['titulo']}** <span class='ultron-badge {badge_class}'>{obj['prioridad']}</span>",
+                unsafe_allow_html=True,
+            )
+            c_s, c_q = st.columns([4, 1])
+            with c_s:
+                nuevo_val = st.slider(
+                    f"Progreso #{idx + 1}",
+                    0,
+                    100,
+                    int(obj["progreso"]),
+                    step=5,
+                    key=f"slider_obj_{idx}",
+                    label_visibility="collapsed",
+                )
+                st.session_state.ultron_objectives[idx]["progreso"] = nuevo_val
+                st.progress(nuevo_val / 100.0)
+            with c_q:
+                if st.button("Quitar", key=f"del_obj_{idx}", use_container_width=True):
+                    st.session_state.ultron_objectives.pop(idx)
+                    st.rerun()
+
+
 def _render_columna_izquierda() -> None:
-    """Columna lateral de control y acciones rápidas, siguiendo la distribución de J.A.R.V.I.S."""
+    """Columna lateral izquierda con control, sincronización de hora y los módulos abajo."""
     st.markdown(
         """
         <div class="ultron-sidebar-card">
@@ -499,9 +718,17 @@ def _render_columna_izquierda() -> None:
     st.markdown(f"- **Voz masculina:** Activa")
     st.markdown(f"- **Motor chat:** {estado_motor}")
 
+    st.markdown("**Módulos Operativos**")
+    _modulo_control_acceso()
+    _modulo_radar_anomalias()
+    _modulo_simulador_escenarios()
+    _modulo_analizador_texto()
+    _modulo_bitacora_decisiones()
+    _modulo_monitor_objetivos()
+
 
 def _render_hud_superior() -> None:
-    """Cabecera principal y barra de indicadores en fila como el panel derecho de J.A.R.V.I.S."""
+    """Cabecera principal y barra de indicadores en fila."""
     ahora = _ahora_buin()
     fecha_str, hora_str = _formatear_fecha_hora(ahora)
     tiene_motor_ia = bool(_obtener_api_key("OPENAI_API_KEY") or _obtener_api_key("GEMINI_API_KEY"))
@@ -565,7 +792,7 @@ def _render_hud_superior() -> None:
 
 
 def _render_consola_chat() -> None:
-    """Consola principal de chat con voz masculina y entrada de texto abajo como en J.A.R.V.I.S."""
+    """Consola principal de chat con voz masculina y entrada de texto abajo."""
     rate_voz = float(st.session_state.get("voz_rate", 0.96))
     pitch_voz = float(st.session_state.get("voz_pitch", 0.78))
 
@@ -628,240 +855,8 @@ def _render_consola_chat() -> None:
         st.rerun()
 
 
-def _modulo_control_acceso() -> None:
-    """Control de contraseña y ajuste de voz masculina."""
-    with st.expander("Clave de Acceso y Voz de Hombre", expanded=False):
-        c1, c2 = st.columns(2)
-        with c1:
-            nueva_clave = st.text_input(
-                "Clave actual del núcleo",
-                value=st.session_state.ultron_clave_activa,
-                type="password",
-                key="input_nueva_clave",
-            )
-            if st.button("Guardar clave", key="btn_guardar_clave", use_container_width=True):
-                if nueva_clave.strip():
-                    st.session_state.ultron_clave_activa = nueva_clave.strip()
-                    _registrar_evento("SEGURIDAD", "Clave de acceso actualizada.", "MODERADO")
-                    st.success("Clave actualizada.")
-        with c2:
-            st.slider("Velocidad de voz", 0.75, 1.15, 0.96, 0.01, key="voz_rate")
-            st.slider("Tono grave (voz masculina)", 0.55, 1.00, 0.78, 0.01, key="voz_pitch")
-
-
-def _modulo_radar_anomalias() -> None:
-    """1. Radar de anomalías y alertas inteligentes."""
-    with st.expander("1. Radar de Anomalías y Alertas Inteligentes", expanded=False):
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            valor_base = st.number_input("Valor de referencia", value=100.0, step=1.0, key="radar_base")
-        with c2:
-            valor_actual = st.number_input("Valor observado", value=106.5, step=0.5, key="radar_actual")
-        with c3:
-            umbral_pct = st.slider(
-                "Umbral de alerta (%)",
-                min_value=1.0,
-                max_value=25.0,
-                value=5.0,
-                step=0.5,
-                key="radar_umbral",
-            )
-
-        variacion_pct = ((valor_actual - valor_base) / valor_base * 100.0) if valor_base != 0 else 0.0
-        anomalia_detectada = abs(variacion_pct) >= umbral_pct
-
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Variación", f"{variacion_pct:+.2f}%")
-        m2.metric("Umbral activo", f"±{umbral_pct:.1f}%")
-        m3.metric("Estado del radar", "ANOMALÍA" if anomalia_detectada else "ESTABLE")
-
-        if anomalia_detectada:
-            st.warning(
-                f"Desviación detectada ({variacion_pct:+.2f}%), supera el umbral de ±{umbral_pct:.1f}%."
-            )
-            if st.button("Registrar alerta en bitácora", key="btn_radar_log"):
-                _registrar_evento(
-                    "RADAR DE ANOMALÍAS",
-                    f"Desviación {variacion_pct:+.2f}% (base {valor_base} -> actual {valor_actual}).",
-                    "CRÍTICO",
-                )
-                st.success("Alerta registrada en la bitácora.")
-        else:
-            st.info("Parámetros dentro del margen esperado. Sin anomalías críticas.")
-
-
-def _modulo_simulador_escenarios() -> None:
-    """2. Simulador de escenarios (What-If)."""
-    with st.expander("2. Simulador de Escenarios (What-If)", expanded=False):
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            monto_inicial = st.number_input("Monto / Escala base", value=1000.0, step=50.0, key="sim_base")
-        with c2:
-            ajuste_pct = st.slider(
-                "Ajuste proyectado (%)",
-                min_value=-50.0,
-                max_value=100.0,
-                value=15.0,
-                step=1.0,
-                key="sim_ajuste",
-            )
-        with c3:
-            ciclos = st.number_input("Ciclos / Periodos", min_value=1, max_value=36, value=3, step=1, key="sim_ciclos")
-
-        factor = 1.0 + (ajuste_pct / 100.0)
-        proyeccion_final = monto_inicial * (factor ** ciclos)
-        delta_total = proyeccion_final - monto_inicial
-
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Proyección final", f"{proyeccion_final:,.2f}")
-        m2.metric("Impacto neto", f"{delta_total:+,.2f}")
-        m3.metric("Factor acumulado", f"{(factor ** ciclos):.2f}x")
-
-        if st.button("Guardar escenario en bitácora", key="btn_sim_log"):
-            _registrar_evento(
-                "SIMULADOR WHAT-IF",
-                f"Base {monto_inicial:,.2f} con {ajuste_pct:+.1f}% en {ciclos} ciclos -> {proyeccion_final:,.2f}.",
-                "MODERADO",
-            )
-            st.success("Escenario guardado en la bitácora.")
-
-
-def _modulo_analizador_texto() -> None:
-    """3. Analizador de texto y patrones."""
-    with st.expander("3. Analizador de Texto y Patrones", expanded=False):
-        texto_entrada = st.text_area(
-            "Texto a inspeccionar",
-            height=110,
-            placeholder="Pega aquí un informe, nota o texto para extraer métricas, frases clave y patrones...",
-            key="txt_input",
-        )
-
-        if texto_entrada.strip():
-            palabras = re.findall(r"\b\w+\b", texto_entrada.lower())
-            oraciones = [s.strip() for s in re.split(r"[.!?]+", texto_entrada) if s.strip()]
-            stopwords = {
-                "de", "la", "el", "en", "y", "a", "los", "las", "del", "que", "un", "una",
-                "por", "con", "para", "se", "es", "al", "lo", "como", "más", "pero", "su",
-            }
-            frecuencias = {}
-            for p in palabras:
-                if len(p) > 2 and p not in stopwords:
-                    frecuencias[p] = frecuencias.get(p, 0) + 1
-
-            top_patrones = sorted(frecuencias.items(), key=lambda x: x[1], reverse=True)[:5]
-
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Palabras", len(palabras))
-            c2.metric("Oraciones", len(oraciones))
-            c3.metric("Términos únicos", len(set(palabras)))
-
-            resumen_corto = oraciones[0] if oraciones else texto_entrada.strip()[:160]
-            st.markdown("**Resumen de primera línea / foco:**")
-            st.write(resumen_corto)
-
-            if top_patrones:
-                patrones_str = ", ".join([f"`{k}` ({v})" for k, v in top_patrones])
-                st.markdown(f"**Patrones recurrentes:** {patrones_str}")
-        else:
-            st.caption("Ingresa un texto para calcular métricas y patrones clave.")
-
-
-def _modulo_bitacora_decisiones() -> None:
-    """4. Registro de decisiones y bitácora del sistema."""
-    with st.expander("4. Registro de Decisiones y Bitácora del Sistema", expanded=False):
-        c1, c2, c3 = st.columns([2, 3, 1])
-        with c1:
-            nivel_nuevo = st.selectbox("Nivel", ["NORMAL", "MODERADO", "CRÍTICO"], key="log_nivel")
-        with c2:
-            nota_decision = st.text_input(
-                "Decisión o evento del sistema",
-                placeholder="Ej. Se aprueba estrategia de precio en $24 USD",
-                key="log_nota",
-            )
-        with c3:
-            st.write("")
-            st.write("")
-            if st.button("Anotar", key="btn_log_add", use_container_width=True):
-                if nota_decision.strip():
-                    _registrar_evento("DECISIÓN MANUAL", nota_decision.strip(), nivel_nuevo)
-                    st.rerun()
-
-        col_ctrl1, col_ctrl2 = st.columns([4, 1])
-        with col_ctrl2:
-            if st.button("Purgar bitácora", key="btn_log_clear", use_container_width=True):
-                st.session_state.ultron_logs = []
-                st.rerun()
-
-        if st.session_state.ultron_logs:
-            for item in st.session_state.ultron_logs[:10]:
-                st.markdown(
-                    f"- **`[{item['hora']}]`** **{item['modulo']}** (`{item['nivel']}`) — {item['evento']}"
-                )
-        else:
-            st.caption("Bitácora vacía.")
-
-
-def _modulo_monitor_objetivos() -> None:
-    """5. Monitor de tareas y objetivos críticos."""
-    with st.expander("5. Monitor de Tareas y Objetivos Críticos", expanded=False):
-        c1, c2, c3, c4 = st.columns([3, 2, 2, 1])
-        with c1:
-            nuevo_obj = st.text_input(
-                "Nuevo objetivo",
-                placeholder="Ej. Subir capturas de pantalla a Codester",
-                key="obj_titulo",
-            )
-        with c2:
-            nueva_prio = st.selectbox("Prioridad", ["CRÍTICO", "MODERADO", "BAJO"], key="obj_prio")
-        with c3:
-            nuevo_prog = st.slider("Avance (%)", 0, 100, 25, step=5, key="obj_prog")
-        with c4:
-            st.write("")
-            st.write("")
-            if st.button("Añadir", key="btn_obj_add", use_container_width=True):
-                if nuevo_obj.strip():
-                    st.session_state.ultron_objectives.append(
-                        {
-                            "titulo": nuevo_obj.strip(),
-                            "prioridad": nueva_prio,
-                            "progreso": nuevo_prog,
-                        }
-                    )
-                    st.rerun()
-
-        for idx, obj in enumerate(st.session_state.ultron_objectives):
-            badge_class = {
-                "CRÍTICO": "ultron-badge-critico",
-                "MODERADO": "ultron-badge-moderado",
-                "BAJO": "ultron-badge-bajo",
-            }.get(obj["prioridad"], "ultron-badge-bajo")
-
-            r1, r2, r3 = st.columns([4, 3, 1])
-            with r1:
-                st.markdown(
-                    f"**{obj['titulo']}** <span class='ultron-badge {badge_class}'>{obj['prioridad']}</span>",
-                    unsafe_allow_html=True,
-                )
-            with r2:
-                nuevo_val = st.slider(
-                    f"Progreso #{idx + 1}",
-                    0,
-                    100,
-                    int(obj["progreso"]),
-                    step=5,
-                    key=f"slider_obj_{idx}",
-                    label_visibility="collapsed",
-                )
-                st.session_state.ultron_objectives[idx]["progreso"] = nuevo_val
-                st.progress(nuevo_val / 100.0)
-            with r3:
-                if st.button("Quitar", key=f"del_obj_{idx}", use_container_width=True):
-                    st.session_state.ultron_objectives.pop(idx)
-                    st.rerun()
-
-
 def render_ultron_suite() -> None:
-    """Renderiza ULTRON.IA con distribución de dos columnas similar a J.A.R.V.I.S."""
+    """Renderiza ULTRON.IA con módulos a la izquierda bajo Sincronizar Hora y acabado metálico."""
     _init_ultron_state()
     _inyectar_estilo_ultron()
 
@@ -890,7 +885,7 @@ def render_ultron_suite() -> None:
                     st.error("Clave incorrecta. Intenta nuevamente.")
         return
 
-    col_lateral, col_principal = st.columns([1, 3.2], gap="large")
+    col_lateral, col_principal = st.columns([1.15, 3.05], gap="large")
 
     with col_lateral:
         _render_columna_izquierda()
@@ -898,12 +893,6 @@ def render_ultron_suite() -> None:
     with col_principal:
         _render_hud_superior()
         _render_consola_chat()
-        _modulo_control_acceso()
-        _modulo_radar_anomalias()
-        _modulo_simulador_escenarios()
-        _modulo_analizador_texto()
-        _modulo_bitacora_decisiones()
-        _modulo_monitor_objetivos()
         _inyectar_reloj_vivo()
 
     if st.session_state.ultron_voz_trigger:
