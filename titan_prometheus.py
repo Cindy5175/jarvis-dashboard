@@ -9,7 +9,7 @@ from streamlit.components.v1 import html as st_html
 
 
 TZ_BUIN = ZoneInfo("America/Santiago")
-CLAVE_ACCESO_ULTRON = "ULTRON-01"
+CLAVE_ACCESO_ULTRON = "lajefa"
 
 DIAS_ES = [
     "Lunes",
@@ -256,81 +256,4 @@ def _generar_respuesta_ultron(mensaje_usuario: str) -> str:
     fecha_str, hora_str = _formatear_fecha_hora(_ahora_buin())
     contexto_sistema = (
         "Eres ULTRON.IA, un asistente analítico, estratégico y directo dentro de un tablero en "
-        "Streamlit. Responde siempre en español natural, claro y fluido, contestando realmente "
-        "lo que el usuario pregunta o comenta sin repetir fórmulas robóticas. "
-        f"Contexto actual: {fecha_str}, hora {hora_str} en Buin, Chile."
-    )
-    historial = st.session_state.get("ultron_chat", [])
-
-    respuesta_ia = _llamar_openai(historial, mensaje_usuario, contexto_sistema)
-    if not respuesta_ia:
-        respuesta_ia = _llamar_gemini(historial, mensaje_usuario, contexto_sistema)
-    if respuesta_ia:
-        return respuesta_ia
-    return _respuesta_local_fluida(mensaje_usuario)
-
-
-def _disparar_voz_masculina(texto: str, rate: float = 0.96, pitch: float = 0.78) -> None:
-    """Reproduce un texto con voz masculina en el navegador usando Web Speech API."""
-    js_texto = json.dumps(str(texto))
-    js_rate = json.dumps(float(rate))
-    js_pitch = json.dumps(float(pitch))
-
-    script_html = (
-        "<script>"
-        "const ULTRON_SPEECH_TEXT = " + js_texto + ";"
-        "const ULTRON_SPEECH_RATE = " + js_rate + ";"
-        "const ULTRON_SPEECH_PITCH = " + js_pitch + ";"
-        "(function() {"
-        "  if (!('speechSynthesis' in window)) return;"
-        "  const maleHints = ['jorge','diego','carlos','juan','mateo','alejandro','pablo','enrique','miguel','david','daniel','mark','alex','male','man','guy','arthur','george'];"
-        "  function speakNow() {"
-        "    const synth = window.speechSynthesis;"
-        "    const voices = synth.getVoices() || [];"
-        "    const scored = voices.map(function(v) {"
-        "      const n = (v.name || '').toLowerCase();"
-        "      const l = (v.lang || '').toLowerCase();"
-        "      let s = 0;"
-        "      if (l.startsWith('es')) s += 30;"
-        "      if (maleHints.some(function(h) { return n.includes(h); })) s += 50;"
-        "      if (n.includes('google') && l.startsWith('es')) s += 10;"
-        "      return { voice: v, score: s };"
-        "    }).sort(function(a, b) { return b.score - a.score; });"
-        "    synth.cancel();"
-        "    const utter = new SpeechSynthesisUtterance(ULTRON_SPEECH_TEXT);"
-        "    if (scored.length > 0 && scored[0].score > 0) {"
-        "      utter.voice = scored[0].voice;"
-        "      utter.lang = scored[0].voice.lang || 'es-CL';"
-        "    } else {"
-        "      utter.lang = 'es-CL';"
-        "    }"
-        "    utter.rate = ULTRON_SPEECH_RATE;"
-        "    utter.pitch = ULTRON_SPEECH_PITCH;"
-        "    synth.speak(utter);"
-        "  }"
-        "  if (window.speechSynthesis.getVoices().length > 0) {"
-        "    speakNow();"
-        "  } else {"
-        "    window.speechSynthesis.onvoiceschanged = speakNow;"
-        "    setTimeout(speakNow, 150);"
-        "  }"
-        "})();"
-        "</script>"
-    )
-    st_html(script_html, height=0)
-
-
-def _inyectar_estilo_ultron() -> None:
-    """Aplica mezcla de color metal (titanio/acero cepillado) con acentos carmesí sobrios."""
-    css_lines = [
-        "<style>",
-        ".ultron-sidebar-card { background: linear-gradient(145deg, #27272a 0%, #18181b 55%, #3f1316 100%); border: 1px solid #52525b; box-shadow: inset 0 1px 0 rgba(244, 244, 245, 0.16), 0 4px 12px rgba(0, 0, 0, 0.35); border-radius: 10px; padding: 14px; margin-bottom: 12px; }",
-        ".ultron-core-badge { text-align: center; font-weight: 800; font-size: 0.92rem; letter-spacing: 0.08em; color: #e4e4e7; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); margin-top: 4px; }",
-        ".ultron-hud-banner { background: linear-gradient(110deg, #27272a 0%, #3b1418 52%, #18181b 100%); border: 1px solid #71717a; border-left: 4px solid #dc2626; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.35); border-radius: 10px; padding: 14px 18px; margin-bottom: 12px; }",
-        ".ultron-hud-kicker { font-size: 0.74rem; letter-spacing: 0.08em; color: #fca5a5; font-weight: 700; margin: 0 0 4px 0; }",
-        ".ultron-hud-title { font-size: 1.35rem; font-weight: 800; letter-spacing: 0.08em; color: #f4f4f5; margin: 0; }",
-        ".ultron-hud-sub { font-size: 0.83rem; color: #d4d4d8; margin: 4px 0 0 0; }",
-        ".ultron-kpi-box { background: linear-gradient(160deg, #323238 0%, #1f1f23 100%); border: 1px solid #52525b; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }",
-        ".ultron-kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: #a1a1aa; margin: 0; }",
-        ".ultron-kpi-val { font-size: 1.02rem; font-weight: 700; color: #f4f4f5; font-variant-numeric: tabular-nums; margin: 3px 0 0 0; }",
-        ".ultron-chat-box { background: linear-gradient(180deg, #232328 0%, #18181b 100%); border: 1px solid #52525b;
+        "Streamlit. Responde siempre en español natural, claro y
