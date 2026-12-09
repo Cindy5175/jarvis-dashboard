@@ -770,7 +770,7 @@ def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad
             f'</div></div></div>',
             unsafe_allow_html=True,
         )
- def renderizar_globo_orbital(capa_actual, color_main="#00f3ff"):
+def renderizar_globo_orbital(capa_actual, color_main="#00f3ff"):
     html_globo = (
         f'<div style="border:1px solid {color_main};background:#040a17;border-radius:6px;padding:6px;font-family:monospace;color:{color_main};text-align:center;box-sizing:border-box;">'
         '<canvas id="holo-globe-canvas" width="250" height="106" style="width:100%;height:106px;border-radius:4px;display:block;"></canvas>'
