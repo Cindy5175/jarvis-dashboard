@@ -374,6 +374,11 @@ if _tron_esta_desbloqueado():
                 color: #f8fafc !important;
                 border-radius: 8px !important;
             }
+            /* Oculta únicamente la columna duplicada que contiene Arsenal de Control */
+            div[data-testid="stMainBlockContainer"] div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:has(.arsenal-duplicado),
+            div[data-testid="stMainBlockContainer"] div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:first-child:has(button:nth-of-type(4)) {
+                display: none !important;
+            }
             .nucleo-side-header {
                 border: 1px solid rgba(220, 65, 55, 0.42);
                 background: rgba(255, 255, 255, 0.03);
