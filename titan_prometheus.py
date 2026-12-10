@@ -1,3 +1,4 @@
+import hmac
 import json
 import os
 import re
@@ -66,6 +67,25 @@ def ahora_buin() -> datetime:
     return datetime.now(TZ_BUIN)
 
 
+def obtener_clave_acceso() -> str:
+    try:
+        if "APP_PASSWORD" in st.secrets and st.secrets["APP_PASSWORD"]:
+            return str(st.secrets["APP_PASSWORD"]).strip()
+    except Exception:
+        pass
+    env_pass = os.getenv("ULTRON_ACCESS_KEY", "").strip()
+    return env_pass if env_pass else "BUIN2026"
+
+
+def validar_clave(ingresada: str) -> bool:
+    esperada = obtener_clave_acceso()
+    if not ingresada:
+        return False
+    return hmac.compare_digest(ingresada.strip(), esperada)
+
+
+if "acceso_autorizado" not in st.session_state:
+    st.session_state.acceso_autorizado = False
 if "acabado_metal" not in st.session_state:
     st.session_state.acabado_metal = "Rojo Metálico"
 if "mensajes_ultron" not in st.session_state:
@@ -266,283 +286,4 @@ def responder_ultron(orden_texto: str, pilar_actual: str, historial: list[dict])
             )
             texto_salida = (resp.choices[0].message.content or "").strip()
             if texto_salida:
-                if modulo_res and modulo_res not in texto_salida:
-                    return f"{modulo_res}\n\n{texto_salida}", False
-                return texto_salida, False
-        except Exception:
-            pass
-
-    st.session_state.turno_idx += 1
-    base_fluida = respuesta_local_fluida(orden_texto, pilar_actual, historial, st.session_state.turno_idx)
-    partes = [
-        p
-        for p in (
-            modulo_res,
-            base_fluida,
-            f"Dato en memoria: {contexto_cerebro}." if contexto_cerebro else "",
-        )
-        if p
-    ]
-    return "\n\n".join(partes), False
-
-
-def render_busto_ultron(acento: str, borde: str, brillo: str) -> str:
-    estilo_caja = (
-        f"width:84px;height:84px;border-radius:12px;"
-        f"border:1px solid {borde};box-shadow:0 0 18px {brillo};"
-        f"background:radial-gradient(circle at 50% 25%, rgba(255,255,255,0.12), rgba(0,0,0,0.65));"
-        f"display:flex;align-items:center;justify-content:center;"
-    )
-    svg = (
-        f'<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">'
-        f'<path d="M32 6L46 16L44 36L32 54L20 36L18 16L32 6Z" stroke="{acento}" stroke-width="2" fill="rgba(255,255,255,0.04)"/>'
-        f'<path d="M22 24L29 27L23 30Z" fill="{acento}"/>'
-        f'<path d="M42 24L35 27L41 30Z" fill="{acento}"/>'
-        f'<line x1="25" y1="39" x2="39" y2="39" stroke="{acento}" stroke-width="2" stroke-linecap="round"/>'
-        f'<line x1="32" y1="6" x2="32" y2="21" stroke="{acento}" stroke-width="1.5"/>'
-        f"</svg>"
-    )
-    return f'<div style="display:flex;justify-content:center;margin:4px 0 10px 0;"><div style="{estilo_caja}">{svg}</div></div>'
-
-
-def construir_script_reloj_voz(silenciar: bool, texto: str) -> str:
-    js_silenciar = json.dumps(bool(silenciar))
-    js_texto = json.dumps(str(texto or ""))
-    lineas = [
-        "<script>",
-        "(function() {",
-        "  function actualizarRelojBuin() {",
-        "    try {",
-        "      var ahora = new Date();",
-        "      var fmtFecha = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric' }).format(ahora);",
-        "      var fmtHora = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(ahora);",
-        "      var topEl = window.parent.document.getElementById('reloj-ultron-top');",
-        "      if (topEl) topEl.textContent = fmtFecha + ' · ' + fmtHora;",
-        "    } catch (e) {}",
-        "  }",
-        "  actualizarRelojBuin();",
-        "  if (window.parent.__ultronClockInterval) { clearInterval(window.parent.__ultronClockInterval); }",
-        "  window.parent.__ultronClockInterval = setInterval(actualizarRelojBuin, 1000);",
-        "  if (!('speechSynthesis' in window)) return;",
-        "  var silenciar = " + js_silenciar + ";",
-        "  var texto = " + js_texto + ";",
-        "  if (silenciar || !texto) { window.speechSynthesis.cancel(); return; }",
-        "  function elegirVozMasculina() {",
-        "    var voces = window.speechSynthesis.getVoices() || [];",
-        "    if (!voces.length) return null;",
-        "    var varones = ['jorge', 'diego', 'pablo', 'raul', 'raúl', 'carlos', 'mateo', 'andres', 'andrés', 'enrique', 'alvaro', 'álvaro', 'male', 'david', 'daniel', 'alex'];",
-        "    var mujeres = ['helena', 'sabina', 'lucia', 'lucía', 'camila', 'sofia', 'sofía', 'paulina', 'monica', 'mónica', 'female', 'zira', 'mia'];",
-        "    var es = voces.filter(function(v) { return (v.lang || '').toLowerCase().indexOf('es') === 0; });",
-        "    var pool = es.length ? es : voces;",
-        "    var mVar = pool.find(function(v) { var n = (v.name || '').toLowerCase(); return varones.some(function(p) { return n.indexOf(p) !== -1; }); });",
-        "    if (mVar) return mVar;",
-        "    var noMuj = pool.find(function(v) { var n = (v.name || '').toLowerCase(); return !mujeres.some(function(p) { return n.indexOf(p) !== -1; }); });",
-        "    return noMuj || pool[0];",
-        "  }",
-        "  function hablarSegmentado() {",
-        "    window.speechSynthesis.cancel();",
-        "    var partes = texto.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [texto];",
-        "    var voz = elegirVozMasculina();",
-        "    partes.forEach(function(frag) {",
-        "      var limpio = (frag || '').trim();",
-        "      if (!limpio) return;",
-        "      var utt = new SpeechSynthesisUtterance(limpio);",
-        "      if (voz) utt.voice = voz;",
-        "      utt.lang = (voz && voz.lang) ? voz.lang : 'es-CL';",
-        "      utt.pitch = 0.52;",
-        "      utt.rate = 0.95;",
-        "      window.speechSynthesis.speak(utt);",
-        "    });",
-        "  }",
-        "  if (window.speechSynthesis.getVoices().length > 0) { setTimeout(hablarSegmentado, 100); }",
-        "  else { window.speechSynthesis.onvoiceschanged = function() { setTimeout(hablarSegmentado, 100); }; }",
-        "})();",
-        "</script>",
-    ]
-    return "\n".join(lineas)
-
-
-paleta = PALETAS_METALICAS.get(st.session_state.acabado_metal, PALETAS_METALICAS["Rojo Metálico"])
-now_buin = ahora_buin()
-fecha_str = now_buin.strftime("%d/%m/%Y")
-hora_str = now_buin.strftime("%H:%M:%S")
-
-st.markdown(
-    f"""
-    <style>
-    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
-        background: {paleta["bg_main"]} !important;
-        color: {paleta["text"]} !important;
-        font-family: Consolas, Monaco, monospace !important;
-    }}
-    [data-testid="stSidebar"] {{
-        background: {paleta["bg_side"]} !important;
-        border-right: 1px solid {paleta["border"]} !important;
-    }}
-    .ultron-header {{
-        background: {paleta["hdr_bg"]};
-        border: 1px solid {paleta["border"]};
-        border-left: 4px solid {paleta["accent"]};
-        border-radius: 6px;
-        padding: 14px 18px;
-        margin-bottom: 14px;
-        box-shadow: 0 0 20px {paleta["glow"]};
-    }}
-    .ultron-title {{
-        color: {paleta["text"]};
-        font-size: 1.45rem;
-        font-weight: 700;
-        letter-spacing: 2px;
-        margin: 0;
-    }}
-    .ultron-sub {{
-        color: {paleta["muted"]};
-        font-size: 0.85rem;
-        margin-top: 4px;
-    }}
-    [data-testid="stChatMessage"] {{
-        background-color: {paleta["card_bg"]} !important;
-        border: 1px solid {paleta["card_border"]} !important;
-        border-radius: 6px !important;
-    }}
-    [data-testid="stChatInput"] textarea {{
-        background-color: {paleta["input_bg"]} !important;
-        color: {paleta["text"]} !important;
-        border: 1px solid {paleta["border"]} !important;
-    }}
-    .stButton > button {{
-        background-color: {paleta["card_bg"]} !important;
-        color: {paleta["text"]} !important;
-        border: 1px solid {paleta["border"]} !important;
-    }}
-    .stButton > button:hover {{
-        border-color: {paleta["accent"]} !important;
-        box-shadow: 0 0 12px {paleta["glow"]} !important;
-    }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-with st.sidebar:
-    st.markdown(
-        render_busto_ultron(paleta["accent"], paleta["border"], paleta["glow"]),
-        unsafe_allow_html=True,
-    )
-    st.markdown("### ⚙️ U.L.T.R.O.N IA // BUIN")
-    pilar = st.radio("Pilar activo", list(PILARES_ULTRON.keys()))
-    st.caption(PILARES_ULTRON[pilar])
-
-    acabado_elegido = st.selectbox(
-        "Acabado metálico",
-        list(PALETAS_METALICAS.keys()),
-        index=list(PALETAS_METALICAS.keys()).index(st.session_state.acabado_metal),
-    )
-    if acabado_elegido != st.session_state.acabado_metal:
-        st.session_state.acabado_metal = acabado_elegido
-        st.rerun()
-
-    if st.button("🎙️ Protocolo de presentación"):
-        st.session_state.mensajes_ultron.append(
-            {
-                "role": "assistant",
-                "hora": ahora_buin().strftime("%H:%M:%S"),
-                "content": PROTOCOLO_PRESENTACION,
-            }
-        )
-        st.session_state.silenciar_voz = False
-        st.session_state.hablar_trigger += 1
-        st.rerun()
-
-    st.markdown("---")
-    voz_varon = st.checkbox("🔊 Voz masculina grave", value=True)
-    if not voz_varon:
-        st.session_state.silenciar_voz = True
-
-    col_v1, col_v2 = st.columns(2)
-    with col_v1:
-        if st.button("🔁 Repetir voz"):
-            st.session_state.silenciar_voz = False
-            st.session_state.hablar_trigger += 1
-            st.rerun()
-    with col_v2:
-        if st.button("🧹 Limpiar"):
-            st.session_state.silenciar_voz = True
-            st.session_state.mensajes_ultron = [
-                {
-                    "role": "assistant",
-                    "hora": ahora_buin().strftime("%H:%M:%S"),
-                    "content": "Registro purgado. Ultrón sigue aquí, jefa.",
-                }
-            ]
-            st.rerun()
-
-    with st.expander("🧠 Registro y notas"):
-        nota_rapida = st.text_input("Anotar en núcleo", placeholder="Ej: Revisar nodo Buin...")
-        if st.button("Guardar nota") and nota_rapida.strip():
-            st.session_state.notas_ultron.append(
-                f"[{ahora_buin().strftime('%d/%m %H:%M')}] {nota_rapida.strip()}"
-            )
-            st.rerun()
-        for n in reversed(st.session_state.notas_ultron[-5:]):
-            st.caption(n)
-
-        historial_md = "\n".join(
-            f"**[{m.get('hora', '--:--:--')}] {m['role'].upper()}:** {m['content']}"
-            for m in st.session_state.mensajes_ultron
-        )
-        st.download_button(
-            "⬇️ Exportar .md",
-            data=historial_md,
-            file_name=f"ultron_buin_{now_buin.strftime('%Y%m%d_%H%M')}.md",
-            mime="text/markdown",
-        )
-
-estado_motor = "OPENAI ACTIVO" if obtener_api_key() else "NÚCLEO LOCAL"
-
-st.markdown(
-    f"""
-    <div class="ultron-header">
-        <p class="ultron-title">U.L.T.R.O.N IA // CONSOLA METÁLICA</p>
-        <div class="ultron-sub">BUIN · <span id="reloj-ultron-top">{fecha_str} · {hora_str}</span> · PILAR: {pilar} · {st.session_state.acabado_metal.upper()} · VOZ: {"ACTIVA" if voz_varon else "SILENCIO"} · {estado_motor}</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-for msg in st.session_state.mensajes_ultron:
-    icono = paleta["avatar_ultron"] if msg["role"] == "assistant" else paleta["avatar_jefa"]
-    with st.chat_message(msg["role"], avatar=icono):
-        hora_msg = msg.get("hora", "")
-        if hora_msg:
-            st.caption(f"🕒 {hora_msg}")
-        st.markdown(msg["content"])
-
-ultima_respuesta = ""
-for m in reversed(st.session_state.mensajes_ultron):
-    if m["role"] == "assistant":
-        ultima_respuesta = m["content"]
-        break
-
-texto_a_pronunciar = (
-    ultima_respuesta
-    if (voz_varon and not st.session_state.silenciar_voz and st.session_state.hablar_trigger > 0)
-    else ""
-)
-
-components.html(
-    construir_script_reloj_voz(st.session_state.silenciar_voz or (not voz_varon), texto_a_pronunciar),
-    height=0,
-)
-
-orden = st.chat_input("Ordena a Ultrón, jefa...")
-if orden:
-    hora_actual = ahora_buin().strftime("%H:%M:%S")
-    st.session_state.mensajes_ultron.append({"role": "user", "hora": hora_actual, "content": orden})
-    respuesta, es_despedida = responder_ultron(orden, pilar, st.session_state.mensajes_ultron)
-    st.session_state.mensajes_ultron.append(
-        {"role": "assistant", "hora": ahora_buin().strftime("%H:%M:%S"), "content": respuesta}
-    )
-    st.session_state.silenciar_voz = not voz_varon
-    st.session_state.hablar_trigger += 1
-    st.rerun()
+                if modulo_res and
