@@ -351,7 +351,6 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown("### ⚙️ ULTRÓN // BUIN")
-    st.markdown('<div id="reloj-ultron-side" style="font-size:0.82rem; opacity:0.9; margin-bottom:8px;"></div>', unsafe_allow_html=True)
     pilar = st.radio("Pilar activo", list(PILARES_ULTRON.keys()))
     st.caption(PILARES_ULTRON[pilar])
 
@@ -474,9 +473,6 @@ bloque_reloj_y_voz = f"""
 
             const topEl = window.parent.document.getElementById('reloj-ultron-top');
             if (topEl) topEl.textContent = `${{fmtFecha}} · ${{fmtHora}}`;
-
-            const sideEl = window.parent.document.getElementById('reloj-ultron-side');
-            if (sideEl) sideEl.textContent = `📅 ${{fmtFecha}} · 🕒 ${{fmtHora}} (Buin)`;
         }} catch (e) {{}}
     }}
 
@@ -500,49 +496,4 @@ bloque_reloj_y_voz = f"""
         if (!voces.length) return null;
         const pistasVarones = ['jorge', 'diego', 'pablo', 'raul', 'raúl', 'carlos', 'mateo', 'andres', 'andrés', 'enrique', 'alvaro', 'álvaro', 'male', 'david', 'daniel', 'alex'];
         const pistasMujeres = ['helena', 'sabina', 'lucia', 'lucía', 'camila', 'sofia', 'sofía', 'paulina', 'monica', 'mónica', 'female', 'zira', 'mia'];
-        const es = voces.filter(v => (v.lang || '').toLowerCase().startsWith('es'));
-        const pool = es.length ? es : voces;
-        return (
-            pool.find(v => pistasVarones.some(p => (v.name || '').toLowerCase().includes(p))) ||
-            pool.find(v => !pistasMujeres.some(p => (v.name || '').toLowerCase().includes(p))) ||
-            pool[0]
-        );
-    }}
-
-    function hablarSegmentado() {{
-        window.speechSynthesis.cancel();
-        const fragmentos = texto.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [texto];
-        const voz = elegirVozMasculina();
-        fragmentos.forEach((frag) => {{
-            const limpio = frag.trim();
-            if (!limpio) return;
-            const utt = new SpeechSynthesisUtterance(limpio);
-            if (voz) utt.voice = voz;
-            utt.lang = (voz && voz.lang) ? voz.lang : 'es-CL';
-            utt.pitch = 0.52;
-            utt.rate = 0.95;
-            window.speechSynthesis.speak(utt);
-        }});
-    }}
-
-    if (window.speechSynthesis.getVoices().length > 0) {{
-        setTimeout(hablarSegmentado, 100);
-    }} else {{
-        window.speechSynthesis.onvoiceschanged = () => setTimeout(hablarSegmentado, 100);
-    }}
-}})();
-</script>
-"""
-components.html(bloque_reloj_y_voz, height=0)
-
-orden = st.chat_input("Ordena a Ultrón, jefa...")
-if orden:
-    hora_actual = ahora_buin().strftime("%H:%M:%S")
-    st.session_state.mensajes_ultron.append({"role": "user", "hora": hora_actual, "content": orden})
-    respuesta, es_despedida = responder_ultron(orden, pilar, st.session_state.mensajes_ultron)
-    st.session_state.mensajes_ultron.append(
-        {"role": "assistant", "hora": ahora_buin().strftime("%H:%M:%S"), "content": respuesta}
-    )
-    st.session_state.silenciar_voz = not voz_varon
-    st.session_state.hablar_trigger += 1
-    st.rerun()
+        const es = voces.filter(v => (v.lang ||
