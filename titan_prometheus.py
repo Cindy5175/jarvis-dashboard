@@ -264,4 +264,15 @@ def cargar_logo_base64() -> str:
         Path("ultron_logo.jpeg"),
         Path("ultron_logo.png"),
         base_dir / "assets" / "ultron_logo.jpg",
-        base_dir / "assets" / "ultron_logo
+        base_dir / "assets" / "ultron_logo.jpeg",
+        base_dir / "assets" / "ultron_logo.png",
+        base_dir / "ultron_logo.jpg",
+        base_dir / "ultron_logo.jpeg",
+        base_dir / "ultron_logo.png",
+    ]
+    for ruta in rutas_posibles:
+        if ruta.exists() and ruta.is_file():
+            mime = "image/png" if ruta.suffix.lower() == ".png" else "image/jpeg"
+            b64 = base64.b64encode(ruta.read_bytes()).decode("utf-8")
+            return f"data:{mime};base64,{b64}"
+    return ""
