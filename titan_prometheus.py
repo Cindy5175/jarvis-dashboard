@@ -440,3 +440,44 @@ with st.sidebar:
         if st.button("🧹 Limpiar"):
             st.session_state.silenciar = True
             st.session_state.mensajes = [
+                {
+                    "role": "assistant",
+                    "hora": ahora_buin().strftime("%H:%M:%S"),
+                    "content": "Registro purgado, jefa.",
+                }
+            ]
+            st.rerun()
+
+    if st.button("🔒 Bloquear"):
+        st.session_state.acceso_ok = False
+        st.session_state.silenciar = True
+        st.rerun()
+
+    with st.expander("🧠 Registro y notas"):
+        nota_txt = st.text_input("Anotar en núcleo", placeholder="Ej: Revisar nodo Buin...")
+        if st.button("Guardar nota") and nota_txt.strip():
+            st.session_state.notas.append(f"[{ahora_buin().strftime('%d/%m %H:%M')}] {nota_txt.strip()}")
+            st.rerun()
+        for n in reversed(st.session_state.notas[-5:]):
+            st.caption(n)
+
+        md_export = "\n".join(
+            f"**[{m.get('hora', '--:--:--')}] {m['role'].upper()}:** {m['content']}"
+            for m in st.session_state.mensajes
+        )
+        st.download_button(
+            "⬇️ Exportar .md",
+            data=md_export,
+            file_name=f"ultron_buin_{now_buin.strftime('%Y%m%d_%H%M')}.md",
+            mime="text/markdown",
+        )
+
+motor_txt = "OPENAI ACTIVO" if api_key_openai() else "SIN CLAVE OPENAI"
+voz_txt = "ELEVENLABS" if (voz_on and usar_el and el_key) else ("VOZ NAVEGADOR" if voz_on else "SILENCIO")
+
+st.markdown(
+    f"""
+    <div style="border:1px solid {pal['borde']};background:{pal['fondo']};padding:12px 16px;border-radius:8px;margin-bottom:12px;">
+        <div style="font-size:1.35rem;font-weight:700;color:#ffffff;">U.L.T.R.O.N IA</div>
+        <div style="font-size:0.85rem;color:#e5e7eb;margin-top:4px;">
+            BUIN · <span id="reloj-ultron-buin">{now_buin.strftime('%d/%m/%Y · %H:%M:%S')}</span> · {pilar
