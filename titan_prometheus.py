@@ -3,7 +3,45 @@ from brain_engine import init_brain, query_brain, save_note
 
 st.set_page_config(page_title="ULTRON.IA // TITAN PROMETHEUS", layout="wide")
 init_brain()
-
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background: radial-gradient(circle at top, #1b212c 0%, #0e1117 65%, #090b0f 100%);
+        color: #e2e8f0;
+    }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #141820 0%, #0c0f14 100%);
+        border-right: 1px solid #2d3748;
+    }
+    [data-testid="stExpander"] {
+        background: linear-gradient(145deg, #1c222e, #12161f);
+        border: 1px solid #3b475c;
+        border-radius: 8px;
+    }
+    .stTextInput > div > div > input,
+    .stTextArea > div > div > textarea,
+    .stSelectbox > div > div {
+        background-color: #11151c !important;
+        color: #f1f5f9 !important;
+        border: 1px solid #3b475c !important;
+        border-radius: 6px !important;
+    }
+    .stButton > button {
+        background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+        color: #f8fafc;
+        border: 1px solid #64748b;
+        border-radius: 6px;
+        font-weight: 600;
+    }
+    .stButton > button:hover {
+        border-color: #94a3b8;
+        background: linear-gradient(180deg, #475569 0%, #334155 100%);
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 st.title("ULTRON.IA — TITAN PROMETHEUS")
 st.caption("Panel operativo conectado al Segundo Cerebro (.md)")
 
