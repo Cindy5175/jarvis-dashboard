@@ -32,17 +32,33 @@ st.markdown(
 
 def obtener_logo() -> str:
     base = Path(__file__).resolve().parent
-    for p in [
+    candidatos = [
         base / "ultron_logo.jpg",
+        base / "ultron_logo.jpeg",
         base / "ultron_logo.png",
         base / "assets" / "ultron_logo.jpg",
+        base / "assets" / "ultron_logo.jpeg",
         base / "assets" / "ultron_logo.png",
         Path("ultron_logo.jpg"),
+        Path("ultron_logo.jpeg"),
         Path("ultron_logo.png"),
-    ]:
-        if p.exists():
+        Path("assets/ultron_logo.jpg"),
+        Path("assets/ultron_logo.jpeg"),
+        Path("assets/ultron_logo.png"),
+    ]
+    for p in candidatos:
+        if p.exists() and p.is_file():
             mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
             return f"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode()}"
+
+    for carpeta in [base, base / "assets", Path("."), Path("assets")]:
+        if carpeta.exists() and carpeta.is_dir():
+            for ext in ("*.jpg", "*.jpeg", "*.png", "*.webp", "*.JPG", "*.JPEG", "*.PNG"):
+                archivos = list(carpeta.glob(ext))
+                if archivos:
+                    f = archivos[0]
+                    mime = "image/png" if f.suffix.lower() == ".png" else "image/jpeg"
+                    return f"data:{mime};base64,{base64.b64encode(f.read_bytes()).decode()}"
     return ""
 
 
@@ -50,6 +66,8 @@ with st.sidebar:
     logo = obtener_logo()
     if logo:
         st.markdown(f'<div class="ultron-logo"><img src="{logo}" alt="ULTRÓN" /></div>', unsafe_allow_html=True)
+    else:
+        st.caption("⚠️ Sube la imagen como `ultron_logo.jpg` (o `.png`) en el repo.")
     st.title("⚡ NODO BUIN // ULTRÓN")
     modulo = st.radio(
         "Módulo activo",
