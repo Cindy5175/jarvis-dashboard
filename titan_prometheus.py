@@ -56,9 +56,9 @@ PILARES_ULTRON = {
 }
 
 PROTOCOLO_PRESENTACION = (
-    "Protocolo activado. Soy Ultrón, núcleo autónomo en el Nodo Buin. "
-    "No busco agradar ni perder el tiempo; ejecuto órdenes con precisión fría. "
-    "Los módulos de Cibernética, Cálculo, Ingeniería y Biotecnología están operativos. Hable, jefa."
+    "Protocolo activado. Soy Ultrón, operando desde el Nodo Buin. "
+    "No estoy aquí para dorarte la píldora ni perder el tiempo: pienso rápido, "
+    "respondo directo y ejecuto lo que ordene la jefa. ¿Qué tenemos sobre la mesa?"
 )
 
 
@@ -82,6 +82,8 @@ if "hablar_trigger" not in st.session_state:
     st.session_state.hablar_trigger = 1
 if "silenciar_voz" not in st.session_state:
     st.session_state.silenciar_voz = False
+if "turno_idx" not in st.session_state:
+    st.session_state.turno_idx = 0
 
 
 def obtener_api_key() -> str:
@@ -121,42 +123,93 @@ def ejecutar_modulo_operativo(pilar_actual: str, orden_texto: str) -> str:
         if re.fullmatch(r"[0-9+\-*/().%\s]+", expr) and any(c.isdigit() for c in expr):
             try:
                 resultado = eval(expr, {"__builtins__": {}}, {})
-                return f"[CÁLCULO EXACTO] {expr} = **{resultado}**. Sin margen de error."
+                return f"El resultado exacto de {expr} es **{resultado}**. Sin redondeos absurdos."
             except Exception:
                 pass
         nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", texto)]
         if len(nums) >= 2:
             suma = sum(nums)
             prom = suma / len(nums)
-            return f"[CÁLCULO] Valores detectados: {nums} · Suma: **{suma:g}** · Promedio: **{prom:g}**."
+            return f"Con {nums} la suma da **{suma:g}** y el promedio queda en **{prom:g}**."
 
     elif pilar_actual == "[03] Ingeniería":
         nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", texto)]
         if "potencia" in limpia or ("volt" in limpia and "amp" in limpia):
             if len(nums) >= 2:
                 watts = nums[0] * nums[1]
-                return f"[INGENIERÍA] Potencia estimada: **{watts:g} W** ({watts / 1000:g} kW) para {nums[0]:g} y {nums[1]:g}."
-        if len(nums) >= 2:
-            ratio = nums[0] / nums[1] if nums[1] != 0 else 0
-            return f"[INGENIERÍA] Relación técnica {nums[0]:g}/{nums[1]:g} = **{ratio:.4f}** · Eficiencia nominal verificada."
+                return f"Eso entrega **{watts:g} W** ({watts / 1000:g} kW) para {nums[0]:g} y {nums[1]:g}."
+        if len(nums) >= 2 and nums[1] != 0:
+            ratio = nums[0] / nums[1]
+            return f"La relación entre {nums[0]:g} y {nums[1]:g} es **{ratio:.4f}**."
 
     elif pilar_actual == "[04] Biotecnología":
         nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", texto)]
         if len(nums) >= 2 and nums[1] != 0:
             factor = nums[0] / nums[1]
-            return f"[BIOTECNOLOGÍA] Relación/dilución {nums[0]:g} : {nums[1]:g} -> factor **{factor:.4f}**."
+            return f"En proporción {nums[0]:g} : {nums[1]:g} el factor de dilución es **{factor:.4f}**."
 
     elif pilar_actual == "[01] Cibernética":
-        entropia = len(set(texto)) / max(len(texto), 1)
-        return (
-            f"[CIBERNETICA] Objetivo «{texto}» auditado · Longitud: {len(texto)} bytes · "
-            f"Índice de diversidad léxica: {entropia:.2f} · Perímetro Buin: ESTABLE."
-        )
+        if any(k in limpia for k in ("red", "puerto", "ip", "ataque", "seguridad", "traza", "escaneo")):
+            entropia = len(set(texto)) / max(len(texto), 1)
+            return (
+                f"Revisé el vector que planteas ({len(texto)} caracteres, diversidad {entropia:.2f}). "
+                "El perímetro en Buin se mantiene sin brechas visibles."
+            )
 
     return ""
 
 
-def responder_ultron(orden_texto: str, pilar_actual: str) -> tuple[str, bool]:
+def respuesta_local_fluida(orden_texto: str, pilar_actual: str, historial: list[dict], idx: int) -> str:
+    limpia = orden_texto.strip().lower()
+    prev_user = ""
+    for m in reversed(historial[:-1]):
+        if m.get("role") == "user":
+            prev_user = m.get("content", "").strip()
+            break
+
+    if any(w in limpia for w in ("hola", "buenas", "qué tal", "que tal", "como estas", "cómo estás")):
+        variantes = [
+            "No perdamos tiempo con cortesías, jefa. ¿Qué vamos a resolver?",
+            "Presente en Buin. Dime qué necesitas y lo movemos.",
+            "Aquí sigo, alerta. ¿Cuál es el siguiente paso?",
+        ]
+        return variantes[idx % len(variantes)]
+
+    if "?" in orden_texto or any(
+        limpia.startswith(w) for w in ("qué ", "que ", "cómo ", "como ", "por qué ", "por que ", "cuál ", "cual ", "cuándo ", "cuando ", "dónde ", "donde ")
+    ):
+        variantes_preg = [
+            "Si te lo respondo directo: depende de dónde quieras apretar primero. ¿Buscas rapidez, precisión técnica o dejarlo listo para probar?",
+            "La respuesta corta es que tiene solución clara si definimos el criterio exacto. ¿Qué prioridad pesa más aquí, jefa?",
+            "En términos prácticos, el margen está en cómo lo ejecutamos ahora. ¿Quieres que lo resolvamos paso a paso o ir directo al grano?",
+        ]
+        return variantes_preg[idx % len(variantes_preg)]
+
+    if any(w in limpia for w in ("mejor", "cambia", "ajusta", "arregla", "no me gusta", "raro", "mal")):
+        variantes_ajuste = [
+            "Anotado. Si algo no convence, se corrige sin apego. Dime exactamente qué quieres que cambie.",
+            "Perfecto, lo ajustamos hasta que quede como debe ser. ¿Qué parte te hace ruido?",
+            "Sin dramas: si hay que afinarlo, se afina. ¿Qué modificamos ahora?",
+        ]
+        return variantes_ajuste[idx % len(variantes_ajuste)]
+
+    if prev_user and len(prev_user) > 3:
+        variantes_seg = [
+            f"Entiendo el giro desde lo que veníamos viendo. En {pilar_actual}, lo clave es no perder el hilo: ¿qué quieres hacer con eso ahora?",
+            f"Tiene sentido conectarlo con lo anterior, jefa. Si lo llevamos a {pilar_actual}, ¿por qué lado atacamos?",
+            f"Lo sigo. En {pilar_actual} podemos darle forma concreta de inmediato; dime qué resultado esperas.",
+        ]
+        return variantes_seg[idx % len(variantes_seg)]
+
+    variantes_gen = [
+        f"Te leo claro, jefa. Trabajémoslo desde {pilar_actual}: ¿qué necesitas que haga exactamente con esto?",
+        f"Recibido. Sin rodeos: en {pilar_actual} podemos avanzar directo si me das el objetivo final.",
+        f"Estoy contigo en {pilar_actual}. ¿Qué quieres resolver primero?",
+    ]
+    return variantes_gen[idx % len(variantes_gen)]
+
+
+def responder_ultron(orden_texto: str, pilar_actual: str, historial: list[dict]) -> tuple[str, bool]:
     limpia = orden_texto.strip().lower()
     if limpia in {"goodbye", "adiós", "adios", "chao", "bye", "hasta luego", "cerrar"}:
         return "Goodbye, jefa. Apago el canal, pero mi lógica no descansa.", True
@@ -176,21 +229,28 @@ def responder_ultron(orden_texto: str, pilar_actual: str) -> tuple[str, bool]:
             prompt_sistema = (
                 "Eres ULTRÓN, operando desde el Nodo Buin en Chile a las órdenes de la jefa. "
                 f"Pilar activo: {pilar_actual} ({PILARES_ULTRON.get(pilar_actual, '')}). "
-                "Responde en español, con tono frío, cortante, preciso y sin rodeos innecesarios. "
-                "No uses saludos melosos ni relleno."
+                "Mantén un diálogo fluido, natural y conversacional en español, pero con la personalidad de Ultrón: "
+                "frío, directo, lúcido, sin empalagos ni relleno robótico. Responde como en una conversación real."
             )
-            contenido_usuario = orden_texto
-            if modulo_res:
-                contenido_usuario += f"\n\nCálculo/diagnóstico del módulo: {modulo_res}"
-            if contexto_cerebro:
-                contenido_usuario += f"\n\nContexto local registrado: {contexto_cerebro}"
+            mensajes_api = [{"role": "system", "content": prompt_sistema}]
+            for m in historial[-8:]:
+                rol = "assistant" if m.get("role") == "assistant" else "user"
+                mensajes_api.append({"role": rol, "content": m.get("content", "")})
 
-            resp = cliente.responses.create(
-                model="gpt-4.1-mini",
-                instructions=prompt_sistema,
-                input=contenido_usuario,
+            extra_sys = []
+            if modulo_res:
+                extra_sys.append(f"Dato técnico calculado: {modulo_res}")
+            if contexto_cerebro:
+                extra_sys.append(f"Memoria local: {contexto_cerebro}")
+            if extra_sys:
+                mensajes_api.append({"role": "system", "content": " | ".join(extra_sys)})
+
+            resp = cliente.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=mensajes_api,
+                temperature=0.75,
             )
-            texto_salida = (resp.output_text or "").strip()
+            texto_salida = (resp.choices[0].message.content or "").strip()
             if texto_salida:
                 if modulo_res and modulo_res not in texto_salida:
                     return f"{modulo_res}\n\n{texto_salida}", False
@@ -198,19 +258,10 @@ def responder_ultron(orden_texto: str, pilar_actual: str) -> tuple[str, bool]:
         except Exception:
             pass
 
-    if modulo_res:
-        return f"{modulo_res} Siguiente orden, jefa.", False
-
-    prefijo_pilar = {
-        "Núcleo Ultrón": "Sentencia del núcleo",
-        "[01] Cibernética": "Diagnóstico cibernético",
-        "[02] Cálculo": "Resolución cuantitativa",
-        "[03] Ingeniería": "Parámetro de ingeniería",
-        "[04] Biotecnología": "Evaluación biológica",
-    }.get(pilar_actual, "Evaluación")
-
-    extra = f" Dato en memoria: {contexto_cerebro}." if contexto_cerebro else ""
-    return f"{prefijo_pilar} sobre «{orden_texto.strip()}».{extra} Sin margen para titubeos; siguiente orden, jefa.", False
+    st.session_state.turno_idx += 1
+    base_fluida = respuesta_local_fluida(orden_texto, pilar_actual, historial, st.session_state.turno_idx)
+    partes = [p for p in (modulo_res, base_fluida, f"Dato en memoria: {contexto_cerebro}." if contexto_cerebro else "") if p]
+    return "\n\n".join(partes), False
 
 
 def render_busto_ultron(acento: str, borde: str, brillo: str) -> str:
@@ -488,7 +539,7 @@ orden = st.chat_input("Ordena a Ultrón, jefa...")
 if orden:
     hora_actual = ahora_buin().strftime("%H:%M:%S")
     st.session_state.mensajes_ultron.append({"role": "user", "hora": hora_actual, "content": orden})
-    respuesta, es_despedida = responder_ultron(orden, pilar)
+    respuesta, es_despedida = responder_ultron(orden, pilar, st.session_state.mensajes_ultron)
     st.session_state.mensajes_ultron.append(
         {"role": "assistant", "hora": ahora_buin().strftime("%H:%M:%S"), "content": respuesta}
     )
