@@ -480,4 +480,30 @@ st.markdown(
     <div style="border:1px solid {pal['borde']};background:{pal['fondo']};padding:12px 16px;border-radius:8px;margin-bottom:12px;">
         <div style="font-size:1.35rem;font-weight:700;color:#ffffff;">U.L.T.R.O.N IA</div>
         <div style="font-size:0.85rem;color:#e5e7eb;margin-top:4px;">
-            BUIN · <span id="reloj-ultron-buin">{now_buin.strftime('%d/%m/%Y · %H:%M:%S')}</span> · {pilar
+            BUIN · <span id="reloj-ultron-buin">{now_buin.strftime('%d/%m/%Y · %H:%M:%S')}</span> · {pilar} · {st.session_state.acabado} · {voz_txt} · {motor_txt}
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+with st.expander("🗺️ Mapa y telemetría"):
+    vista_mapa = st.selectbox("Vista", list(VISTAS_MAPA.keys()))
+    col_m1, col_m2 = st.columns(2)
+    with col_m1:
+        if st.button("Cargar visor"):
+            st.session_state.mapa_activo = True
+    with col_m2:
+        if st.button("Ocultar visor"):
+            st.session_state.mapa_activo = False
+    if st.session_state.mapa_activo:
+        components.iframe(VISTAS_MAPA[vista_mapa], height=360, scrolling=True)
+    else:
+        st.caption("Visor en espera para mantener el arranque ágil.")
+
+for m in st.session_state.mensajes:
+    av = pal["avatar"] if m["role"] == "assistant" else "⚡"
+    with st.chat_message(m["role"], avatar=av):
+        if m.get("hora"):
+            st.caption(f"🕒 {m['hora']}")
+        st.
