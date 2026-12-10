@@ -20,3 +20,137 @@ PALETAS_METALICAS = {
         "bg_main": "linear-gradient(160deg, #2a090c 0%, #160507 55%, #0d0304 100%)",
         "bg_side": "linear-gradient(180deg, #330b0f 0%, #140406 100%)",
         "hdr_bg": "linear-gradient(90deg, #470e14 0%, #24070a 70%, #140406 100%)",
+        "border": "#b91c1c",
+        "accent": "#fca5a5",
+        "text": "#fef2f2",
+        "muted": "#fca5a5",
+        "card_bg": "#1c0608",
+        "card_border": "#7f1d1d",
+        "input_bg": "#180507",
+        "glow": "rgba(239, 68, 68, 0.28)",
+        "avatar_ultron": "🔴",
+        "avatar_jefa": "⚡",
+    },
+    "Verde Metálico": {
+        "bg_main": "linear-gradient(160deg, #072617 0%, #04150d 55%, #020c07 100%)",
+        "bg_side": "linear-gradient(180deg, #092e1c 0%, #03120b 100%)",
+        "hdr_bg": "linear-gradient(90deg, #0d3f26 0%, #061f13 70%, #03120b 100%)",
+        "border": "#15803d",
+        "accent": "#86efac",
+        "text": "#f0fdf4",
+        "muted": "#86efac",
+        "card_bg": "#061910",
+        "card_border": "#14532d",
+        "input_bg": "#05140d",
+        "glow": "rgba(34, 197, 94, 0.28)",
+        "avatar_ultron": "🟢",
+        "avatar_jefa": "⚡",
+    },
+}
+
+PILARES_ULTRON = {
+    "Núcleo Ultrón": "Análisis integral, frío y sin concesiones bajo las órdenes de la jefa.",
+    "[01] Cibernética": "Vectores de intrusión, trazas de red, entropía y defensas.",
+    "[02] Cálculo": "Probabilidades, valor esperado, riesgos y optimización exacta.",
+    "[03] Ingeniería": "Sistemas físicos, energía, potencia, control y autonomía.",
+    "[04] Biotecnología": "Diluciones, concentraciones, neurosistemas y métricas biológicas.",
+}
+
+PROTOCOLO_PRESENTACION = (
+    "Protocolo activado. Soy Ultrón, operando desde el Nodo Buin. "
+    "No estoy aquí para dorarte la píldora ni perder el tiempo: pienso rápido, "
+    "respondo directo y ejecuto lo que ordene la jefa. ¿Qué tenemos sobre la mesa?"
+)
+
+
+def ahora_buin() -> datetime:
+    return datetime.now(TZ_BUIN)
+
+
+def obtener_clave_acceso() -> str:
+    try:
+        if "APP_PASSWORD" in st.secrets and st.secrets["APP_PASSWORD"]:
+            return str(st.secrets["APP_PASSWORD"]).strip()
+    except Exception:
+        pass
+    env_pass = os.getenv("ULTRON_ACCESS_KEY", "").strip()
+    return env_pass if env_pass else "BUIN2026"
+
+
+def validar_clave(ingresada: str) -> bool:
+    esperada = obtener_clave_acceso()
+    if not ingresada:
+        return False
+    return hmac.compare_digest(ingresada.strip(), esperada)
+
+
+if "acceso_autorizado" not in st.session_state:
+    st.session_state.acceso_autorizado = False
+if "acabado_metal" not in st.session_state:
+    st.session_state.acabado_metal = "Rojo Metálico"
+if "mensajes_ultron" not in st.session_state:
+    st.session_state.mensajes_ultron = [
+        {
+            "role": "assistant",
+            "hora": ahora_buin().strftime("%H:%M:%S"),
+            "content": PROTOCOLO_PRESENTACION,
+        }
+    ]
+if "notas_ultron" not in st.session_state:
+    st.session_state.notas_ultron = []
+if "hablar_trigger" not in st.session_state:
+    st.session_state.hablar_trigger = 1
+if "silenciar_voz" not in st.session_state:
+    st.session_state.silenciar_voz = False
+if "turno_idx" not in st.session_state:
+    st.session_state.turno_idx = 0
+
+
+def obtener_api_key() -> str:
+    try:
+        if "OPENAI_API_KEY" in st.secrets and st.secrets["OPENAI_API_KEY"]:
+            return str(st.secrets["OPENAI_API_KEY"]).strip()
+    except Exception:
+        pass
+    return os.getenv("OPENAI_API_KEY", "").strip()
+
+
+def leer_cerebro_local(orden_usuario: str) -> str:
+    base = Path(__file__).resolve().parent
+    for carpeta in [base / "ultron_brain", Path("ultron_brain")]:
+        if carpeta.exists() and carpeta.is_dir():
+            archivos = sorted(carpeta.glob("*.md"))
+            palabras = [p.lower() for p in orden_usuario.split() if len(p) > 3]
+            hallazgos = []
+            for arch in archivos[:12]:
+                try:
+                    txt = arch.read_text(encoding="utf-8", errors="ignore")
+                    if any(w in txt.lower() for w in palabras):
+                        hallazgos.append(f"[{arch.name}] {txt.strip()[:220]}")
+                except Exception:
+                    continue
+            if hallazgos:
+                return " | ".join(hallazgos[:2])
+    return ""
+
+
+def ejecutar_modulo_operativo(pilar_actual: str, orden_texto: str) -> str:
+    texto = orden_texto.strip()
+    limpia = texto.lower()
+
+    if pilar_actual == "[02] Cálculo":
+        expr = limpia.replace("calcula", "").replace("calcular", "").strip()
+        if re.fullmatch(r"[0-9+\-*/().%\s]+", expr) and any(c.isdigit() for c in expr):
+            try:
+                resultado = eval(expr, {"__builtins__": {}}, {})
+                return f"El resultado exacto de {expr} es **{resultado}**. Sin redondeos absurdos."
+            except Exception:
+                pass
+        nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", texto)]
+        if len(nums) >= 2:
+            suma = sum(nums)
+            prom = suma / len(nums)
+            return f"Con {nums} la suma da **{suma:g}** y el promedio queda en **{prom:g}**."
+
+    elif pilar_actual == "[03] Ingeniería":
+        nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", texto)]
