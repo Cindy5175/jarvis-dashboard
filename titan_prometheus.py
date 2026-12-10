@@ -74,7 +74,7 @@ def obtener_clave_acceso() -> str:
     except Exception:
         pass
     env_pass = os.getenv("ULTRON_ACCESS_KEY", "").strip()
-    return env_pass if env_pass else "BUIN2026"
+    return env_pass if env_pass else "lajefa"
 
 
 def validar_clave(ingresada: str) -> bool:
