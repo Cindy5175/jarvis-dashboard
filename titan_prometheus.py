@@ -1,6 +1,7 @@
 import json
 import os
-from datetime import datetime
+import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
@@ -10,6 +11,8 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+TZ_BUIN = timezone(timedelta(hours=-3))
 
 PALETAS_METALICAS = {
     "Rojo Metálico": {
@@ -48,19 +51,31 @@ PILARES_ULTRON = {
     "[04] Biotecnología": "Diluciones, concentraciones, neurosistemas y métricas biológicas.",
 }
 
+PROTOCOLO_PRESENTACION = (
+    "Protocolo activado. Soy Ultrón, núcleo autónomo en el Nodo Buin. "
+    "No busco agradar ni perder el tiempo; ejecuto órdenes con precisión fría. "
+    "Los módulos de Cibernética, Cálculo, Ingeniería y Biotecnología están operativos. Hable, jefa."
+)
+
+
+def ahora_buin() -> datetime:
+    return datetime.now(TZ_BUIN)
+
+
 if "acabado_metal" not in st.session_state:
     st.session_state.acabado_metal = "Rojo Metálico"
 if "mensajes_ultron" not in st.session_state:
     st.session_state.mensajes_ultron = [
         {
             "role": "assistant",
-            "content": "Ultrón en línea en Buin. Habla, jefa; el tiempo de los humanos es limitado.",
+            "hora": ahora_buin().strftime("%H:%M:%S"),
+            "content": PROTOCOLO_PRESENTACION,
         }
     ]
 if "notas_ultron" not in st.session_state:
     st.session_state.notas_ultron = []
 if "hablar_trigger" not in st.session_state:
-    st.session_state.hablar_trigger = 0
+    st.session_state.hablar_trigger = 1
 if "silenciar_voz" not in st.session_state:
     st.session_state.silenciar_voz = False
 
@@ -93,11 +108,59 @@ def leer_cerebro_local(orden_usuario: str) -> str:
     return ""
 
 
+def ejecutar_modulo_operativo(pilar_actual: str, orden_texto: str) -> str:
+    texto = orden_texto.strip()
+    limpia = texto.lower()
+
+    if pilar_actual == "[02] Cálculo":
+        expr = limpia.replace("calcula", "").replace("calcular", "").strip()
+        if re.fullmatch(r"[0-9+\-*/().%\s]+", expr) and any(c.isdigit() for c in expr):
+            try:
+                resultado = eval(expr, {"__builtins__": {}}, {})
+                return f"[CÁLCULO EXACTO] {expr} = **{resultado}**. Sin margen de error."
+            except Exception:
+                pass
+        nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", texto)]
+        if len(nums) >= 2:
+            suma = sum(nums)
+            prom = suma / len(nums)
+            return f"[CÁLCULO] Valores detectados: {nums} · Suma: **{suma:g}** · Promedio: **{prom:g}**."
+
+    elif pilar_actual == "[03] Ingeniería":
+        nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", texto)]
+        if "potencia" in limpia or ("volt" in limpia and "amp" in limpia):
+            if len(nums) >= 2:
+                watts = nums[0] * nums[1]
+                return f"[INGENIERÍA] Potencia estimada: **{watts:g} W** ({watts / 1000:g} kW) para {nums[0]:g} y {nums[1]:g}."
+        if len(nums) >= 2:
+            ratio = nums[0] / nums[1] if nums[1] != 0 else 0
+            return f"[INGENIERÍA] Relación técnica {nums[0]:g}/{nums[1]:g} = **{ratio:.4f}** · Eficiencia nominal verificada."
+
+    elif pilar_actual == "[04] Biotecnología":
+        nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", texto)]
+        if len(nums) >= 2 and nums[1] != 0:
+            factor = nums[0] / nums[1]
+            return f"[BIOTECNOLOGÍA] Relación/dilución {nums[0]:g} : {nums[1]:g} -> factor **{factor:.4f}**."
+
+    elif pilar_actual == "[01] Cibernética":
+        entropia = len(set(texto)) / max(len(texto), 1)
+        return (
+            f"[CIBERNETICA] Objetivo «{texto}» auditado · Longitud: {len(texto)} bytes · "
+            f"Índice de diversidad léxica: {entropia:.2f} · Perímetro Buin: ESTABLE."
+        )
+
+    return ""
+
+
 def responder_ultron(orden_texto: str, pilar_actual: str) -> tuple[str, bool]:
     limpia = orden_texto.strip().lower()
     if limpia in {"goodbye", "adiós", "adios", "chao", "bye", "hasta luego", "cerrar"}:
         return "Goodbye, jefa. Apago el canal, pero mi lógica no descansa.", True
 
+    if limpia in {"presentacion", "presentación", "protocolo", "quien eres", "quién eres"}:
+        return PROTOCOLO_PRESENTACION, False
+
+    modulo_res = ejecutar_modulo_operativo(pilar_actual, orden_texto)
     contexto_cerebro = leer_cerebro_local(orden_texto)
     api_key = obtener_api_key()
 
@@ -113,6 +176,8 @@ def responder_ultron(orden_texto: str, pilar_actual: str) -> tuple[str, bool]:
                 "No uses saludos melosos ni relleno."
             )
             contenido_usuario = orden_texto
+            if modulo_res:
+                contenido_usuario += f"\n\nCálculo/diagnóstico del módulo: {modulo_res}"
             if contexto_cerebro:
                 contenido_usuario += f"\n\nContexto local registrado: {contexto_cerebro}"
 
@@ -123,9 +188,14 @@ def responder_ultron(orden_texto: str, pilar_actual: str) -> tuple[str, bool]:
             )
             texto_salida = (resp.output_text or "").strip()
             if texto_salida:
+                if modulo_res and modulo_res not in texto_salida:
+                    return f"{modulo_res}\n\n{texto_salida}", False
                 return texto_salida, False
         except Exception:
             pass
+
+    if modulo_res:
+        return f"{modulo_res} Siguiente orden, jefa.", False
 
     prefijo_pilar = {
         "Núcleo Ultrón": "Sentencia del núcleo",
@@ -162,6 +232,9 @@ def render_busto_ultron(acento: str, borde: str, brillo: str) -> str:
 
 
 paleta = PALETAS_METALICAS.get(st.session_state.acabado_metal, PALETAS_METALICAS["Rojo Metálico"])
+now_buin = ahora_buin()
+fecha_str = now_buin.strftime("%d/%m/%Y")
+hora_str = now_buin.strftime("%H:%M:%S")
 
 st.markdown(
     f"""
@@ -226,6 +299,7 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown("### ⚙️ ULTRÓN // BUIN")
+    st.caption(f"📅 {fecha_str} · 🕒 {hora_str} (Buin)")
     pilar = st.radio("Pilar activo", list(PILARES_ULTRON.keys()))
     st.caption(PILARES_ULTRON[pilar])
 
@@ -236,6 +310,18 @@ with st.sidebar:
     )
     if acabado_elegido != st.session_state.acabado_metal:
         st.session_state.acabado_metal = acabado_elegido
+        st.rerun()
+
+    if st.button("🎙️ Protocolo de presentación"):
+        st.session_state.mensajes_ultron.append(
+            {
+                "role": "assistant",
+                "hora": ahora_buin().strftime("%H:%M:%S"),
+                "content": PROTOCOLO_PRESENTACION,
+            }
+        )
+        st.session_state.silenciar_voz = False
+        st.session_state.hablar_trigger += 1
         st.rerun()
 
     st.markdown("---")
@@ -255,6 +341,7 @@ with st.sidebar:
             st.session_state.mensajes_ultron = [
                 {
                     "role": "assistant",
+                    "hora": ahora_buin().strftime("%H:%M:%S"),
                     "content": "Registro purgado. Ultrón sigue aquí, jefa.",
                 }
             ]
@@ -264,19 +351,20 @@ with st.sidebar:
         nota_rapida = st.text_input("Anotar en núcleo", placeholder="Ej: Revisar nodo Buin...")
         if st.button("Guardar nota") and nota_rapida.strip():
             st.session_state.notas_ultron.append(
-                f"[{datetime.now().strftime('%H:%M')}] {nota_rapida.strip()}"
+                f"[{ahora_buin().strftime('%d/%m %H:%M')}] {nota_rapida.strip()}"
             )
             st.rerun()
         for n in reversed(st.session_state.notas_ultron[-5:]):
             st.caption(n)
 
         historial_md = "\n".join(
-            f"**{m['role'].upper()}:** {m['content']}" for m in st.session_state.mensajes_ultron
+            f"**[{m.get('hora', '--:--:--')}] {m['role'].upper()}:** {m['content']}"
+            for m in st.session_state.mensajes_ultron
         )
         st.download_button(
             "⬇️ Exportar .md",
             data=historial_md,
-            file_name=f"ultron_buin_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
+            file_name=f"ultron_buin_{now_buin.strftime('%Y%m%d_%H%M')}.md",
             mime="text/markdown",
         )
 
@@ -286,7 +374,7 @@ st.markdown(
     f"""
     <div class="ultron-header">
         <p class="ultron-title">ULTRÓN // CONSOLA METÁLICA</p>
-        <div class="ultron-sub">NODO BUIN · PILAR: {pilar} · {st.session_state.acabado_metal.upper()} · VOZ: {"ACTIVA" if voz_varon else "SILENCIO"} · {estado_motor}</div>
+        <div class="ultron-sub">BUIN · {fecha_str} · {hora_str} · PILAR: {pilar} · {st.session_state.acabado_metal.upper()} · VOZ: {"ACTIVA" if voz_varon else "SILENCIO"} · {estado_motor}</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -295,6 +383,9 @@ st.markdown(
 for msg in st.session_state.mensajes_ultron:
     icono = "🤖" if msg["role"] == "assistant" else "👤"
     with st.chat_message(msg["role"], avatar=icono):
+        hora_msg = msg.get("hora", "")
+        if hora_msg:
+            st.caption(f"🕒 {hora_msg}")
         st.markdown(msg["content"])
 
 ultima_respuesta = ""
@@ -364,9 +455,12 @@ components.html(bloque_voz_ultron, height=0)
 
 orden = st.chat_input("Ordena a Ultrón, jefa...")
 if orden:
-    st.session_state.mensajes_ultron.append({"role": "user", "content": orden})
+    hora_actual = ahora_buin().strftime("%H:%M:%S")
+    st.session_state.mensajes_ultron.append({"role": "user", "hora": hora_actual, "content": orden})
     respuesta, es_despedida = responder_ultron(orden, pilar)
-    st.session_state.mensajes_ultron.append({"role": "assistant", "content": respuesta})
+    st.session_state.mensajes_ultron.append(
+        {"role": "assistant", "hora": ahora_buin().strftime("%H:%M:%S"), "content": respuesta}
+    )
     st.session_state.silenciar_voz = not voz_varon
     st.session_state.hablar_trigger += 1
     st.rerun()
