@@ -328,4 +328,115 @@ def script_reloj_y_voz(silenciar: bool, texto: str, usar_elevenlabs: bool, audio
         }} catch (e) {{}}
       }}
       tickReloj();
-      if (window.parent.__ultronTimer) clear
+      if (window.parent.__ultronTimer) clearInterval(window.parent.__ultronTimer);
+      window.parent.__ultronTimer = setInterval(tickReloj, 1000);
+
+      var sil = {js_sil};
+      var txt = {js_txt};
+      var usarEl = {js_el};
+      var b64 = {js_b64};
+
+      if (window.parent.__ultronAudio) {{
+        try {{ window.parent.__ultronAudio.pause(); }} catch (e) {{}}
+        window.parent.__ultronAudio = null;
+      }}
+      if ('speechSynthesis' in window) {{
+        try {{ window.speechSynthesis.cancel(); }} catch (e) {{}}
+      }}
+      if (sil || !txt) return;
+
+      function hablarNavegador() {{
+        if (!('speechSynthesis' in window)) return;
+        var voces = window.speechSynthesis.getVoices() || [];
+        var es = voces.filter(function(v) {{ return (v.lang || '').toLowerCase().indexOf('es') === 0; }});
+        var pool = es.length ? es : voces;
+        var varones = ['jorge', 'diego', 'pablo', 'raul', 'raúl', 'carlos', 'mateo', 'andres', 'andrés', 'enrique', 'male', 'david', 'daniel'];
+        var voz = pool.find(function(v) {{
+          var n = (v.name || '').toLowerCase();
+          return varones.some(function(p) {{ return n.indexOf(p) !== -1; }});
+        }}) || pool[0];
+        var utt = new SpeechSynthesisUtterance(txt);
+        if (voz) utt.voice = voz;
+        utt.lang = (voz && voz.lang) ? voz.lang : 'es-CL';
+        utt.pitch = 0.55;
+        utt.rate = 0.96;
+        window.speechSynthesis.speak(utt);
+      }}
+
+      if (usarEl && b64) {{
+        try {{
+          var audio = new Audio('data:audio/mpeg;base64,' + b64);
+          window.parent.__ultronAudio = audio;
+          audio.play().catch(function() {{ hablarNavegador(); }});
+          return;
+        }} catch (e) {{}}
+      }}
+
+      if ('speechSynthesis' in window) {{
+        if (window.speechSynthesis.getVoices().length > 0) setTimeout(hablarNavegador, 100);
+        else window.speechSynthesis.onvoiceschanged = function() {{ setTimeout(hablarNavegador, 100); }};
+      }}
+    }})();
+    </script>
+    """
+
+
+now_buin = ahora_buin()
+pal = PALETAS.get(st.session_state.acabado, PALETAS["Rojo Metálico"])
+
+if not st.session_state.acceso_ok:
+    st.markdown(render_emblema_ultron(pal["acento"], pal["borde"], pal["fondo"]), unsafe_allow_html=True)
+    st.title("U.L.T.R.O.N IA // ACCESO")
+    st.caption(f"BUIN · {now_buin.strftime('%d/%m/%Y · %H:%M:%S')}")
+    with st.form("login_ultron"):
+        pass_in = st.text_input("Clave de acceso", type="password")
+        ok = st.form_submit_button("Entrar")
+    if ok:
+        if hmac.compare_digest((pass_in or "").strip(), clave_esperada()):
+            st.session_state.acceso_ok = True
+            st.session_state.silenciar = False
+            st.session_state.voz_tick += 1
+            st.rerun()
+        else:
+            st.error("Clave incorrecta.")
+    st.stop()
+
+with st.sidebar:
+    st.markdown(render_emblema_ultron(pal["acento"], pal["borde"], pal["fondo"]), unsafe_allow_html=True)
+    st.header("U.L.T.R.O.N IA")
+    pilar = st.radio("Pilar activo", list(PILARES_ULTRON.keys()))
+    st.caption(PILARES_ULTRON[pilar])
+
+    elegido = st.selectbox(
+        "Acabado",
+        list(PALETAS.keys()),
+        index=list(PALETAS.keys()).index(st.session_state.acabado),
+    )
+    if elegido != st.session_state.acabado:
+        st.session_state.acabado = elegido
+        st.rerun()
+
+    if st.button("🎙️ Protocolo de presentación"):
+        st.session_state.mensajes.append(
+            {"role": "assistant", "hora": ahora_buin().strftime("%H:%M:%S"), "content": PROTOCOLO_PRESENTACION}
+        )
+        st.session_state.silenciar = False
+        st.session_state.voz_tick += 1
+        st.rerun()
+
+    voz_on = st.checkbox("🔊 Voz masculina grave", value=True)
+    el_key, _ = elevenlabs_config()
+    usar_el = st.checkbox("🎚️ Voz ElevenLabs", value=bool(el_key), disabled=not bool(el_key))
+    if not voz_on:
+        st.session_state.silenciar = True
+
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("🔁 Repetir voz"):
+            st.session_state.silenciar = False
+            st.session_state.voz_tick += 1
+            st.rerun()
+    with c2:
+        if st.button("🧹 Limpiar"):
+            st.session_state.silenciar = True
+            st.session_state.mensajes = [
