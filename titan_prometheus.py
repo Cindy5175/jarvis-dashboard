@@ -74,7 +74,7 @@ def obtener_clave_acceso() -> str:
     except Exception:
         pass
     env_pass = os.getenv("ULTRON_ACCESS_KEY", "").strip()
-    return env_pass if env_pass else "lajefa"
+    return env_pass if env_pass else "BUIN2026"
 
 
 def validar_clave(ingresada: str) -> bool:
@@ -286,4 +286,68 @@ def responder_ultron(orden_texto: str, pilar_actual: str, historial: list[dict])
             )
             texto_salida = (resp.choices[0].message.content or "").strip()
             if texto_salida:
-                if modulo_res and
+                if modulo_res and modulo_res not in texto_salida:
+                    return f"{modulo_res}\n\n{texto_salida}", False
+                return texto_salida, False
+        except Exception:
+            pass
+
+    st.session_state.turno_idx += 1
+    base_fluida = respuesta_local_fluida(orden_texto, pilar_actual, historial, st.session_state.turno_idx)
+    partes = [
+        p
+        for p in (
+            modulo_res,
+            base_fluida,
+            f"Dato en memoria: {contexto_cerebro}." if contexto_cerebro else "",
+        )
+        if p
+    ]
+    return "\n\n".join(partes), False
+
+
+def render_busto_ultron(acento: str, borde: str, brillo: str) -> str:
+    estilo_caja = (
+        f"width:84px;height:84px;border-radius:12px;"
+        f"border:1px solid {borde};box-shadow:0 0 18px {brillo};"
+        f"background:radial-gradient(circle at 50% 25%, rgba(255,255,255,0.12), rgba(0,0,0,0.65));"
+        f"display:flex;align-items:center;justify-content:center;"
+    )
+    svg = (
+        f'<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">'
+        f'<path d="M32 6L46 16L44 36L32 54L20 36L18 16L32 6Z" stroke="{acento}" stroke-width="2" fill="rgba(255,255,255,0.04)"/>'
+        f'<path d="M22 24L29 27L23 30Z" fill="{acento}"/>'
+        f'<path d="M42 24L35 27L41 30Z" fill="{acento}"/>'
+        f'<line x1="25" y1="39" x2="39" y2="39" stroke="{acento}" stroke-width="2" stroke-linecap="round"/>'
+        f'<line x1="32" y1="6" x2="32" y2="21" stroke="{acento}" stroke-width="1.5"/>'
+        f"</svg>"
+    )
+    return f'<div style="display:flex;justify-content:center;margin:4px 0 10px 0;"><div style="{estilo_caja}">{svg}</div></div>'
+
+
+def construir_script_reloj_voz(silenciar: bool, texto: str) -> str:
+    js_silenciar = json.dumps(bool(silenciar))
+    js_texto = json.dumps(str(texto or ""))
+    lineas = [
+        "<script>",
+        "(function() {",
+        "  function actualizarRelojBuin() {",
+        "    try {",
+        "      var ahora = new Date();",
+        "      var fmtFecha = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric' }).format(ahora);",
+        "      var fmtHora = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(ahora);",
+        "      var topEl = window.parent.document.getElementById('reloj-ultron-top');",
+        "      if (topEl) topEl.textContent = fmtFecha + ' · ' + fmtHora;",
+        "    } catch (e) {}",
+        "  }",
+        "  actualizarRelojBuin();",
+        "  if (window.parent.__ultronClockInterval) { clearInterval(window.parent.__ultronClockInterval); }",
+        "  window.parent.__ultronClockInterval = setInterval(actualizarRelojBuin, 1000);",
+        "  if (!('speechSynthesis' in window)) return;",
+        "  var silenciar = " + js_silenciar + ";",
+        "  var texto = " + js_texto + ";",
+        "  if (silenciar || !texto) { window.speechSynthesis.cancel(); return; }",
+        "  function elegirVozMasculina() {",
+        "    var voces = window.speechSynthesis.getVoices() || [];",
+        "    if (!voces.length) return null;",
+        "    var varones = ['
