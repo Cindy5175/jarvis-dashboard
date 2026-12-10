@@ -66,8 +66,6 @@ with st.sidebar:
     logo = obtener_logo()
     if logo:
         st.markdown(f'<div class="ultron-logo"><img src="{logo}" alt="ULTRÓN" /></div>', unsafe_allow_html=True)
-    else:
-        st.caption("⚠️ Sube la imagen como `ultron_logo.jpg` (o `.png`) en el repo.")
     st.title("⚡ NODO BUIN // ULTRÓN")
     modulo = st.radio(
         "Módulo activo",
