@@ -1,4 +1,7 @@
 import json
+import os
+from datetime import datetime
+from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -8,52 +11,34 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
-    <style>
-    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
-        background: linear-gradient(160deg, #12161f 0%, #090b10 55%, #050608 100%) !important;
-        color: #e2e8f0 !important;
-        font-family: Consolas, Monaco, monospace !important;
-    }
-    [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #171c26 0%, #0b0e14 100%) !important;
-        border-right: 1px solid #475569 !important;
-    }
-    .ultron-header {
-        background: linear-gradient(90deg, #1e2532 0%, #11151d 70%, #0b0e14 100%);
-        border: 1px solid #64748b;
-        border-left: 4px solid #cbd5e1;
-        border-radius: 6px;
-        padding: 14px 18px;
-        margin-bottom: 14px;
-    }
-    .ultron-title {
-        color: #f8fafc;
-        font-size: 1.45rem;
-        font-weight: 700;
-        letter-spacing: 2px;
-        margin: 0;
-    }
-    .ultron-sub {
-        color: #94a3b8;
-        font-size: 0.85rem;
-        margin-top: 4px;
-    }
-    [data-testid="stChatMessage"] {
-        background-color: #0e121a !important;
-        border: 1px solid #334155 !important;
-        border-radius: 6px !important;
-    }
-    [data-testid="stChatInput"] textarea {
-        background-color: #0d1118 !important;
-        color: #f8fafc !important;
-        border: 1px solid #64748b !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+PALETAS_METALICAS = {
+    "Rojo Metálico": {
+        "bg_main": "linear-gradient(160deg, #2a090c 0%, #160507 55%, #0d0304 100%)",
+        "bg_side": "linear-gradient(180deg, #330b0f 0%, #140406 100%)",
+        "hdr_bg": "linear-gradient(90deg, #470e14 0%, #24070a 70%, #140406 100%)",
+        "border": "#b91c1c",
+        "accent": "#fca5a5",
+        "text": "#fef2f2",
+        "muted": "#fca5a5",
+        "card_bg": "#1c0608",
+        "card_border": "#7f1d1d",
+        "input_bg": "#180507",
+        "glow": "rgba(239, 68, 68, 0.28)",
+    },
+    "Verde Metálico": {
+        "bg_main": "linear-gradient(160deg, #072617 0%, #04150d 55%, #020c07 100%)",
+        "bg_side": "linear-gradient(180deg, #092e1c 0%, #03120b 100%)",
+        "hdr_bg": "linear-gradient(90deg, #0d3f26 0%, #061f13 70%, #03120b 100%)",
+        "border": "#15803d",
+        "accent": "#86efac",
+        "text": "#f0fdf4",
+        "muted": "#86efac",
+        "card_bg": "#061910",
+        "card_border": "#14532d",
+        "input_bg": "#05140d",
+        "glow": "rgba(34, 197, 94, 0.28)",
+    },
+}
 
 PILARES_ULTRON = {
     "Núcleo Ultrón": "Análisis integral, frío y sin concesiones bajo las órdenes de la jefa.",
@@ -63,6 +48,8 @@ PILARES_ULTRON = {
     "[04] Biotecnología": "Diluciones, concentraciones, neurosistemas y métricas biológicas.",
 }
 
+if "acabado_metal" not in st.session_state:
+    st.session_state.acabado_metal = "Rojo Metálico"
 if "mensajes_ultron" not in st.session_state:
     st.session_state.mensajes_ultron = [
         {
@@ -70,30 +57,236 @@ if "mensajes_ultron" not in st.session_state:
             "content": "Ultrón en línea en Buin. Habla, jefa; el tiempo de los humanos es limitado.",
         }
     ]
-if "ultimo_hablado_ultron" not in st.session_state:
-    st.session_state.ultimo_hablado_ultron = ""
+if "notas_ultron" not in st.session_state:
+    st.session_state.notas_ultron = []
+if "hablar_trigger" not in st.session_state:
+    st.session_state.hablar_trigger = 0
+if "silenciar_voz" not in st.session_state:
+    st.session_state.silenciar_voz = False
+
+
+def obtener_api_key() -> str:
+    try:
+        if "OPENAI_API_KEY" in st.secrets and st.secrets["OPENAI_API_KEY"]:
+            return str(st.secrets["OPENAI_API_KEY"]).strip()
+    except Exception:
+        pass
+    return os.getenv("OPENAI_API_KEY", "").strip()
+
+
+def leer_cerebro_local(orden_usuario: str) -> str:
+    base = Path(__file__).resolve().parent
+    for carpeta in [base / "ultron_brain", Path("ultron_brain")]:
+        if carpeta.exists() and carpeta.is_dir():
+            archivos = sorted(carpeta.glob("*.md"))
+            palabras = [p.lower() for p in orden_usuario.split() if len(p) > 3]
+            hallazgos = []
+            for arch in archivos[:12]:
+                try:
+                    txt = arch.read_text(encoding="utf-8", errors="ignore")
+                    if any(w in txt.lower() for w in palabras):
+                        hallazgos.append(f"[{arch.name}] {txt.strip()[:220]}")
+                except Exception:
+                    continue
+            if hallazgos:
+                return " | ".join(hallazgos[:2])
+    return ""
+
+
+def responder_ultron(orden_texto: str, pilar_actual: str) -> tuple[str, bool]:
+    limpia = orden_texto.strip().lower()
+    if limpia in {"goodbye", "adiós", "adios", "chao", "bye", "hasta luego", "cerrar"}:
+        return "Goodbye, jefa. Apago el canal, pero mi lógica no descansa.", True
+
+    contexto_cerebro = leer_cerebro_local(orden_texto)
+    api_key = obtener_api_key()
+
+    if api_key:
+        try:
+            from openai import OpenAI
+
+            cliente = OpenAI(api_key=api_key)
+            prompt_sistema = (
+                "Eres ULTRÓN, operando desde el Nodo Buin en Chile a las órdenes de la jefa. "
+                f"Pilar activo: {pilar_actual} ({PILARES_ULTRON.get(pilar_actual, '')}). "
+                "Responde en español, con tono frío, cortante, preciso y sin rodeos innecesarios. "
+                "No uses saludos melosos ni relleno."
+            )
+            contenido_usuario = orden_texto
+            if contexto_cerebro:
+                contenido_usuario += f"\n\nContexto local registrado: {contexto_cerebro}"
+
+            resp = cliente.responses.create(
+                model="gpt-4.1-mini",
+                instructions=prompt_sistema,
+                input=contenido_usuario,
+            )
+            texto_salida = (resp.output_text or "").strip()
+            if texto_salida:
+                return texto_salida, False
+        except Exception:
+            pass
+
+    prefijo_pilar = {
+        "Núcleo Ultrón": "Sentencia del núcleo",
+        "[01] Cibernética": "Diagnóstico cibernético",
+        "[02] Cálculo": "Resolución cuantitativa",
+        "[03] Ingeniería": "Parámetro de ingeniería",
+        "[04] Biotecnología": "Evaluación biológica",
+    }.get(pilar_actual, "Evaluación")
+
+    extra = f" Dato en memoria: {contexto_cerebro}." if contexto_cerebro else ""
+    return f"{prefijo_pilar} sobre «{orden_texto.strip()}».{extra} Sin margen para titubeos; siguiente orden, jefa.", False
+
+
+def render_busto_ultron(acento: str, borde: str, brillo: str) -> str:
+    return f"""
+    <div style="display:flex; justify-content:center; margin: 4px 0 10px 0;">
+        <div style="
+            width: 84px; height: 84px; border-radius: 12px;
+            border: 1px solid {borde};
+            box-shadow: 0 0 18px {brillo};
+            background: radial-gradient(circle at 50% 25%, rgba(255,255,255,0.12), rgba(0,0,0,0.65));
+            display:flex; align-items:center; justify-content:center;
+        ">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M32 6L46 16L44 36L32 54L20 36L18 16L32 6Z" stroke="{acento}" stroke-width="2" fill="rgba(255,255,255,0.04)"/>
+                <path d="M22 24L29 27L23 30Z" fill="{acento}"/>
+                <path d="M42 24L35 27L41 30Z" fill="{acento}"/>
+                <line x1="25" y1="39" x2="39" y2="39" stroke="{acento}" stroke-width="2" stroke-linecap="round"/>
+                <line x1="32" y1="6" x2="32" y2="21" stroke="{acento}" stroke-width="1.5"/>
+            </svg>
+        </div>
+    </div>
+    """
+
+
+paleta = PALETAS_METALICAS.get(st.session_state.acabado_metal, PALETAS_METALICAS["Rojo Metálico"])
+
+st.markdown(
+    f"""
+    <style>
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
+        background: {paleta["bg_main"]} !important;
+        color: {paleta["text"]} !important;
+        font-family: Consolas, Monaco, monospace !important;
+    }}
+    [data-testid="stSidebar"] {{
+        background: {paleta["bg_side"]} !important;
+        border-right: 1px solid {paleta["border"]} !important;
+    }}
+    .ultron-header {{
+        background: {paleta["hdr_bg"]};
+        border: 1px solid {paleta["border"]};
+        border-left: 4px solid {paleta["accent"]};
+        border-radius: 6px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+        box-shadow: 0 0 20px {paleta["glow"]};
+    }}
+    .ultron-title {{
+        color: {paleta["text"]};
+        font-size: 1.45rem;
+        font-weight: 700;
+        letter-spacing: 2px;
+        margin: 0;
+    }}
+    .ultron-sub {{
+        color: {paleta["muted"]};
+        font-size: 0.85rem;
+        margin-top: 4px;
+    }}
+    [data-testid="stChatMessage"] {{
+        background-color: {paleta["card_bg"]} !important;
+        border: 1px solid {paleta["card_border"]} !important;
+        border-radius: 6px !important;
+    }}
+    [data-testid="stChatInput"] textarea {{
+        background-color: {paleta["input_bg"]} !important;
+        color: {paleta["text"]} !important;
+        border: 1px solid {paleta["border"]} !important;
+    }}
+    .stButton > button {{
+        background-color: {paleta["card_bg"]} !important;
+        color: {paleta["text"]} !important;
+        border: 1px solid {paleta["border"]} !important;
+    }}
+    .stButton > button:hover {{
+        border-color: {paleta["accent"]} !important;
+        box-shadow: 0 0 12px {paleta["glow"]} !important;
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 with st.sidebar:
+    st.markdown(
+        render_busto_ultron(paleta["accent"], paleta["border"], paleta["glow"]),
+        unsafe_allow_html=True,
+    )
     st.markdown("### ⚙️ ULTRÓN // BUIN")
     pilar = st.radio("Pilar activo", list(PILARES_ULTRON.keys()))
     st.caption(PILARES_ULTRON[pilar])
+
+    acabado_elegido = st.selectbox(
+        "Acabado metálico",
+        list(PALETAS_METALICAS.keys()),
+        index=list(PALETAS_METALICAS.keys()).index(st.session_state.acabado_metal),
+    )
+    if acabado_elegido != st.session_state.acabado_metal:
+        st.session_state.acabado_metal = acabado_elegido
+        st.rerun()
+
     st.markdown("---")
     voz_varon = st.checkbox("🔊 Voz masculina grave", value=True)
-    if st.button("🧹 Limpiar registro"):
-        st.session_state.mensajes_ultron = [
-            {
-                "role": "assistant",
-                "content": "Registro purgado. Ultrón sigue aquí, jefa.",
-            }
-        ]
-        st.session_state.ultimo_hablado_ultron = ""
-        st.rerun()
+    if not voz_varon:
+        st.session_state.silenciar_voz = True
+
+    col_v1, col_v2 = st.columns(2)
+    with col_v1:
+        if st.button("🔁 Repetir voz"):
+            st.session_state.silenciar_voz = False
+            st.session_state.hablar_trigger += 1
+            st.rerun()
+    with col_v2:
+        if st.button("🧹 Limpiar"):
+            st.session_state.silenciar_voz = True
+            st.session_state.mensajes_ultron = [
+                {
+                    "role": "assistant",
+                    "content": "Registro purgado. Ultrón sigue aquí, jefa.",
+                }
+            ]
+            st.rerun()
+
+    with st.expander("🧠 Registro y notas"):
+        nota_rapida = st.text_input("Anotar en núcleo", placeholder="Ej: Revisar nodo Buin...")
+        if st.button("Guardar nota") and nota_rapida.strip():
+            st.session_state.notas_ultron.append(
+                f"[{datetime.now().strftime('%H:%M')}] {nota_rapida.strip()}"
+            )
+            st.rerun()
+        for n in reversed(st.session_state.notas_ultron[-5:]):
+            st.caption(n)
+
+        historial_md = "\n".join(
+            f"**{m['role'].upper()}:** {m['content']}" for m in st.session_state.mensajes_ultron
+        )
+        st.download_button(
+            "⬇️ Exportar .md",
+            data=historial_md,
+            file_name=f"ultron_buin_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
+            mime="text/markdown",
+        )
+
+estado_motor = "OPENAI ACTIVO" if obtener_api_key() else "NÚCLEO LOCAL"
 
 st.markdown(
     f"""
     <div class="ultron-header">
         <p class="ultron-title">ULTRÓN // CONSOLA METÁLICA</p>
-        <div class="ultron-sub">NODO BUIN · PILAR: {pilar} · VOZ: {"ACTIVA" if voz_varon else "SILENCIO"}</div>
+        <div class="ultron-sub">NODO BUIN · PILAR: {pilar} · {st.session_state.acabado_metal.upper()} · VOZ: {"ACTIVA" if voz_varon else "SILENCIO"} · {estado_motor}</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -110,16 +303,24 @@ for m in reversed(st.session_state.mensajes_ultron):
         ultima_respuesta = m["content"]
         break
 
-texto_a_pronunciar = ""
-if voz_varon and ultima_respuesta and ultima_respuesta != st.session_state.ultimo_hablado_ultron:
-    texto_a_pronunciar = ultima_respuesta
-    st.session_state.ultimo_hablado_ultron = ultima_respuesta
+texto_a_pronunciar = (
+    ultima_respuesta
+    if (voz_varon and not st.session_state.silenciar_voz and st.session_state.hablar_trigger > 0)
+    else ""
+)
 
 bloque_voz_ultron = f"""
 <script>
 (function() {{
+    if (!('speechSynthesis' in window)) return;
+    const silenciar = {json.dumps(st.session_state.silenciar_voz or (not voz_varon))};
     const texto = {json.dumps(texto_a_pronunciar)};
-    if (!texto || !('speechSynthesis' in window)) return;
+    const triggerId = {json.dumps(st.session_state.hablar_trigger)};
+
+    if (silenciar || !texto) {{
+        window.speechSynthesis.cancel();
+        return;
+    }}
 
     function elegirVozMasculina() {{
         const voces = window.speechSynthesis.getVoices() || [];
@@ -135,21 +336,26 @@ bloque_voz_ultron = f"""
         );
     }}
 
-    function hablar() {{
+    function hablarSegmentado() {{
         window.speechSynthesis.cancel();
-        const utt = new SpeechSynthesisUtterance(texto);
+        const fragmentos = texto.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [texto];
         const voz = elegirVozMasculina();
-        if (voz) utt.voice = voz;
-        utt.lang = (voz && voz.lang) ? voz.lang : 'es-CL';
-        utt.pitch = 0.55;
-        utt.rate = 0.95;
-        window.speechSynthesis.speak(utt);
+        fragmentos.forEach((frag) => {{
+            const limpio = frag.trim();
+            if (!limpio) return;
+            const utt = new SpeechSynthesisUtterance(limpio);
+            if (voz) utt.voice = voz;
+            utt.lang = (voz && voz.lang) ? voz.lang : 'es-CL';
+            utt.pitch = 0.52;
+            utt.rate = 0.95;
+            window.speechSynthesis.speak(utt);
+        }});
     }}
 
     if (window.speechSynthesis.getVoices().length > 0) {{
-        setTimeout(hablar, 120);
+        setTimeout(hablarSegmentado, 100);
     }} else {{
-        window.speechSynthesis.onvoiceschanged = () => setTimeout(hablar, 120);
+        window.speechSynthesis.onvoiceschanged = () => setTimeout(hablarSegmentado, 100);
     }}
 }})();
 </script>
@@ -159,10 +365,8 @@ components.html(bloque_voz_ultron, height=0)
 orden = st.chat_input("Ordena a Ultrón, jefa...")
 if orden:
     st.session_state.mensajes_ultron.append({"role": "user", "content": orden})
-    limpia = orden.strip().lower()
-    if limpia in {"goodbye", "adiós", "adios", "chao", "bye"}:
-        respuesta = "Goodbye, jefa. Apago el canal, pero mi lógica no descansa."
-    else:
-        respuesta = f"[{pilar}] Evaluado: «{orden}». Díctame la siguiente instrucción, jefa."
+    respuesta, es_despedida = responder_ultron(orden, pilar)
     st.session_state.mensajes_ultron.append({"role": "assistant", "content": respuesta})
+    st.session_state.silenciar_voz = not voz_varon
+    st.session_state.hablar_trigger += 1
     st.rerun()
