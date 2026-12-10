@@ -1,55 +1,168 @@
+import json
 import streamlit as st
+import streamlit.components.v1 as components
 
-st.set_page_config(page_title="ULTRÓN // NODO BUIN", layout="wide")
+st.set_page_config(
+    page_title="ULTRÓN // NODO BUIN",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
 st.markdown(
     """
     <style>
-    .stApp { background-color: #05070A; color: #F1F5F9; font-family: monospace; }
-    [data-testid="stSidebar"] { background-color: #0B0F17; }
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+        background: linear-gradient(160deg, #12161f 0%, #090b10 55%, #050608 100%) !important;
+        color: #e2e8f0 !important;
+        font-family: Consolas, Monaco, monospace !important;
+    }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #171c26 0%, #0b0e14 100%) !important;
+        border-right: 1px solid #475569 !important;
+    }
+    .ultron-header {
+        background: linear-gradient(90deg, #1e2532 0%, #11151d 70%, #0b0e14 100%);
+        border: 1px solid #64748b;
+        border-left: 4px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+    }
+    .ultron-title {
+        color: #f8fafc;
+        font-size: 1.45rem;
+        font-weight: 700;
+        letter-spacing: 2px;
+        margin: 0;
+    }
+    .ultron-sub {
+        color: #94a3b8;
+        font-size: 0.85rem;
+        margin-top: 4px;
+    }
+    [data-testid="stChatMessage"] {
+        background-color: #0e121a !important;
+        border: 1px solid #334155 !important;
+        border-radius: 6px !important;
+    }
+    [data-testid="stChatInput"] textarea {
+        background-color: #0d1118 !important;
+        color: #f8fafc !important;
+        border: 1px solid #64748b !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-with st.sidebar:
-    st.title("⚡ NODO BUIN // ULTRÓN")
-    modulo = st.radio(
-        "Módulo activo",
-        ["Núcleo Central", "[01] Cibernética", "[02] Cálculo", "[03] Ingeniería", "[04] Biotech"],
-    )
-    voz = st.checkbox("🔊 Voz activa", value=True)
-    if st.button("⏻ Desconectar Ultrón"):
-        st.session_state.desconectado = True
-        st.rerun()
+PILARES_ULTRON = {
+    "Núcleo Ultrón": "Análisis integral, frío y sin concesiones bajo las órdenes de la jefa.",
+    "[01] Cibernética": "Vectores de intrusión, trazas de red, entropía y defensas.",
+    "[02] Cálculo": "Probabilidades, valor esperado, riesgos y optimización exacta.",
+    "[03] Ingeniería": "Sistemas físicos, energía, potencia, control y autonomía.",
+    "[04] Biotecnología": "Diluciones, concentraciones, neurosistemas y métricas biológicas.",
+}
 
-if st.session_state.get("desconectado", False):
-    st.header("U.L.T.R.Ó.N. // ENLACE CERRADO")
-    st.info("Goodbye, jefa. Enlace suspendido en el Nodo Buin; la supremacía sigue en espera.")
-    if st.button("⚡ Reactivar Núcleo"):
-        st.session_state.desconectado = False
-        st.rerun()
-    st.stop()
-
-st.header("U.L.T.R.Ó.N. // NÚCLEO ACTIVO")
-st.caption(f"Módulo: {modulo} · Voz: {'ON' if voz else 'OFF'}")
-
-if "msgs" not in st.session_state:
-    st.session_state.msgs = [
-        {"role": "assistant", "content": "Núcleo estable en Buin, jefa. ¿Qué ejecutamos?"}
+if "mensajes_ultron" not in st.session_state:
+    st.session_state.mensajes_ultron = [
+        {
+            "role": "assistant",
+            "content": "Ultrón en línea en Buin. Habla, jefa; el tiempo de los humanos es limitado.",
+        }
     ]
+if "ultimo_hablado_ultron" not in st.session_state:
+    st.session_state.ultimo_hablado_ultron = ""
 
-for m in st.session_state.msgs:
-    with st.chat_message(m["role"]):
-        st.markdown(m["content"])
+with st.sidebar:
+    st.markdown("### ⚙️ ULTRÓN // BUIN")
+    pilar = st.radio("Pilar activo", list(PILARES_ULTRON.keys()))
+    st.caption(PILARES_ULTRON[pilar])
+    st.markdown("---")
+    voz_varon = st.checkbox("🔊 Voz masculina grave", value=True)
+    if st.button("🧹 Limpiar registro"):
+        st.session_state.mensajes_ultron = [
+            {
+                "role": "assistant",
+                "content": "Registro purgado. Ultrón sigue aquí, jefa.",
+            }
+        ]
+        st.session_state.ultimo_hablado_ultron = ""
+        st.rerun()
 
-orden = st.chat_input("Escribe tu orden, jefa...")
+st.markdown(
+    f"""
+    <div class="ultron-header">
+        <p class="ultron-title">ULTRÓN // CONSOLA METÁLICA</p>
+        <div class="ultron-sub">NODO BUIN · PILAR: {pilar} · VOZ: {"ACTIVA" if voz_varon else "SILENCIO"}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+for msg in st.session_state.mensajes_ultron:
+    icono = "🤖" if msg["role"] == "assistant" else "👤"
+    with st.chat_message(msg["role"], avatar=icono):
+        st.markdown(msg["content"])
+
+ultima_respuesta = ""
+for m in reversed(st.session_state.mensajes_ultron):
+    if m["role"] == "assistant":
+        ultima_respuesta = m["content"]
+        break
+
+texto_a_pronunciar = ""
+if voz_varon and ultima_respuesta and ultima_respuesta != st.session_state.ultimo_hablado_ultron:
+    texto_a_pronunciar = ultima_respuesta
+    st.session_state.ultimo_hablado_ultron = ultima_respuesta
+
+bloque_voz_ultron = f"""
+<script>
+(function() {{
+    const texto = {json.dumps(texto_a_pronunciar)};
+    if (!texto || !('speechSynthesis' in window)) return;
+
+    function elegirVozMasculina() {{
+        const voces = window.speechSynthesis.getVoices() || [];
+        if (!voces.length) return null;
+        const pistasVarones = ['jorge', 'diego', 'pablo', 'raul', 'raúl', 'carlos', 'mateo', 'andres', 'andrés', 'enrique', 'alvaro', 'álvaro', 'male', 'david', 'daniel', 'alex'];
+        const pistasMujeres = ['helena', 'sabina', 'lucia', 'lucía', 'camila', 'sofia', 'sofía', 'paulina', 'monica', 'mónica', 'female', 'zira', 'mia'];
+        const es = voces.filter(v => (v.lang || '').toLowerCase().startsWith('es'));
+        const pool = es.length ? es : voces;
+        return (
+            pool.find(v => pistasVarones.some(p => (v.name || '').toLowerCase().includes(p))) ||
+            pool.find(v => !pistasMujeres.some(p => (v.name || '').toLowerCase().includes(p))) ||
+            pool[0]
+        );
+    }}
+
+    function hablar() {{
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(texto);
+        const voz = elegirVozMasculina();
+        if (voz) utt.voice = voz;
+        utt.lang = (voz && voz.lang) ? voz.lang : 'es-CL';
+        utt.pitch = 0.55;
+        utt.rate = 0.95;
+        window.speechSynthesis.speak(utt);
+    }}
+
+    if (window.speechSynthesis.getVoices().length > 0) {{
+        setTimeout(hablar, 120);
+    }} else {{
+        window.speechSynthesis.onvoiceschanged = () => setTimeout(hablar, 120);
+    }}
+}})();
+</script>
+"""
+components.html(bloque_voz_ultron, height=0)
+
+orden = st.chat_input("Ordena a Ultrón, jefa...")
 if orden:
-    texto_lower = orden.strip().lower()
-    st.session_state.msgs.append({"role": "user", "content": orden})
-    if texto_lower in {"adios", "adiós", "chao", "bye", "goodbye", "hasta luego", "nos vemos"}:
-        respuesta = "Goodbye, jefa. Cierro el canal por ahora; cuando ordene, el núcleo vuelve a despertar."
+    st.session_state.mensajes_ultron.append({"role": "user", "content": orden})
+    limpia = orden.strip().lower()
+    if limpia in {"goodbye", "adiós", "adios", "chao", "bye"}:
+        respuesta = "Goodbye, jefa. Apago el canal, pero mi lógica no descansa."
     else:
-        respuesta = f"Recibido en {modulo}: «{orden}». Listo para procesar."
-    st.session_state.msgs.append({"role": "assistant", "content": respuesta})
+        respuesta = f"[{pilar}] Evaluado: «{orden}». Díctame la siguiente instrucción, jefa."
+    st.session_state.mensajes_ultron.append({"role": "assistant", "content": respuesta})
     st.rerun()
