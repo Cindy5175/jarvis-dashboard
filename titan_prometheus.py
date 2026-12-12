@@ -11,9 +11,9 @@ st.set_page_config(
 TZ_BUIN = ZoneInfo("America/Santiago")
 
 MODOS_ULTRON = [
-    "[02] Cálculo",
-    "[03] Ingeniería",
-    "[04] Biotecnología",
+    "Auditoría y Estrés",
+    "Red / OSINT / Automatización",
+    "Contraste Dramático",
 ]
 
 ACABADOS_ESTILO = {
@@ -144,7 +144,21 @@ def render_cabecera_en_vivo(estilo: dict) -> None:
 
 
 def responder_ultron(orden: str, modo: str) -> str:
-    return f"[{modo}] Orden recibida en Nodo Buin: «{orden}». Ejecución directa lista bajo directriz de la jefa."
+    if modo == "Auditoría y Estrés":
+        return (
+            f"[Auditoría y Estrés] Pongo bajo escrutinio: «{orden}». "
+            "¿Qué supuesto no validaste todavía, dónde está el margen de error y qué pasa si este plan falla a la primera? "
+            "Aísla el punto débil antes de comprometer recursos."
+        )
+    if modo == "Red / OSINT / Automatización":
+        return (
+            f"[Red / OSINT / Automatización] Cruzando señales sobre: «{orden}». "
+            "Separa dato verificado de ruido de fondo, marca fuentes sin corroborar y detecta cuellos de botella en el flujo o la automatización."
+        )
+    return (
+        f"[Contraste Dramático] Orden: «{orden}». "
+        "Sin rodeos. Sin excusas. Ejecuta o descarta."
+    )
 
 
 def main() -> None:
