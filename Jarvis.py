@@ -40,7 +40,13 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-NUCLEOS_DISPONIBLES = ["JARVIS", "VIERNES", "NOVA", "ARTEX"]
+NUCLEOS_DISPONIBLES = ["JARVIS", "VIERNES", "NOVA", "ARTEX", "ULTRON"]
+
+MODOS_ULTRON = [
+    "AUDITORÍA Y ESTRÉS",
+    "RED / OSINT / AUTOMATIZACIÓN",
+    "CONTRASTE DRAMÁTICO",
+]
 
 IDIOMAS_DISPONIBLES = {
     "Español (es-CL)": {"code": "es-CL", "nombre": "español (Chile)"},
@@ -228,6 +234,10 @@ def obtener_saludo_nucleo(nucleo_nombre, etiqueta_idioma=None):
                 f"{pref}{saludo}, Boss! ARTEX is online and sharp. What are we analyzing or building?",
                 f"{pref}{saludo}, Boss! Ready for calculations, strategy, or straight talk.",
             ],
+            "ULTRON": [
+                f"{pref}{saludo}, Boss. ULTRON online at Buin Node. Bring your plan—I'll show you where it cracks first.",
+                f"{pref}{saludo}, Boss. Signal scanned and filtered. What system or idea are we stress-testing?",
+            ],
         }
         return random.choice(saludos_en.get(nucleo_nombre, [f"{pref}{saludo}, Boss. Right here with you."]))
 
@@ -258,12 +268,17 @@ def obtener_saludo_nucleo(nucleo_nombre, etiqueta_idioma=None):
             f"{pref}¡{saludo}, jefa! En línea y afinado. ¿Calculamos, revisamos o conversamos directo?",
             f"{pref}¡{saludo}, jefa! Listo para entrar en materia cuando usted diga.",
         ],
+        "ULTRON": [
+            f"{pref}{saludo}, jefa. ULTRON en línea desde el Nodo Buin. Traiga su plan o hipótesis y veamos dónde aparece la primera grieta.",
+            f"{pref}{saludo}, jefa. Señal analizada y sin ruido innecesario. ¿Qué idea, red o estrategia vamos a poner a prueba?",
+        ],
     }
     return random.choice(saludos.get(nucleo_nombre, [f"{pref}{saludo}, jefa. Aquí estoy."]))
 
 
 st.session_state.setdefault("autorizado", False)
 st.session_state.setdefault("nucleo_activo", "JARVIS")
+st.session_state.setdefault("modo_ultron", "AUDITORÍA Y ESTRÉS")
 st.session_state.setdefault("idioma_sistema", "Español (es-CL)")
 st.session_state.setdefault("tema_visual", "CIAN TÁCTICO")
 st.session_state.setdefault("voz_masculina_activa", True)
@@ -700,6 +715,11 @@ def construir_emblema_nucleo_svg(color_main="#00f3ff", size=54):
 def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad_start="#0a1128", bg_dark="#060913"):
     ahora_chile = obtener_hora_chile()
     emblema_svg = construir_emblema_nucleo_svg(color_main=color_main, size=56)
+    subtitulo_modo = (
+        f" • {st.session_state.get('modo_ultron', 'AUDITORÍA Y ESTRÉS')}"
+        if nucleo_activo == "ULTRON"
+        else ""
+    )
     html_banner = (
         f'<div style="border:1.5px solid {color_main};background:linear-gradient(135deg,{grad_start} 0%,{bg_dark} 100%);'
         f'padding:14px 18px;border-radius:10px;margin:0 auto 14px auto;max-width:860px;font-family:monospace;color:{color_main};">'
@@ -710,7 +730,7 @@ def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad
         f'<div style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;">'
         f'{emblema_svg}'
         f'<div style="text-align:left;">'
-        f'<h2 style="margin:0;color:{color_main};font-size:1.5rem;letter-spacing:1px;">J.A.R.V.I.S. // {nucleo_activo}</h2>'
+        f'<h2 style="margin:0;color:{color_main};font-size:1.5rem;letter-spacing:1px;">J.A.R.V.I.S. // {nucleo_activo}{subtitulo_modo}</h2>'
         f'<div id="reloj-vivo-buin" style="font-size:0.84rem;opacity:0.94;color:{color_main};margin-top:3px;">'
         f'NODO BUIN, CHILE • {ahora_chile.strftime("%d/%m/%Y %H:%M:%S")} • {capa_radar}</div>'
         f'</div>'
@@ -739,7 +759,7 @@ def renderizar_banner_vivo(nucleo_activo, capa_radar, color_main="#00f3ff", grad
     except Exception:
         st.markdown(
             f'<div style="border:1px solid {color_main};padding:12px;border-radius:8px;">'
-            f'<h2 style="margin:0;">J.A.R.V.I.S. // {nucleo_activo}</h2>'
+            f'<h2 style="margin:0;">J.A.R.V.I.S. // {nucleo_activo}{subtitulo_modo}</h2>'
             f'<div>NODO BUIN, CHILE • {ahora_chile.strftime("%d/%m/%Y %H:%M:%S")} • {capa_radar}</div>'
             f'</div>',
             unsafe_allow_html=True,
@@ -926,11 +946,34 @@ def generar_respuesta_coherente(nucleo_nombre: str, texto_usuario: str, etiqueta
     recuerdos = jarvis_mem.get_recent_facts(6)
     recuerdos_txt = "; ".join(recuerdos) if recuerdos else "Ninguno registrado."
 
+    instruccion_ultron = ""
+    if nucleo_nombre == "ULTRON":
+        modo_actual = st.session_state.get("modo_ultron", "AUDITORÍA Y ESTRÉS")
+        instrucciones_modo = {
+            "AUDITORÍA Y ESTRÉS": (
+                "PERFIL ULTRON - MODO AUDITORÍA Y ESTRÉS: Analiza con frialdad estratégica y rigor "
+                "lógico. Detecta fallos ocultos, dependencias frágiles, costos imprevistos y puntos ciegos "
+                "antes de ejecutar, proponiendo contramedidas concretas sin dejar de ser útil y respetuoso con la jefa."
+            ),
+            "RED / OSINT / AUTOMATIZACIÓN": (
+                "PERFIL ULTRON - MODO RED / OSINT / AUTOMATIZACIÓN: Actúa como analista frío de datos y "
+                "sistemas. Evalúa fuentes externas, latencia, verificabilidad, permisos de seguridad y "
+                "cuellos de botella, separando señales confirmadas de ruido o contenido sin validar."
+            ),
+            "CONTRASTE DRAMÁTICO": (
+                "PERFIL ULTRON - MODO CONTRASTE DRAMÁTICO: Responde con frases precisas, tono calculador, "
+                "ironía contenida y lógica implacable de estilo cinematográfico, manteniendo siempre utilidad "
+                "práctica, claridad técnica y respeto hacia la jefa."
+            ),
+        }
+        instruccion_ultron = " " + instrucciones_modo.get(modo_actual, instrucciones_modo["AUDITORÍA Y ESTRÉS"])
+
     system_prompt = (
         f"Eres {nucleo_nombre}, operando desde el Nodo Buin, Chile. "
         f"Responde siempre en {idioma_txt}. "
         f"{PROTOCOLO_CONOCIMIENTO_BASE} "
-        f"{ESTILO_CONVERSACIONAL_BASE} "
+        f"{ESTILO_CONVERSACIONAL_BASE}"
+        f"{instruccion_ultron} "
         f"Contexto de memoria persistente: {recuerdos_txt}"
     )
 
@@ -964,7 +1007,7 @@ def generar_respuesta_coherente(nucleo_nombre: str, texto_usuario: str, etiqueta
         return (
             f"[{nucleo_nombre}] No hay clave de IA activa en este momento "
             f"(OpenAI: {motivo_openai} | Groq: {motivo_groq}). "
-            "Revisa OPENAI_API_KEY en Secrets y asegúrate de tener `openai` en requirements.txt."
+            "Revisa OPENAI_API_KEY o GROQ_API_KEY en Secrets."
         )
 
     detalle_err = " | ".join(errores) if errores else "sin detalle adicional"
@@ -1122,12 +1165,27 @@ else:
         nucleo_sel = st.selectbox(
             "Núcleo activo:",
             NUCLEOS_DISPONIBLES,
-            index=NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo),
+            index=NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo)
+            if st.session_state.nucleo_activo in NUCLEOS_DISPONIBLES
+            else 0,
         )
         if nucleo_sel != st.session_state.nucleo_activo:
             st.session_state.nucleo_activo = nucleo_sel
             purgar_chat(nucleo_sel)
             st.rerun()
+
+        if st.session_state.nucleo_activo == "ULTRON":
+            modo_u = st.selectbox(
+                "Modo de ULTRON:",
+                MODOS_ULTRON,
+                index=MODOS_ULTRON.index(st.session_state.modo_ultron)
+                if st.session_state.modo_ultron in MODOS_ULTRON
+                else 0,
+            )
+            if modo_u != st.session_state.modo_ultron:
+                st.session_state.modo_ultron = modo_u
+                registrar_evento(f"Modo ULTRON: {modo_u}")
+                st.rerun()
 
         idioma_sel = st.selectbox(
             "Idioma:",
