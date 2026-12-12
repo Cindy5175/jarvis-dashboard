@@ -120,14 +120,18 @@ def leer_secreto_o_env(nombre: str, por_defecto: str = "") -> str:
     return os.environ.get(nombre, por_defecto).strip()
 
 
-API_KEY_GROQ = leer_secreto_o_env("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")
+API_KEY_GROQ = leer_secreto_o_env("GROQ_API_KEY", "")
 client_groq = None
-if GROQ_AVAILABLE and API_KEY_GROQ:
+motivo_groq = ""
+if not GROQ_AVAILABLE:
+    motivo_groq = "módulo groq no disponible"
+elif not API_KEY_GROQ:
+    motivo_groq = "GROQ_API_KEY vacía o no leída"
+else:
     try:
         client_groq = Groq(api_key=API_KEY_GROQ)
-    except Exception:
-        client_groq = None
-
+    except Exception as e:
+        motivo_groq = f"error al crear cliente: {e}"
 
 def obtener_hora_chile() -> datetime.datetime:
     tz_chile = datetime.timezone(datetime.timedelta(hours=-3))
