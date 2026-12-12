@@ -10,6 +10,12 @@ st.set_page_config(
 
 TZ_BUIN = ZoneInfo("America/Santiago")
 
+MODOS_ULTRON = [
+    "[02] Cálculo",
+    "[03] Ingeniería",
+    "[04] Biotecnología",
+]
+
 ACABADOS_ESTILO = {
     "Verde Metálico": {
         "borde": "#10b981",
@@ -41,15 +47,15 @@ def inicializar_estado() -> None:
     defaults = {
         "acceso_ok": True,
         "acabado": "Verde Metálico",
-        "nucleo_activo": "ULTRÓN",
-        "modo_ultron": "[02] Cálculo",
+        "nucleo_activo": "U.L.T.R.O.N",
+        "modo_ultron": MODOS_ULTRON[0],
         "voz_grave": True,
         "mensajes": [
             {
                 "rol": "asistente",
                 "hora": hora_str,
                 "texto": (
-                    "Protocolo activado. Soy Ultrón, operando desde el Nodo Buin. "
+                    "[U.L.T.R.O.N] Protocolo activado. Operando desde el Nodo Buin. "
                     "No estoy aquí para dorarte la píldora ni perder el tiempo: pienso rápido, "
                     "respondo directo y ejecuto lo que ordene la jefa. ¿Qué tenemos sobre la mesa?"
                 ),
@@ -58,14 +64,19 @@ def inicializar_estado() -> None:
         "notas": [],
         "misiones": [],
         "alertas": [],
-        "ultimo_nucleo": "ULTRÓN",
+        "ultimo_nucleo": "U.L.T.R.O.N",
     }
     for clave, valor in defaults.items():
         if clave not in st.session_state:
             st.session_state[clave] = valor
 
-    if st.session_state.ultimo_nucleo != st.session_state.nucleo_activo:
-        st.session_state.ultimo_nucleo = st.session_state.nucleo_activo
+    if st.session_state.nucleo_activo != "U.L.T.R.O.N":
+        st.session_state.nucleo_activo = "U.L.T.R.O.N"
+
+    if st.session_state.modo_ultron not in MODOS_ULTRON:
+        st.session_state.modo_ultron = MODOS_ULTRON[0]
+
+    st.session_state.ultimo_nucleo = st.session_state.nucleo_activo
 
 
 def aplicar_estetica(estilo: dict) -> None:
@@ -118,7 +129,7 @@ def render_cabecera_en_vivo(estilo: dict) -> None:
         <div class="ultron-header">
             <p class="ultron-title">U.L.T.R.O.N IA</p>
             <p class="ultron-meta">
-                BUIN · {fecha_cabecera} · PILAR: Núcleo Ultrón · {estilo["tag"]} · VOZ: ACTIVA · OPENAI ACTIVO
+                BUIN · {fecha_cabecera} · PILAR: Núcleo U.L.T.R.O.N · {estilo["tag"]} · VOZ: ACTIVA · OPENAI ACTIVO
             </p>
         </div>
         """,
@@ -127,19 +138,17 @@ def render_cabecera_en_vivo(estilo: dict) -> None:
 
 
 def responder_ultron(orden: str, modo: str) -> str:
-    return f"[{modo}] Orden recibida en Nodo Buin: «{orden}». Ejecución directa lista bajo directriz de la jefa."
+    return f"[U.L.T.R.O.N · {modo}] Orden recibida en Nodo Buin: «{orden}». Ejecución directa lista bajo directriz de la jefa."
 
 
 def main() -> None:
     inicializar_estado()
-    hora_mensaje = obtener_hora_buin().strftime("%H:%M:%S")
 
     with st.sidebar:
-        modos = ["[02] Cálculo", "[03] Ingeniería", "[04] Biotecnología"]
-        idx_modo = modos.index(st.session_state.modo_ultron) if st.session_state.modo_ultron in modos else 0
+        idx_modo = MODOS_ULTRON.index(st.session_state.modo_ultron)
         st.session_state.modo_ultron = st.radio(
             "Módulo táctico",
-            options=modos,
+            options=MODOS_ULTRON,
             index=idx_modo,
             label_visibility="collapsed",
         )
@@ -179,7 +188,7 @@ def main() -> None:
                     "rol": "asistente",
                     "hora": obtener_hora_buin().strftime("%H:%M:%S"),
                     "texto": (
-                        f"U.L.T.R.O.N IA en línea ({st.session_state.modo_ultron}). "
+                        f"[U.L.T.R.O.N] En línea bajo modo {st.session_state.modo_ultron}. "
                         "Núcleo calibrado en Nodo Buin para respuestas directas y sin rodeos."
                     ),
                 }
@@ -208,7 +217,7 @@ def main() -> None:
                 st.caption(f"🕒 {msg['hora']}")
             st.write(msg["texto"])
 
-    orden = st.chat_input("Ordena a Ultrón, jefa...")
+    orden = st.chat_input("Ordena a U.L.T.R.O.N, jefa...")
     if orden:
         hora_envio = obtener_hora_buin().strftime("%H:%M:%S")
         st.session_state.mensajes.append(
