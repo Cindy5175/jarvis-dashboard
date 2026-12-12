@@ -506,12 +506,78 @@ with st.expander("🗺️ Mapa y telemetría"):
         st.caption("Visor en espera para mantener el arranque ágil.")
 
 with st.expander("💻 Análisis de laptop"):
+    if "vivo_laptop" not in st.session_state:
+        st.session_state.vivo_laptop = False
+    if "intervalo_vivo" not in st.session_state:
+        st.session_state.intervalo_vivo = 5
+
+    col_v1, col_v2, col_v3 = st.columns([1.2, 1.2, 1.6])
+    with col_v1:
+        if st.button("▶️ Iniciar en vivo", key="btn_vivo_on"):
+            st.session_state.vivo_laptop = True
+            st.session_state.laptop_activo = True
+            st.rerun()
+    with col_v2:
+        if st.button("⏸️ Pausar vivo", key="btn_vivo_off"):
+            st.session_state.vivo_laptop = False
+            st.rerun()
+    with col_v3:
+        st.session_state.intervalo_vivo = st.slider(
+            "Refresco (seg)", min_value=2, max_value=15, value=st.session_state.intervalo_vivo
+        )
+
     url_in = st.text_input(
-        "URL de herramienta o diagnóstico de laptop",
+        "URL externa opcional (si usas un panel web)",
         value=st.session_state.url_laptop,
-        placeholder="Pega aquí el enlace (https://...)",
+        placeholder="https://...",
     )
     st.session_state.url_laptop = url_in.strip()
+
+    psutil_ok = False
+    try:
+        import psutil  # type: ignore
+        psutil_ok = True
+    except Exception:
+        psutil_ok = False
+
+    if st.session_state.vivo_laptop:
+        st.caption(f"🟢 Modo en vivo activo · Actualización cada {st.session_state.intervalo_vivo}s · Hora Buin: {ahora_buin().strftime('%H:%M:%S')}")
+
+        if psutil_ok:
+            cpu_pct = psutil.cpu_percent(interval=0.15)
+            ram = psutil.virtual_memory()
+            disk = psutil.disk_usage("/")
+            procs = len(psutil.pids())
+
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("CPU", f"{cpu_pct:.0f}%")
+            m2.metric("RAM", f"{ram.percent:.0f}%", f"{ram.used / (1024**3):.1f} / {ram.total / (1024**3):.1f} GB")
+            m3.metric("Disco", f"{disk.percent:.0f}%")
+            m4.metric("Procesos", f"{procs}")
+        else:
+            st.info(
+                "Esta instancia no tiene `psutil` (habitual en hosting nube, donde el servidor no lee el hardware de tu laptop ASUS). "
+                "En ejecución local, instala `psutil` (`pip install psutil`) para ver CPU, RAM y Disco reales en vivo."
+            )
+
+        if st.session_state.url_laptop.startswith(("https://", "http://")):
+            components.iframe(st.session_state.url_laptop, height=380, scrolling=True)
+
+        # Auto-refresco controlado solo mientras el modo en vivo está encendido
+        components.html(
+            f"""
+            <script>
+            setTimeout(function() {{
+                window.parent.location.reload();
+            }}, {int(st.session_state.intervalo_vivo * 1000)});
+            </script>
+            """,
+            height=0,
+        )
+    else:
+        st.caption("⏸️ Modo en vivo en espera (ahorra CPU y RAM en tu i3 de 8 GB).")
+        if st.session_state.url_laptop.startswith(("https://", "http://")):
+            st.link_button("↗ Abrir enlace en pestaña nueva", st.session_state.url_laptop)
 
     col_l1, col_l2 = st.columns(2)
     with col_l1:
