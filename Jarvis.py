@@ -83,7 +83,7 @@ TEMAS_VISUALES = {
         "bg": "#120b03",
         "card_bg": "rgba(255, 176, 0, 0.07)",
         "grad_start": "#241605",
-        "btn_text": "#120507",
+        "btn_text": "#120b03",
     },
 }
 OPCIONES_TEMA = list(TEMAS_VISUALES.keys())
@@ -972,31 +972,227 @@ def generar_respuesta_coherente(nucleo_nombre: str, texto_usuario: str, etiqueta
         f"[{nucleo_nombre}] Hubo un inconveniente al contactar el motor de IA, jefa ({detalle_err}). "
         "Si la clave acaba de guardarse en Secrets, reinicia la app con Reboot app y probamos de nuevo."
     )
-   "Capa de radar:",
-            [
-                "SATELITAL // BUIN",
-                "METEOROLÓGICO // MAIPO",
-                "SÍSMICO // ANDES SUR",
-                "TRÁFICO // RUTA 5 SUR",
-            ],
-            index=[
-                "SATELITAL // BUIN",
-                "METEOROLÓGICO // MAIPO",
-                "SÍSMICO // ANDES SUR",
-                "TRÁFICO // RUTA 5 SUR",
-            ].index(st.session_state.capa_radar)
-            if st.session_state.capa_radar in [
-                "SATELITAL // BUIN",
-                "METEOROLÓGICO // MAIPO",
-                "SÍSMICO // ANDES SUR",
-                "TRÁFICO // RUTA 5 SUR",
-            ]
-            else 0,
-        )
-        if capa_sel != st.session_state.capa_radar:
-            st.session_state.capa_radar = capa_sel
-            registrar_evento(f"Capa de radar: {capa_sel}")
+
+
+_, tema_cfg = obtener_tema_actual()
+C_PRI = tema_cfg["primary"]
+C_HOV = tema_cfg["hover"]
+C_BG = tema_cfg["bg"]
+C_CARD = tema_cfg["card_bg"]
+C_GRAD = tema_cfg["grad_start"]
+C_BTXT = tema_cfg["btn_text"]
+
+st.markdown(
+    f"""
+    <style>
+    .stApp {{
+        background: radial-gradient(circle at 50% 0%, {C_GRAD} 0%, {C_BG} 70%);
+        color: {C_PRI};
+    }}
+    [data-testid="stSidebar"] {{
+        background: linear-gradient(180deg, {C_GRAD} 0%, {C_BG} 100%);
+        border-right: 1px solid {C_PRI}55;
+    }}
+    [data-testid="stSidebar"] * {{
+        color: {C_PRI};
+    }}
+    .stButton > button, .stDownloadButton > button {{
+        background: linear-gradient(135deg, {C_PRI} 0%, {C_HOV} 100%);
+        color: {C_BTXT} !important;
+        border: 1px solid {C_PRI};
+        font-weight: 700;
+        border-radius: 6px;
+        font-family: monospace;
+    }}
+    .stButton > button:hover, .stDownloadButton > button:hover {{
+        filter: brightness(1.12);
+        border-color: #ffffff;
+    }}
+    [data-testid="stExpander"] {{
+        border: 1px solid {C_PRI}66 !important;
+        background: {C_CARD} !important;
+        border-radius: 8px !important;
+        margin-bottom: 8px;
+    }}
+    [data-testid="stExpander"] summary {{
+        color: {C_PRI} !important;
+        font-family: monospace;
+        font-weight: 700;
+    }}
+    [data-testid="stExpander"] summary:hover {{
+        color: #ffffff !important;
+    }}
+    .stTextInput input, .stNumberInput input, div[data-baseweb="select"] > div {{
+        background-color: {C_BG} !important;
+        color: {C_PRI} !important;
+        border-color: {C_PRI}77 !important;
+        font-family: monospace;
+    }}
+    [data-testid="stChatMessage"] {{
+        background: {C_CARD} !important;
+        border: 1px solid {C_PRI}55 !important;
+        border-radius: 10px !important;
+        padding: 8px 12px !important;
+        margin-bottom: 10px !important;
+    }}
+    [data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li, [data-testid="stChatMessage"] span {{
+        color: #e8f8ff !important;
+    }}
+    [data-testid="stChatInput"] textarea {{
+        background-color: {C_BG} !important;
+        color: {C_PRI} !important;
+        border: 1.5px solid {C_PRI}88 !important;
+        border-radius: 8px !important;
+        font-family: monospace;
+    }}
+    [data-testid="stChatInput"] button {{
+        color: {C_PRI} !important;
+    }}
+    .econ-card {{
+        border: 1px solid {C_PRI}88;
+        background: linear-gradient(145deg, {C_CARD}, {C_BG});
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-family: monospace;
+        margin-bottom: 8px;
+        box-shadow: 0 0 12px {C_PRI}18;
+    }}
+    .econ-label {{
+        display: block;
+        font-size: 0.72rem;
+        opacity: 0.9;
+        color: {C_PRI};
+    }}
+    .econ-val {{
+        display: block;
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin-top: 2px;
+        color: #ffffff;
+    }}
+    a.tactical-link-btn {{
+        display: block;
+        text-decoration: none;
+        color: {C_PRI};
+        border: 1px solid {C_PRI}77;
+        background: {C_CARD};
+        padding: 6px 10px;
+        border-radius: 6px;
+        margin-bottom: 6px;
+        font-family: monospace;
+        font-size: 0.82rem;
+    }}
+    a.tactical-link-btn:hover {{
+        background: {C_HOV}44;
+        color: #ffffff;
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+if not st.session_state["autorizado"]:
+    st.markdown(
+        f'<div style="max-width:440px;margin:48px auto;padding:24px;border:1.5px solid {C_PRI};'
+        f'border-radius:10px;background:{C_CARD};font-family:monospace;">'
+        f'<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">'
+        f'{construir_emblema_nucleo_svg(color_main=C_PRI, size=48)}'
+        f'<div><h2 style="margin:0;color:{C_PRI};">J.A.R.V.I.S. // ACCESO</h2>'
+        f'<div style="font-size:0.78rem;opacity:0.85;">NODO BUIN, CHILE</div></div></div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+    with st.form("form_pin_jarvis"):
+        pin_ingresado = st.text_input("PIN de acceso", type="password", placeholder="Ingresa el PIN")
+        entrar_btn = st.form_submit_button("🔓 Desbloquear Consola", use_container_width=True)
+    if entrar_btn:
+        if pin_ingresado.strip() == PIN_SECRETO:
+            st.session_state["autorizado"] = True
+            registrar_evento("Acceso concedido al Nodo Buin")
             st.rerun()
+        else:
+            st.error("PIN incorrecto.")
+else:
+    indicadores_base = obtener_indicadores_chile()
+    clima_buin = obtener_clima_buin()
+
+    with st.sidebar:
+        st.markdown(f"### ⚙️ CONTROL // {st.session_state.nucleo_activo}")
+
+        nucleo_sel = st.selectbox(
+            "Núcleo activo:",
+            NUCLEOS_DISPONIBLES,
+            index=NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo),
+        )
+        if nucleo_sel != st.session_state.nucleo_activo:
+            st.session_state.nucleo_activo = nucleo_sel
+            purgar_chat(nucleo_sel)
+            st.rerun()
+
+        idioma_sel = st.selectbox(
+            "Idioma:",
+            OPCIONES_IDIOMA,
+            index=OPCIONES_IDIOMA.index(st.session_state.idioma_sistema),
+        )
+        if idioma_sel != st.session_state.idioma_sistema:
+            st.session_state.idioma_sistema = idioma_sel
+            registrar_evento(f"Idioma cambiado a {idioma_sel}")
+            st.rerun()
+
+        tema_sel = st.selectbox(
+            "Tema visual:",
+            OPCIONES_TEMA,
+            index=OPCIONES_TEMA.index(st.session_state.tema_visual),
+        )
+        if tema_sel != st.session_state.tema_visual:
+            st.session_state.tema_visual = tema_sel
+            registrar_evento(f"Tema visual cambiado a {tema_sel}")
+            st.rerun()
+
+        st.session_state.voz_masculina_activa = st.checkbox(
+            "🔊 Síntesis de voz activa",
+            value=st.session_state.voz_masculina_activa,
+        )
+
+        cs1, cs2 = st.columns(2)
+        if cs1.button("🧹 Limpiar Chat", use_container_width=True):
+            purgar_chat(st.session_state.nucleo_activo)
+            st.rerun()
+        if cs2.button("🔒 Bloquear", use_container_width=True):
+            st.session_state.autorizado = False
+            registrar_evento("Consola bloqueada")
+            st.rerun()
+
+        with st.expander("🌐 Globo Orbital Buin"):
+            renderizar_globo_orbital(st.session_state.capa_radar, color_main=C_PRI)
+
+        with st.expander("🛰️ Radar y Capas"):
+            capa_sel = st.selectbox(
+                "Capa de radar:",
+                [
+                    "SATELITAL // BUIN",
+                    "METEOROLÓGICO // MAIPO",
+                    "SÍSMICO // ANDES SUR",
+                    "TRÁFICO // RUTA 5 SUR",
+                ],
+                index=[
+                    "SATELITAL // BUIN",
+                    "METEOROLÓGICO // MAIPO",
+                    "SÍSMICO // ANDES SUR",
+                    "TRÁFICO // RUTA 5 SUR",
+                ].index(st.session_state.capa_radar)
+                if st.session_state.capa_radar in [
+                    "SATELITAL // BUIN",
+                    "METEOROLÓGICO // MAIPO",
+                    "SÍSMICO // ANDES SUR",
+                    "TRÁFICO // RUTA 5 SUR",
+                ]
+                else 0,
+            )
+            if capa_sel != st.session_state.capa_radar:
+                st.session_state.capa_radar = capa_sel
+                registrar_evento(f"Capa de radar: {capa_sel}")
+                st.rerun()
 
         with st.expander("📡 Telemetría del Sistema"):
             estado_ia = "ONLINE (OPENAI)" if client_openai else ("ONLINE (GROQ)" if client_groq else "OFFLINE")
@@ -1198,4 +1394,4 @@ def generar_respuesta_coherente(nucleo_nombre: str, texto_usuario: str, etiqueta
 
         st.session_state["mensajes"].append({"role": "assistant", "content": respuesta_ia})
         programar_voz(respuesta_ia)
-        st.rerun() 
+        st.rerun()
