@@ -43,7 +43,6 @@ def obtener_hora_buin() -> datetime:
 
 
 def inicializar_estado() -> None:
-    hora_str = obtener_hora_buin().strftime("%H:%M:%S")
     defaults = {
         "acceso_ok": True,
         "acabado": "Verde Metálico",
@@ -53,9 +52,9 @@ def inicializar_estado() -> None:
         "mensajes": [
             {
                 "rol": "asistente",
-                "hora": hora_str,
+                "emisor": "U.L.T.R.O.N",
                 "texto": (
-                    "[U.L.T.R.O.N] Protocolo activado. Operando desde el Nodo Buin. "
+                    "Protocolo activado. Operando desde el Nodo Buin. "
                     "No estoy aquí para dorarte la píldora ni perder el tiempo: pienso rápido, "
                     "respondo directo y ejecuto lo que ordene la jefa. ¿Qué tenemos sobre la mesa?"
                 ),
@@ -114,6 +113,13 @@ def aplicar_estetica(estilo: dict) -> None:
                 color: {estilo["texto_acento"]};
                 margin: 0;
             }}
+            .msg-emisor {{
+                font-size: 0.85rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                color: {estilo["texto_acento"]};
+                margin: 0 0 4px 0;
+            }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -138,7 +144,7 @@ def render_cabecera_en_vivo(estilo: dict) -> None:
 
 
 def responder_ultron(orden: str, modo: str) -> str:
-    return f"[U.L.T.R.O.N · {modo}] Orden recibida en Nodo Buin: «{orden}». Ejecución directa lista bajo directriz de la jefa."
+    return f"[{modo}] Orden recibida en Nodo Buin: «{orden}». Ejecución directa lista bajo directriz de la jefa."
 
 
 def main() -> None:
@@ -186,9 +192,9 @@ def main() -> None:
             st.session_state.mensajes.append(
                 {
                     "rol": "asistente",
-                    "hora": obtener_hora_buin().strftime("%H:%M:%S"),
+                    "emisor": "U.L.T.R.O.N",
                     "texto": (
-                        f"[U.L.T.R.O.N] En línea bajo modo {st.session_state.modo_ultron}. "
+                        f"En línea bajo modo {st.session_state.modo_ultron}. "
                         "Núcleo calibrado en Nodo Buin para respuestas directas y sin rodeos."
                     ),
                 }
@@ -213,17 +219,16 @@ def main() -> None:
 
     for msg in st.session_state.mensajes:
         with st.chat_message(msg["rol"]):
-            if msg.get("hora"):
-                st.caption(f"🕒 {msg['hora']}")
+            if msg["rol"] == "asistente":
+                emisor = msg.get("emisor", "U.L.T.R.O.N")
+                st.markdown(f'<p class="msg-emisor">{emisor}</p>', unsafe_allow_html=True)
             st.write(msg["texto"])
 
     orden = st.chat_input("Ordena a U.L.T.R.O.N, jefa...")
     if orden:
-        hora_envio = obtener_hora_buin().strftime("%H:%M:%S")
         st.session_state.mensajes.append(
             {
                 "rol": "usuario",
-                "hora": hora_envio,
                 "texto": orden,
             }
         )
@@ -231,7 +236,7 @@ def main() -> None:
         st.session_state.mensajes.append(
             {
                 "rol": "asistente",
-                "hora": obtener_hora_buin().strftime("%H:%M:%S"),
+                "emisor": "U.L.T.R.O.N",
                 "texto": respuesta,
             }
         )
