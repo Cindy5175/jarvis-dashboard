@@ -71,16 +71,23 @@ def obtener_hora_buin():
 
 if "acceso_ok" not in st.session_state:
     st.session_state.acceso_ok = False
+
 if "acabado" not in st.session_state:
     st.session_state.acabado = "Rojo Metálico"
+
+if "nucleo_activo" not in st.session_state:
+    st.session_state.nucleo_activo = "JARVIS"
+
+if "modo_ultron" not in st.session_state:
+    st.session_state.modo_ultron = "Auditoría y Estrés"
+
 if "mensajes" not in st.session_state:
-st.session_state.mensajes = [
-{
-"role": "assistant",
-"hora": ahora_buin().strftime("%H:%M:%S"),
-"content": "U.L.T.R.O.N IA operativo en Nodo Buin. ¿Qué ordenamos, jefa?",
-}
-]
+    st.session_state.mensajes = [
+        {
+            "rol": "asistente",
+            "texto": "[JARVIS] Buenas noches, jefa. Sistemas en línea desde el Nodo Buin; ¿en qué trabajamos ahora?",
+        }
+    ]
 if "notas" not in st.session_state:
 st.session_state.notas = []
 if "silenciar" not in st.session_state:
