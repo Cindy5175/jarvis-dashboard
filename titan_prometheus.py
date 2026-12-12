@@ -14,6 +14,9 @@ MODOS_ULTRON = [
     "Biotecnología",
     "Cálculo",
     "Ingeniería",
+    "Auditoría y Estrés",
+    "Red / OSINT / Automatización",
+    "Contraste Dramático",
 ]
 
 ACABADOS_ESTILO = {
@@ -90,6 +93,13 @@ def aplicar_estetica(estilo: dict) -> None:
                 background-color: #071916;
                 border-right: 1px solid rgba(148, 163, 184, 0.16);
             }}
+            .modos-titulo {{
+                font-size: 0.78rem;
+                font-weight: 800;
+                letter-spacing: 0.1em;
+                color: {estilo["texto_acento"]};
+                margin: 0 0 8px 0;
+            }}
             .ultron-header {{
                 border: 1px solid {estilo["borde"]};
                 background: {estilo["fondo_banner"]};
@@ -154,19 +164,38 @@ def responder_ultron(orden: str, modo: str) -> str:
             f"[Cálculo] Procesando «{orden}» desde el Nodo Buin. "
             "Revisando números, márgenes, sensibilidades y puntos críticos de control."
         )
+    if modo == "Ingeniería":
+        return (
+            f"[Ingeniería] Auditando «{orden}» desde el Nodo Buin. "
+            "Verificando arquitectura, tolerancias, cuellos de botella y viabilidad de ejecución."
+        )
+    if modo == "Auditoría y Estrés":
+        return (
+            f"[Auditoría y Estrés] Sometiendo a prueba «{orden}». "
+            "Busco fallos, riesgos ocultos y puntos débiles antes de ejecutar: qué asumes sin demostrar, "
+            "dónde se quiebra el plan y qué margen real te queda si sale mal."
+        )
+    if modo == "Red / OSINT / Automatización":
+        return (
+            f"[Red / OSINT / Automatización] Cruzando señales sobre «{orden}». "
+            "Filtrando ruido, datos sin verificar, feeds/fuentes externas y cuellos de botella en la cadena o automatización."
+        )
     return (
-        f"[Ingeniería] Auditando «{orden}» desde el Nodo Buin. "
-        "Verificando arquitectura, tolerancias, cuellos de botella y viabilidad de ejecución."
+        f"[Contraste Dramático] «{orden}». "
+        "Lógica implacable. Sin excusas. Se ejecuta o se descarta."
     )
 
 
 def main() -> None:
     inicializar_estado()
+    estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
+    aplicar_estetica(estilo)
 
     with st.sidebar:
+        st.markdown('<p class="modos-titulo">MODOS OPERATIVOS</p>', unsafe_allow_html=True)
         idx_modo = MODOS_ULTRON.index(st.session_state.modo_ultron)
         st.session_state.modo_ultron = st.radio(
-            "Módulo táctico",
+            "MODOS OPERATIVOS",
             options=MODOS_ULTRON,
             index=idx_modo,
             label_visibility="collapsed",
