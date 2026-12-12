@@ -410,24 +410,29 @@ if not st.session_state.acceso_ok:
 with st.sidebar:
     st.markdown(render_emblema_ultron(pal["acento"], pal["borde"], pal["fondo"]), unsafe_allow_html=True)
     st.header("U.L.T.R.O.N IA")
-    pilar = st.radio("Pilar activo", list(PILARES_ULTRON.keys()))
+    pilar = st.radio("Pilar activo", list(PILARES_ULTRON.keys()), key="sb_pilar_activo")
     st.caption(PILARES_ULTRON[pilar])
 
     elegido = st.selectbox(
         "Acabado",
         list(PALETAS.keys()),
         index=list(PALETAS.keys()).index(st.session_state.acabado),
+        key="sb_acabado_select",
     )
     if elegido != st.session_state.acabado:
         st.session_state.acabado = elegido
         st.rerun()
 
     with st.expander("🧠 Registro y notas"):
-        nota_txt = st.text_input("Anotar en núcleo", placeholder="Ej: Revisar nodo Buin...")
-        if st.button("Guardar nota") and nota_txt.strip():
+        nota_txt = st.text_input(
+            "Anotar en núcleo",
+            placeholder="Ej: Revisar nodo Buin...",
+            key="sb_nota_txt_input",
+        )
+        if st.button("Guardar nota", key="sb_guardar_nota_btn") and nota_txt.strip():
             st.session_state.notas.append(f"[{ahora_buin().strftime('%d/%m %H:%M')}] {nota_txt.strip()}")
             st.rerun()
-        for n in reversed(st.session_state.notas[-5:]):
+        for idx, n in enumerate(reversed(st.session_state.notas[-5:])):
             st.caption(n)
 
         md_export = "\n".join(
@@ -439,9 +444,10 @@ with st.sidebar:
             data=md_export,
             file_name=f"ultron_buin_{now_buin.strftime('%Y%m%d_%H%M')}.md",
             mime="text/markdown",
+            key="sb_exportar_md_btn",
         )
 
-    if st.button("🎙️ Protocolo de presentación"):
+    if st.button("🎙️ Protocolo de presentación", key="sb_protocolo_btn"):
         st.session_state.mensajes.append(
             {"role": "assistant", "hora": ahora_buin().strftime("%H:%M:%S"), "content": PROTOCOLO_PRESENTACION}
         )
@@ -449,20 +455,25 @@ with st.sidebar:
         st.session_state.voz_tick += 1
         st.rerun()
 
-    voz_on = st.checkbox("🔊 Voz masculina grave", value=True)
+    voz_on = st.checkbox("🔊 Voz masculina grave", value=True, key="sb_voz_grave_chk")
     el_key, _ = elevenlabs_config()
-    usar_el = st.checkbox("🎚️ Voz ElevenLabs", value=bool(el_key), disabled=not bool(el_key))
+    usar_el = st.checkbox(
+        "🎚️ Voz ElevenLabs",
+        value=bool(el_key),
+        disabled=not bool(el_key),
+        key="sb_elevenlabs_chk",
+    )
     if not voz_on:
         st.session_state.silenciar = True
 
     c1, c2 = st.columns(2)
     with c1:
-        if st.button("🔁 Repetir voz"):
+        if st.button("🔁 Repetir voz", key="sb_repetir_voz_btn"):
             st.session_state.silenciar = False
             st.session_state.voz_tick += 1
             st.rerun()
     with c2:
-        if st.button("🧹 Limpiar"):
+        if st.button("🧹 Limpiar", key="sb_limpiar_chat_btn"):
             st.session_state.silenciar = True
             st.session_state.mensajes = [
                 {
@@ -473,11 +484,10 @@ with st.sidebar:
             ]
             st.rerun()
 
-    if st.button("🔒 Bloquear"):
+    if st.button("🔒 Bloquear", key="sb_bloquear_btn"):
         st.session_state.acceso_ok = False
         st.session_state.silenciar = True
         st.rerun()
-
     with st.expander("🧠 Registro y notas"):
         nota_txt = st.text_input("Anotar en núcleo", placeholder="Ej: Revisar nodo Buin...")
         if st.button("Guardar nota") and nota_txt.strip():
