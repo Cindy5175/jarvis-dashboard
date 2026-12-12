@@ -120,7 +120,7 @@ def leer_secreto_o_env(nombre: str, por_defecto: str = "") -> str:
     return os.environ.get(nombre, por_defecto).strip()
 
 
-API_KEY_GROQ = leer_secreto_o_env("GROQ_API_KEY", "")
+API_KEY_GROQ = leer_secreto_o_env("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")
 client_groq = None
 if GROQ_AVAILABLE and API_KEY_GROQ:
     try:
