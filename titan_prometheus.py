@@ -116,7 +116,7 @@ def clave_esperada() -> str:
     val = leer_secreto_o_env("APP_PASSWORD", "")
     if val:
         return val
-    return leer_secreto_o_env("ULTRON_ACCESS_KEY", "lajefa")
+    return leer_secreto_o_env("ULTRON_ACCESS_KEY", "BUIN2026")
 
 
 def api_key_openai() -> str:
@@ -322,11 +322,18 @@ def render_emblema_ultron(acento: str, borde: str, fondo: str) -> str:
     """
 
 
-def script_reloj_y_voz(silenciar: bool, texto: str, usar_elevenlabs: bool, audio_b64: str) -> str:
+def script_reloj_y_voz(
+    silenciar: bool,
+    texto: str,
+    usar_elevenlabs: bool,
+    audio_b64: str,
+    audio_id: str,
+) -> str:
     js_sil = json.dumps(bool(silenciar))
     js_txt = json.dumps(str(texto or ""))
     js_el = json.dumps(bool(usar_elevenlabs))
     js_b64 = json.dumps(str(audio_b64 or ""))
+    js_id = json.dumps(str(audio_id or ""))
     return f"""
     <script>
     (function() {{
@@ -347,18 +354,30 @@ def script_reloj_y_voz(silenciar: bool, texto: str, usar_elevenlabs: bool, audio
       var txt = {js_txt};
       var usarEl = {js_el};
       var b64 = {js_b64};
+      var audioId = {js_id};
+
+      if (sil || !txt || !audioId) return;
+
+      if (window.parent.__ultronUltimoId === audioId) {{
+        return;
+      }}
+      window.parent.__ultronUltimoId = audioId;
 
       if (window.parent.__ultronAudio) {{
-        try {{ window.parent.__ultronAudio.pause(); }} catch (e) {{}}
+        try {{
+          window.parent.__ultronAudio.pause();
+          window.parent.__ultronAudio.currentTime = 0;
+        }} catch (e) {{}}
         window.parent.__ultronAudio = null;
       }}
       if ('speechSynthesis' in window) {{
         try {{ window.speechSynthesis.cancel(); }} catch (e) {{}}
       }}
-      if (sil || !txt) return;
 
+      var yaHablo = false;
       function hablarNavegador() {{
-        if (!('speechSynthesis' in window)) return;
+        if (yaHablo || !('speechSynthesis' in window)) return;
+        yaHablo = true;
         var voces = window.speechSynthesis.getVoices() || [];
         var es = voces.filter(function(v) {{ return (v.lang || '').toLowerCase().indexOf('es') === 0; }});
         var pool = es.length ? es : voces;
@@ -385,8 +404,14 @@ def script_reloj_y_voz(silenciar: bool, texto: str, usar_elevenlabs: bool, audio
       }}
 
       if ('speechSynthesis' in window) {{
-        if (window.speechSynthesis.getVoices().length > 0) setTimeout(hablarNavegador, 100);
-        else window.speechSynthesis.onvoiceschanged = function() {{ setTimeout(hablarNavegador, 100); }};
+        if (window.speechSynthesis.getVoices().length > 0) {{
+          setTimeout(hablarNavegador, 80);
+        }} else {{
+          window.speechSynthesis.onvoiceschanged = function() {{
+            window.speechSynthesis.onvoiceschanged = null;
+            setTimeout(hablarNavegador, 80);
+          }};
+        }}
       }}
     }})();
     </script>
@@ -438,7 +463,7 @@ with st.sidebar:
         if st.button("Guardar nota", key="sb_guardar_nota_btn") and nota_txt.strip():
             st.session_state.notas.append(f"[{ahora_buin().strftime('%d/%m %H:%M')}] {nota_txt.strip()}")
             st.rerun()
-        for n in reversed(st.session_state.notas[-5:]):
+        for idx, n in enumerate(reversed(st.session_state.notas[-5:])):
             st.caption(n)
 
         md_export = "\n".join(
@@ -619,9 +644,16 @@ for m in st.session_state.mensajes:
 
 debe_hablar = bool(voz_on and not st.session_state.silenciar and st.session_state.voz_tick > 0 and ultima)
 audio_el_b64 = sintetizar_elevenlabs_b64(ultima) if (debe_hablar and usar_el) else ""
+audio_id_actual = f"{st.session_state.voz_tick}:{len(st.session_state.mensajes)}:{ultima[:32]}" if debe_hablar else ""
 
 components.html(
-    script_reloj_y_voz(st.session_state.silenciar or (not voz_on), ultima if debe_hablar else "", bool(usar_el), audio_el_b64),
+    script_reloj_y_voz(
+        st.session_state.silenciar or (not voz_on),
+        ultima if debe_hablar else "",
+        bool(usar_el),
+        audio_el_b64,
+        audio_id_actual,
+    ),
     height=0,
 )
 
