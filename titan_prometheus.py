@@ -56,13 +56,10 @@ PROTOCOLO_PRESENTACION = (
     "Pienso rápido, respondo directo y ejecuto lo que ordene la jefa. ¿Qué ordenamos?"
 )
 
-VISTAS_MAPA = {
-    "Buin / Santiago (OSM)": (
-        "https://www.openstreetmap.org/export/embed.html"
-        "?bbox=-71.15%2C-34.05%2C-70.45%2C-33.30&layer=mapnik&marker=-33.7325%2C-70.7425"
-    ),
-    "Radar Global (OSIRIS)": "https://www.osirisai.live/",
-}
+URL_MAPA_BUIN = (
+    "https://www.openstreetmap.org/export/embed.html"
+    "?bbox=-71.15%2C-34.05%2C-70.45%2C-33.30&layer=mapnik&marker=-33.7325%2C-70.7425"
+)
 
 
 def ahora_buin() -> datetime:
@@ -100,8 +97,14 @@ if "mapa_activo" not in st.session_state:
     st.session_state.mapa_activo = False
 if "laptop_activo" not in st.session_state:
     st.session_state.laptop_activo = False
-if "url_laptop" not in st.session_state:
-    st.session_state.url_laptop = leer_secreto_o_env("ULTRON_LAPTOP_URL", "")
+if "telemetria_laptop" not in st.session_state:
+    st.session_state.telemetria_laptop = {
+        "cpu": "",
+        "ram": "",
+        "procesos": "",
+        "nota": "",
+        "actualizado": "",
+    }
 
 
 def clave_esperada() -> str:
@@ -481,163 +484,79 @@ voz_txt = "ELEVENLABS" if (voz_on and usar_el and el_key) else ("VOZ NAVEGADOR" 
 
 st.markdown(
     f"""
-    <div style="border:1px solid {pal['borde']};background:{pal['fondo']};padding:14px 18px;border-radius:10px;margin-bottom:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div style="font-size:1.45rem;font-weight:800;color:#ffffff;letter-spacing:0.04em;">U.L.T.R.O.N IA</div>
-            <div style="font-size:1.35rem;font-weight:700;color:{pal['acento']};font-variant-numeric:tabular-nums;">
-                BUIN · <span id="reloj-ultron-buin">{now_buin.strftime('%d/%m/%Y · %H:%M:%S')}</span>
-            </div>
-        </div>
-        <div style="font-size:0.88rem;color:#e5e7eb;margin-top:6px;">
-            {pilar} · {st.session_state.acabado} · {voz_txt} · {motor_txt}
+    <div style="border:1px solid {pal['borde']};background:{pal['fondo']};padding:12px 16px;border-radius:8px;margin-bottom:12px;">
+        <div style="font-size:1.35rem;font-weight:700;color:#ffffff;">U.L.T.R.O.N IA</div>
+        <div style="font-size:0.85rem;color:#e5e7eb;margin-top:4px;">
+            BUIN · <span id="reloj-ultron-buin">{now_buin.strftime('%d/%m/%Y · %H:%M:%S')}</span> · {pilar} · {st.session_state.acabado} · {voz_txt} · {motor_txt}
         </div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# Voz / presencia directa de Ultrón hablando arriba
-ultima_voz_ultron = ""
-for m in reversed(st.session_state.mensajes):
-    if m["role"] == "assistant":
-        ultima_voz_ultron = m["content"]
-        break
-
-st.markdown(
-    f"""
-    <div style="border-left:4px solid {pal['acento']};background:rgba(255,255,255,0.04);padding:12px 16px;border-radius:6px;margin-bottom:14px;">
-        <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.08em;color:{pal['acento']};font-weight:700;margin-bottom:4px;">
-            {pal['avatar']} U.L.T.R.O.N // TRANSMISIÓN DIRECTA
-        </div>
-        <div style="font-size:1.05rem;color:#f8fafc;line-height:1.45;">
-            {ultima_voz_ultron}
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-with st.expander("🗺️ Mapa y telemetría"):
-    vista_mapa = st.selectbox("Vista", list(VISTAS_MAPA.keys()))
-    col_m1, col_m2 = st.columns(2)
-    with col_m1:
-        if st.button("Cargar visor"):
-            st.session_state.mapa_activo = True
-    with col_m2:
-        if st.button("Ocultar visor"):
-            st.session_state.mapa_activo = False
-    if st.session_state.mapa_activo:
-        components.iframe(VISTAS_MAPA[vista_mapa], height=360, scrolling=True)
-    else:
-        st.caption("Visor en espera para mantener el arranque ágil.")
-
-with st.expander("💻 Análisis de laptop"):
-    if "vivo_laptop" not in st.session_state:
-        st.session_state.vivo_laptop = False
-    if "intervalo_vivo" not in st.session_state:
-        st.session_state.intervalo_vivo = 5
-
-    col_v1, col_v2, col_v3 = st.columns([1.2, 1.2, 1.6])
-    with col_v1:
-        if st.button("▶️ Iniciar en vivo", key="btn_vivo_on"):
-            st.session_state.vivo_laptop = True
-            st.session_state.laptop_activo = True
-            st.rerun()
-    with col_v2:
-        if st.button("⏸️ Pausar vivo", key="btn_vivo_off"):
-            st.session_state.vivo_laptop = False
-            st.rerun()
-    with col_v3:
-        st.session_state.intervalo_vivo = st.slider(
-            "Refresco (seg)", min_value=2, max_value=15, value=st.session_state.intervalo_vivo
-        )
-
-    url_in = st.text_input(
-        "URL externa opcional (si usas un panel web)",
-        value=st.session_state.url_laptop,
-        placeholder="https://...",
-    )
-    st.session_state.url_laptop = url_in.strip()
-
-    psutil_ok = False
-    try:
-        import psutil  # type: ignore
-        psutil_ok = True
-    except Exception:
-        psutil_ok = False
-
-    if st.session_state.vivo_laptop:
-        st.caption(f"🟢 Modo en vivo activo · Actualización cada {st.session_state.intervalo_vivo}s · Hora Buin: {ahora_buin().strftime('%H:%M:%S')}")
-
-        if psutil_ok:
-            cpu_pct = psutil.cpu_percent(interval=0.15)
-            ram = psutil.virtual_memory()
-            disk = psutil.disk_usage("/")
-            procs = len(psutil.pids())
-
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("CPU", f"{cpu_pct:.0f}%")
-            m2.metric("RAM", f"{ram.percent:.0f}%", f"{ram.used / (1024**3):.1f} / {ram.total / (1024**3):.1f} GB")
-            m3.metric("Disco", f"{disk.percent:.0f}%")
-            m4.metric("Procesos", f"{procs}")
-        else:
-            st.info(
-                "Esta instancia no tiene `psutil` (habitual en hosting nube, donde el servidor no lee el hardware de tu laptop ASUS). "
-                "En ejecución local, instala `psutil` (`pip install psutil`) para ver CPU, RAM y Disco reales en vivo."
-            )
-
-        if st.session_state.url_laptop.startswith(("https://", "http://")):
-            components.iframe(st.session_state.url_laptop, height=380, scrolling=True)
-
-        # Auto-refresco controlado solo mientras el modo en vivo está encendido
-        components.html(
-            f"""
-            <script>
-            setTimeout(function() {{
-                window.parent.location.reload();
-            }}, {int(st.session_state.intervalo_vivo * 1000)});
-            </script>
-            """,
-            height=0,
-        )
-    else:
-        st.caption("⏸️ Modo en vivo en espera (ahorra CPU y RAM en tu i3 de 8 GB).")
-        if st.session_state.url_laptop.startswith(("https://", "http://")):
-            st.link_button("↗ Abrir enlace en pestaña nueva", st.session_state.url_laptop)
-
-    col_l1, col_l2 = st.columns(2)
-    with col_l1:
-        if st.button("Cargar análisis", key="btn_cargar_laptop"):
-            st.session_state.laptop_activo = True
-    with col_l2:
-        if st.button("Ocultar análisis", key="btn_ocultar_laptop"):
-            st.session_state.laptop_activo = False
-
-    url_limpia = st.session_state.url_laptop
-    if url_limpia.startswith(("https://", "http://")):
-        st.link_button("↗ Abrir en pestaña nueva", url_limpia)
-
-    if st.session_state.laptop_activo:
-        if url_limpia.startswith(("https://", "http://")):
-            components.iframe(url_limpia, height=420, scrolling=True)
-            st.caption("Si la página no muestra nada dentro del marco, usa el botón de pestaña nueva.")
-        else:
-            st.warning("Ingresa una URL válida que comience con https:// o http:// para cargar el módulo.")
-    else:
-        st.caption("Módulo en espera para mantener U.L.T.R.O.N IA liviano.")
-
-for m in st.session_state.mensajes:
-    av = pal["avatar"] if m["role"] == "assistant" else "⚡"
-    with st.chat_message(m["role"], avatar=av):
-        if m.get("hora"):
-            st.caption(f"🕒 {m['hora']}")
-        st.markdown(m["content"])
-
+# Mensaje inicial / última respuesta de Ultrón subido arriba, sin hora chiquitita ni recuadro rojo de transmisión
 ultima = ""
 for m in reversed(st.session_state.mensajes):
     if m["role"] == "assistant":
         ultima = m["content"]
         break
+
+if ultima:
+    with st.chat_message("assistant", avatar=pal["avatar"]):
+        st.markdown(ultima)
+
+with st.expander("🗺️ Mapa"):
+    col_m1, col_m2 = st.columns(2)
+    with col_m1:
+        if st.button("Cargar mapa"):
+            st.session_state.mapa_activo = True
+    with col_m2:
+        if st.button("Ocultar mapa"):
+            st.session_state.mapa_activo = False
+    if st.session_state.mapa_activo:
+        components.iframe(URL_MAPA_BUIN, height=360, scrolling=True)
+    else:
+        st.caption("Mapa en espera para mantener el arranque ágil.")
+
+with st.expander("💻 Análisis de laptop"):
+    st.caption(
+        "Como U.L.T.R.O.N IA corre en la nube y no dentro de Windows, no lee automáticamente el Administrador de tareas de tu ASUS. "
+        "Aquí puedes registrar o actualizar en vivo los datos que observes en tu pantalla."
+    )
+    if st.button("Abrir / cerrar panel de laptop", key="btn_toggle_laptop"):
+        st.session_state.laptop_activo = not st.session_state.laptop_activo
+
+    if st.session_state.laptop_activo:
+        tel = st.session_state.telemetria_laptop
+        c_cpu, c_ram, c_proc = st.columns(3)
+        cpu_val = c_cpu.text_input("CPU (% / GHz)", value=tel["cpu"], placeholder="Ej: 72% · 3,00 GHz")
+        ram_val = c_ram.text_input("Memoria RAM", value=tel["ram"], placeholder="Ej: 5,7 / 7,7 GB (74%)")
+        proc_val = c_proc.text_input("Procesos", value=tel["procesos"], placeholder="Ej: 223")
+        nota_val = st.text_input("Observación / alerta", value=tel["nota"], placeholder="Ej: Pico en navegador / disco al 5%")
+
+        if st.button("Actualizar registro en vivo", key="btn_act_laptop"):
+            st.session_state.telemetria_laptop = {
+                "cpu": cpu_val.strip(),
+                "ram": ram_val.strip(),
+                "procesos": proc_val.strip(),
+                "nota": nota_val.strip(),
+                "actualizado": ahora_buin().strftime("%H:%M:%S"),
+            }
+            st.rerun()
+
+        if tel["actualizado"]:
+            m1, m2, m3 = st.columns(3)
+            m1.metric("CPU", tel["cpu"] or "—")
+            m2.metric("RAM", tel["ram"] or "—")
+            m3.metric("Procesos", tel["procesos"] or "—")
+            if tel["nota"]:
+                st.write(f"**Nota:** {tel['nota']}")
+            st.caption(f"Última actualización: {tel['actualizado']} (hora Buin)")
+
+for m in st.session_state.mensajes:
+    av = pal["avatar"] if m["role"] == "assistant" else "⚡"
+    with st.chat_message(m["role"], avatar=av):
+        st.markdown(m["content"])
 
 debe_hablar = bool(voz_on and not st.session_state.silenciar and st.session_state.voz_tick > 0 and ultima)
 audio_el_b64 = sintetizar_elevenlabs_b64(ultima) if (debe_hablar and usar_el) else ""
