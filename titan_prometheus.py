@@ -481,10 +481,36 @@ voz_txt = "ELEVENLABS" if (voz_on and usar_el and el_key) else ("VOZ NAVEGADOR" 
 
 st.markdown(
     f"""
-    <div style="border:1px solid {pal['borde']};background:{pal['fondo']};padding:12px 16px;border-radius:8px;margin-bottom:12px;">
-        <div style="font-size:1.35rem;font-weight:700;color:#ffffff;">U.L.T.R.O.N IA</div>
-        <div style="font-size:0.85rem;color:#e5e7eb;margin-top:4px;">
-            BUIN · <span id="reloj-ultron-buin">{now_buin.strftime('%d/%m/%Y · %H:%M:%S')}</span> · {pilar} · {st.session_state.acabado} · {voz_txt} · {motor_txt}
+    <div style="border:1px solid {pal['borde']};background:{pal['fondo']};padding:14px 18px;border-radius:10px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div style="font-size:1.45rem;font-weight:800;color:#ffffff;letter-spacing:0.04em;">U.L.T.R.O.N IA</div>
+            <div style="font-size:1.35rem;font-weight:700;color:{pal['acento']};font-variant-numeric:tabular-nums;">
+                BUIN · <span id="reloj-ultron-buin">{now_buin.strftime('%d/%m/%Y · %H:%M:%S')}</span>
+            </div>
+        </div>
+        <div style="font-size:0.88rem;color:#e5e7eb;margin-top:6px;">
+            {pilar} · {st.session_state.acabado} · {voz_txt} · {motor_txt}
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+# Voz / presencia directa de Ultrón hablando arriba
+ultima_voz_ultron = ""
+for m in reversed(st.session_state.mensajes):
+    if m["role"] == "assistant":
+        ultima_voz_ultron = m["content"]
+        break
+
+st.markdown(
+    f"""
+    <div style="border-left:4px solid {pal['acento']};background:rgba(255,255,255,0.04);padding:12px 16px;border-radius:6px;margin-bottom:14px;">
+        <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.08em;color:{pal['acento']};font-weight:700;margin-bottom:4px;">
+            {pal['avatar']} U.L.T.R.O.N // TRANSMISIÓN DIRECTA
+        </div>
+        <div style="font-size:1.05rem;color:#f8fafc;line-height:1.45;">
+            {ultima_voz_ultron}
         </div>
     </div>
     """,
