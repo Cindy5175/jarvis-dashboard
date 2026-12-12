@@ -3,6 +3,7 @@ import hmac
 import json
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
@@ -97,6 +98,10 @@ if "mapa_activo" not in st.session_state:
     st.session_state.mapa_activo = False
 if "laptop_activo" not in st.session_state:
     st.session_state.laptop_activo = False
+if "cpu_vivo_activo" not in st.session_state:
+    st.session_state.cpu_vivo_activo = False
+if "cpu_vivo_seg" not in st.session_state:
+    st.session_state.cpu_vivo_seg = 4
 if "telemetria_laptop" not in st.session_state:
     st.session_state.telemetria_laptop = {
         "cpu": "",
@@ -111,7 +116,7 @@ def clave_esperada() -> str:
     val = leer_secreto_o_env("APP_PASSWORD", "")
     if val:
         return val
-    return leer_secreto_o_env("ULTRON_ACCESS_KEY", "lajefa")
+    return leer_secreto_o_env("ULTRON_ACCESS_KEY", "BUIN2026")
 
 
 def api_key_openai() -> str:
@@ -396,7 +401,7 @@ if not st.session_state.acceso_ok:
     st.title("U.L.T.R.O.N IA // ACCESO")
     st.caption(f"BUIN · {now_buin.strftime('%d/%m/%Y · %H:%M:%S')}")
     with st.form("login_ultron"):
-        pass_in = st.text_input("Clave de acceso", type="password")
+        pass_in = st.text_input("Clave de acceso", type="password", key="in_clave_acceso")
         ok = st.form_submit_button("Entrar")
     if ok:
         if hmac.compare_digest((pass_in or "").strip(), clave_esperada()):
@@ -407,6 +412,7 @@ if not st.session_state.acceso_ok:
         else:
             st.error("Clave incorrecta.")
     st.stop()
+
 with st.sidebar:
     st.markdown(render_emblema_ultron(pal["acento"], pal["borde"], pal["fondo"]), unsafe_allow_html=True)
     st.header("U.L.T.R.O.N IA")
@@ -432,7 +438,7 @@ with st.sidebar:
         if st.button("Guardar nota", key="sb_guardar_nota_btn") and nota_txt.strip():
             st.session_state.notas.append(f"[{ahora_buin().strftime('%d/%m %H:%M')}] {nota_txt.strip()}")
             st.rerun()
-        for idx, n in enumerate(reversed(st.session_state.notas[-5:])):
+        for n in reversed(st.session_state.notas[-5:]):
             st.caption(n)
 
         md_export = "\n".join(
@@ -488,24 +494,6 @@ with st.sidebar:
         st.session_state.acceso_ok = False
         st.session_state.silenciar = True
         st.rerun()
-    with st.expander("🧠 Registro y notas"):
-        nota_txt = st.text_input("Anotar en núcleo", placeholder="Ej: Revisar nodo Buin...")
-        if st.button("Guardar nota") and nota_txt.strip():
-            st.session_state.notas.append(f"[{ahora_buin().strftime('%d/%m %H:%M')}] {nota_txt.strip()}")
-            st.rerun()
-        for n in reversed(st.session_state.notas[-5:]):
-            st.caption(n)
-
-        md_export = "\n".join(
-            f"**[{m.get('hora', '--:--:--')}] {m['role'].upper()}:** {m['content']}"
-            for m in st.session_state.mensajes
-        )
-        st.download_button(
-            "⬇️ Exportar .md",
-            data=md_export,
-            file_name=f"ultron_buin_{now_buin.strftime('%Y%m%d_%H%M')}.md",
-            mime="text/markdown",
-        )
 
 motor_txt = "OPENAI ACTIVO" if api_key_openai() else "SIN CLAVE OPENAI"
 voz_txt = "ELEVENLABS" if (voz_on and usar_el and el_key) else ("VOZ NAVEGADOR" if voz_on else "SILENCIO")
@@ -522,7 +510,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Mensaje inicial / última respuesta de Ultrón subido arriba, sin hora chiquitita ni recuadro rojo de transmisión
 ultima = ""
 for m in reversed(st.session_state.mensajes):
     if m["role"] == "assistant":
@@ -536,10 +523,10 @@ if ultima:
 with st.expander("🗺️ Mapa"):
     col_m1, col_m2 = st.columns(2)
     with col_m1:
-        if st.button("Cargar mapa"):
+        if st.button("Cargar mapa", key="btn_cargar_mapa"):
             st.session_state.mapa_activo = True
     with col_m2:
-        if st.button("Ocultar mapa"):
+        if st.button("Ocultar mapa", key="btn_ocultar_mapa"):
             st.session_state.mapa_activo = False
     if st.session_state.mapa_activo:
         components.iframe(URL_MAPA_BUIN, height=360, scrolling=True)
@@ -547,22 +534,61 @@ with st.expander("🗺️ Mapa"):
         st.caption("Mapa en espera para mantener el arranque ágil.")
 
 with st.expander("💻 Análisis de laptop"):
-    st.caption(
-        "Como U.L.T.R.O.N IA corre en la nube y no dentro de Windows, no lee automáticamente el Administrador de tareas de tu ASUS. "
-        "Aquí puedes registrar o actualizar en vivo los datos que observes en tu pantalla."
-    )
-    if st.button("Abrir / cerrar panel de laptop", key="btn_toggle_laptop"):
+    col_a, col_b, col_c = st.columns([1.2, 1.2, 1.6])
+    with col_a:
+        if st.button("▶️ CPU en vivo", key="btn_cpu_vivo_on"):
+            st.session_state.cpu_vivo_activo = True
+            st.session_state.laptop_activo = True
+            st.rerun()
+    with col_b:
+        if st.button("⏸️ Detener vivo", key="btn_cpu_vivo_off"):
+            st.session_state.cpu_vivo_activo = False
+            st.rerun()
+    with col_c:
+        st.session_state.cpu_vivo_seg = st.slider(
+            "Intervalo (seg)",
+            min_value=2,
+            max_value=15,
+            value=st.session_state.cpu_vivo_seg,
+            key="sld_cpu_vivo_seg",
+        )
+
+    psutil_disponible = False
+    try:
+        import psutil  # type: ignore
+        psutil_disponible = True
+    except Exception:
+        psutil_disponible = False
+
+    tel = st.session_state.telemetria_laptop
+
+    if st.session_state.cpu_vivo_activo:
+        st.caption(
+            f"🟢 Pulso en vivo · Cada {st.session_state.cpu_vivo_seg}s · Hora Buin: {ahora_buin().strftime('%H:%M:%S')}"
+        )
+        if psutil_disponible:
+            cpu_real = psutil.cpu_percent(interval=0.1)
+            ram_real = psutil.virtual_memory().percent
+            m1, m2 = st.columns(2)
+            m1.metric("CPU real (nodo)", f"{cpu_real:.0f}%")
+            m2.metric("RAM real (nodo)", f"{ram_real:.0f}%")
+        else:
+            st.info(
+                "En la nube no se puede leer directamente la CPU de tu laptop ASUS en tiempo real. "
+                "El pulso de hora y ciclo corre en vivo; si quieres lectura automática real, ejecuta el script en local con `psutil`."
+            )
+
+    if st.button("Abrir / cerrar registro manual", key="btn_toggle_laptop"):
         st.session_state.laptop_activo = not st.session_state.laptop_activo
 
     if st.session_state.laptop_activo:
-        tel = st.session_state.telemetria_laptop
         c_cpu, c_ram, c_proc = st.columns(3)
-        cpu_val = c_cpu.text_input("CPU (% / GHz)", value=tel["cpu"], placeholder="Ej: 72% · 3,00 GHz")
-        ram_val = c_ram.text_input("Memoria RAM", value=tel["ram"], placeholder="Ej: 5,7 / 7,7 GB (74%)")
-        proc_val = c_proc.text_input("Procesos", value=tel["procesos"], placeholder="Ej: 223")
-        nota_val = st.text_input("Observación / alerta", value=tel["nota"], placeholder="Ej: Pico en navegador / disco al 5%")
+        cpu_val = c_cpu.text_input("CPU (% / GHz)", value=tel["cpu"], placeholder="Ej: 2% · 3,00 GHz", key="in_tel_cpu")
+        ram_val = c_ram.text_input("Memoria RAM", value=tel["ram"], placeholder="Ej: 5,7 / 7,7 GB (74%)", key="in_tel_ram")
+        proc_val = c_proc.text_input("Procesos", value=tel["procesos"], placeholder="Ej: 206", key="in_tel_proc")
+        nota_val = st.text_input("Observación / alerta", value=tel["nota"], placeholder="Ej: i3-1115G4 estable", key="in_tel_nota")
 
-        if st.button("Actualizar registro en vivo", key="btn_act_laptop"):
+        if st.button("Guardar lectura", key="btn_act_laptop"):
             st.session_state.telemetria_laptop = {
                 "cpu": cpu_val.strip(),
                 "ram": ram_val.strip(),
@@ -572,14 +598,19 @@ with st.expander("💻 Análisis de laptop"):
             }
             st.rerun()
 
+    if tel["cpu"] or tel["ram"] or tel["procesos"] or tel["nota"]:
+        m1, m2, m3 = st.columns(3)
+        m1.metric("CPU ASUS", tel["cpu"] or "—")
+        m2.metric("RAM ASUS", tel["ram"] or "—")
+        m3.metric("Procesos", tel["procesos"] or "—")
+        if tel["nota"]:
+            st.write(f"**Nota:** {tel['nota']}")
         if tel["actualizado"]:
-            m1, m2, m3 = st.columns(3)
-            m1.metric("CPU", tel["cpu"] or "—")
-            m2.metric("RAM", tel["ram"] or "—")
-            m3.metric("Procesos", tel["procesos"] or "—")
-            if tel["nota"]:
-                st.write(f"**Nota:** {tel['nota']}")
-            st.caption(f"Última actualización: {tel['actualizado']} (hora Buin)")
+            st.caption(f"Última lectura guardada: {tel['actualizado']} (hora Buin)")
+
+    if st.session_state.cpu_vivo_activo:
+        time.sleep(st.session_state.cpu_vivo_seg)
+        st.rerun()
 
 for m in st.session_state.mensajes:
     av = pal["avatar"] if m["role"] == "assistant" else "⚡"
