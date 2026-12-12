@@ -65,14 +65,14 @@ VISTAS_MAPA = {
 }
 
 
-def ahora_buin() -> datetime:
-return datetime.now(TZ_BUIN)
+def obtener_hora_buin():
+    return datetime.now(TZ_BUIN)
 
 
 if "acceso_ok" not in st.session_state:
-st.session_state.acceso_ok = False
+    st.session_state.acceso_ok = False
 if "acabado" not in st.session_state:
-st.session_state.acabado = "Rojo Metálico"
+    st.session_state.acabado = "Rojo Metálico"
 if "mensajes" not in st.session_state:
 st.session_state.mensajes = [
 {
