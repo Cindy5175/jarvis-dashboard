@@ -407,7 +407,6 @@ if not st.session_state.acceso_ok:
         else:
             st.error("Clave incorrecta.")
     st.stop()
-
 with st.sidebar:
     st.markdown(render_emblema_ultron(pal["acento"], pal["borde"], pal["fondo"]), unsafe_allow_html=True)
     st.header("U.L.T.R.O.N IA")
@@ -422,6 +421,25 @@ with st.sidebar:
     if elegido != st.session_state.acabado:
         st.session_state.acabado = elegido
         st.rerun()
+
+    with st.expander("🧠 Registro y notas"):
+        nota_txt = st.text_input("Anotar en núcleo", placeholder="Ej: Revisar nodo Buin...")
+        if st.button("Guardar nota") and nota_txt.strip():
+            st.session_state.notas.append(f"[{ahora_buin().strftime('%d/%m %H:%M')}] {nota_txt.strip()}")
+            st.rerun()
+        for n in reversed(st.session_state.notas[-5:]):
+            st.caption(n)
+
+        md_export = "\n".join(
+            f"**[{m.get('hora', '--:--:--')}] {m['role'].upper()}:** {m['content']}"
+            for m in st.session_state.mensajes
+        )
+        st.download_button(
+            "⬇️ Exportar .md",
+            data=md_export,
+            file_name=f"ultron_buin_{now_buin.strftime('%Y%m%d_%H%M')}.md",
+            mime="text/markdown",
+        )
 
     if st.button("🎙️ Protocolo de presentación"):
         st.session_state.mensajes.append(
