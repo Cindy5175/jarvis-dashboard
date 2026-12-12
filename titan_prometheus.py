@@ -637,7 +637,16 @@ with st.expander("💻 Análisis de laptop"):
         time.sleep(st.session_state.cpu_vivo_seg)
         st.rerun()
 
-for m in st.session_state.mensajes:
+# Evita repetir el primer mensaje de saludo si ya se mostró arriba como última respuesta
+mensajes_a_mostrar = st.session_state.mensajes
+if (
+    len(mensajes_a_mostrar) == 1
+    and mensajes_a_mostrar[0]["role"] == "assistant"
+    and mensajes_a_mostrar[0]["content"] == ultima
+):
+    mensajes_a_mostrar = []
+
+for m in mensajes_a_mostrar:
     av = pal["avatar"] if m["role"] == "assistant" else "⚡"
     with st.chat_message(m["role"], avatar=av):
         st.markdown(m["content"])
