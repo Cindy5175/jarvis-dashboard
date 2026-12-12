@@ -90,18 +90,37 @@ def aplicar_estetica(estilo: dict) -> None:
             .ultron-title {{
                 font-size: 1.55rem;
                 font-weight: 800;
-                letter-spacing: 0.06em;
+                letter-spacing: 0.08em;
+                text-align: center;
                 color: #ecfdf5;
-                margin: 0 0 6px 0;
+                margin: 0 0 8px 0;
             }}
             .ultron-meta {{
                 font-size: 0.82rem;
                 font-weight: 600;
                 letter-spacing: 0.04em;
+                text-align: center;
                 color: {estilo["texto_acento"]};
                 margin: 0;
             }}
         </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+@st.fragment(run_every=1)
+def render_cabecera_en_vivo(estilo: dict) -> None:
+    ahora = obtener_hora_buin()
+    fecha_cabecera = ahora.strftime("%d-%m-%Y · %H:%M:%S")
+    st.markdown(
+        f"""
+        <div class="ultron-header">
+            <p class="ultron-title">U.L.T.R.O.N IA</p>
+            <p class="ultron-meta">
+                BUIN · {fecha_cabecera} · PILAR: Núcleo Ultrón · {estilo["tag"]} · VOZ: ACTIVA · OPENAI ACTIVO
+            </p>
+        </div>
         """,
         unsafe_allow_html=True,
     )
@@ -113,9 +132,7 @@ def responder_ultron(orden: str, modo: str) -> str:
 
 def main() -> None:
     inicializar_estado()
-    ahora = obtener_hora_buin()
-    fecha_cabecera = ahora.strftime("%d-%m-%Y · %H:%M:%S")
-    hora_mensaje = ahora.strftime("%H:%M:%S")
+    hora_mensaje = obtener_hora_buin().strftime("%H:%M:%S")
 
     with st.sidebar:
         modos = ["[02] Cálculo", "[03] Ingeniería", "[04] Biotecnología"]
@@ -138,10 +155,16 @@ def main() -> None:
         )
 
         with st.expander("Registro y notas", expanded=False):
-            nota_texto = st.text_input("Nueva nota", key="input_nota_ultron", label_visibility="collapsed", placeholder="Escribe una nota...")
+            nota_texto = st.text_input(
+                "Nueva nota",
+                key="input_nota_ultron",
+                label_visibility="collapsed",
+                placeholder="Escribe una nota...",
+            )
             if st.button("Guardar nota", use_container_width=True):
                 if nota_texto and nota_texto.strip():
-                    st.session_state.notas.append(f"[{hora_mensaje}] {nota_texto.strip()}")
+                    hora_actual_nota = obtener_hora_buin().strftime("%H:%M:%S")
+                    st.session_state.notas.append(f"[{hora_actual_nota}] {nota_texto.strip()}")
                     st.rerun()
 
             if st.session_state.notas:
@@ -154,7 +177,7 @@ def main() -> None:
             st.session_state.mensajes.append(
                 {
                     "rol": "asistente",
-                    "hora": hora_mensaje,
+                    "hora": obtener_hora_buin().strftime("%H:%M:%S"),
                     "texto": (
                         f"U.L.T.R.O.N IA en línea ({st.session_state.modo_ultron}). "
                         "Núcleo calibrado en Nodo Buin para respuestas directas y sin rodeos."
@@ -177,18 +200,7 @@ def main() -> None:
 
     estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
     aplicar_estetica(estilo)
-
-    st.markdown(
-        f"""
-        <div class="ultron-header">
-            <p class="ultron-title">U.L.T.R.O.N IA</p>
-            <p class="ultron-meta">
-                BUIN · {fecha_cabecera} · PILAR: Núcleo Ultrón · {estilo["tag"]} · VOZ: ACTIVA · OPENAI ACTIVO
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    render_cabecera_en_vivo(estilo)
 
     for msg in st.session_state.mensajes:
         with st.chat_message(msg["rol"]):
@@ -198,10 +210,11 @@ def main() -> None:
 
     orden = st.chat_input("Ordena a Ultrón, jefa...")
     if orden:
+        hora_envio = obtener_hora_buin().strftime("%H:%M:%S")
         st.session_state.mensajes.append(
             {
                 "rol": "usuario",
-                "hora": hora_mensaje,
+                "hora": hora_envio,
                 "texto": orden,
             }
         )
@@ -209,7 +222,7 @@ def main() -> None:
         st.session_state.mensajes.append(
             {
                 "rol": "asistente",
-                "hora": hora_mensaje,
+                "hora": obtener_hora_buin().strftime("%H:%M:%S"),
                 "texto": respuesta,
             }
         )
