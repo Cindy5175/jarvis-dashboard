@@ -69,6 +69,15 @@ def ahora_buin() -> datetime:
     return datetime.now(TZ_BUIN)
 
 
+def leer_secreto_o_env(nombre: str, por_defecto: str = "") -> str:
+    try:
+        if nombre in st.secrets and st.secrets[nombre]:
+            return str(st.secrets[nombre]).strip()
+    except Exception:
+        pass
+    return os.getenv(nombre, por_defecto).strip()
+
+
 if "acceso_ok" not in st.session_state:
     st.session_state.acceso_ok = False
 if "acabado" not in st.session_state:
@@ -89,15 +98,10 @@ if "voz_tick" not in st.session_state:
     st.session_state.voz_tick = 1
 if "mapa_activo" not in st.session_state:
     st.session_state.mapa_activo = False
-
-
-def leer_secreto_o_env(nombre: str, por_defecto: str = "") -> str:
-    try:
-        if nombre in st.secrets and st.secrets[nombre]:
-            return str(st.secrets[nombre]).strip()
-    except Exception:
-        pass
-    return os.getenv(nombre, por_defecto).strip()
+if "laptop_activo" not in st.session_state:
+    st.session_state.laptop_activo = False
+if "url_laptop" not in st.session_state:
+    st.session_state.url_laptop = leer_secreto_o_env("ULTRON_LAPTOP_URL", "")
 
 
 def clave_esperada() -> str:
@@ -500,6 +504,35 @@ with st.expander("🗺️ Mapa y telemetría"):
         components.iframe(VISTAS_MAPA[vista_mapa], height=360, scrolling=True)
     else:
         st.caption("Visor en espera para mantener el arranque ágil.")
+
+with st.expander("💻 Análisis de laptop"):
+    url_in = st.text_input(
+        "URL de herramienta o diagnóstico de laptop",
+        value=st.session_state.url_laptop,
+        placeholder="Pega aquí el enlace (https://...)",
+    )
+    st.session_state.url_laptop = url_in.strip()
+
+    col_l1, col_l2 = st.columns(2)
+    with col_l1:
+        if st.button("Cargar análisis", key="btn_cargar_laptop"):
+            st.session_state.laptop_activo = True
+    with col_l2:
+        if st.button("Ocultar análisis", key="btn_ocultar_laptop"):
+            st.session_state.laptop_activo = False
+
+    url_limpia = st.session_state.url_laptop
+    if url_limpia.startswith(("https://", "http://")):
+        st.link_button("↗ Abrir en pestaña nueva", url_limpia)
+
+    if st.session_state.laptop_activo:
+        if url_limpia.startswith(("https://", "http://")):
+            components.iframe(url_limpia, height=420, scrolling=True)
+            st.caption("Si la página no muestra nada dentro del marco, usa el botón de pestaña nueva.")
+        else:
+            st.warning("Ingresa una URL válida que comience con https:// o http:// para cargar el módulo.")
+    else:
+        st.caption("Módulo en espera para mantener U.L.T.R.O.N IA liviano.")
 
 for m in st.session_state.mensajes:
     av = pal["avatar"] if m["role"] == "assistant" else "⚡"
