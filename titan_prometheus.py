@@ -111,7 +111,7 @@ def clave_esperada() -> str:
     val = leer_secreto_o_env("APP_PASSWORD", "")
     if val:
         return val
-    return leer_secreto_o_env("ULTRON_ACCESS_KEY", "BUIN2026")
+    return leer_secreto_o_env("ULTRON_ACCESS_KEY", "lajefa")
 
 
 def api_key_openai() -> str:
