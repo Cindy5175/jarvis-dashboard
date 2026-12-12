@@ -13,6 +13,13 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 try:
+    from openai import OpenAI
+    OPENAI_AVAILABLE = True
+except Exception:
+    OpenAI = None
+    OPENAI_AVAILABLE = False
+
+try:
     from groq import Groq
     GROQ_AVAILABLE = True
 except Exception:
@@ -76,7 +83,7 @@ TEMAS_VISUALES = {
         "bg": "#120b03",
         "card_bg": "rgba(255, 176, 0, 0.07)",
         "grad_start": "#241605",
-        "btn_text": "#120b03",
+        "btn_text": "#120507",
     },
 }
 OPCIONES_TEMA = list(TEMAS_VISUALES.keys())
@@ -120,18 +127,32 @@ def leer_secreto_o_env(nombre: str, por_defecto: str = "") -> str:
     return os.environ.get(nombre, por_defecto).strip()
 
 
+API_KEY_OPENAI = leer_secreto_o_env("OPENAI_API_KEY", "")
+client_openai = None
+motivo_openai = ""
+if not OPENAI_AVAILABLE:
+    motivo_openai = "módulo openai no disponible (añade openai a requirements.txt)"
+elif not API_KEY_OPENAI:
+    motivo_openai = "OPENAI_API_KEY vacía o no configurada en Secrets"
+else:
+    try:
+        client_openai = OpenAI(api_key=API_KEY_OPENAI)
+    except Exception as e:
+        motivo_openai = f"error al crear cliente OpenAI: {e}"
+
 API_KEY_GROQ = leer_secreto_o_env("GROQ_API_KEY", "")
 client_groq = None
 motivo_groq = ""
 if not GROQ_AVAILABLE:
     motivo_groq = "módulo groq no disponible"
 elif not API_KEY_GROQ:
-    motivo_groq = "GROQ_API_KEY vacía o no leída"
+    motivo_groq = "GROQ_API_KEY vacía o no configurada"
 else:
     try:
         client_groq = Groq(api_key=API_KEY_GROQ)
     except Exception as e:
-        motivo_groq = f"error al crear cliente: {e}"
+        motivo_groq = f"error al crear cliente Groq: {e}"
+
 
 def obtener_hora_chile() -> datetime.datetime:
     tz_chile = datetime.timezone(datetime.timedelta(hours=-3))
@@ -828,6 +849,77 @@ def reproducir_voz_pendiente():
     components.html(html_tts, height=0)
 
 
+def _consultar_openai(mensajes_api):
+    if client_openai is None:
+        return None, motivo_openai or "cliente OpenAI no disponible"
+
+    modelos_candidatos = ["gpt-4o-mini", "gpt-4.1-mini"]
+    try:
+        modelos_api = [
+            m.id for m in client_openai.models.list().data
+            if getattr(m, "id", None)
+            and any(k in m.id.lower() for k in ("gpt-4o", "gpt-4.1", "gpt-5", "o3", "o4"))
+            and not any(x in m.id.lower() for x in ("audio", "realtime", "transcribe", "tts", "image", "dall-e", "embedding", "moderation", "instruct"))
+        ]
+        for m in modelos_api:
+            if m not in modelos_candidatos:
+                modelos_candidatos.append(m)
+    except Exception:
+        pass
+
+    ultimo_error = None
+    for modelo in modelos_candidatos[:5]:
+        try:
+            completion = client_openai.chat.completions.create(
+                model=modelo,
+                messages=mensajes_api,
+                temperature=0.65,
+                max_tokens=1200,
+            )
+            texto = (completion.choices[0].message.content or "").strip()
+            if texto:
+                return texto, None
+        except Exception as e:
+            ultimo_error = f"{modelo}: {e}"
+            continue
+    return None, ultimo_error or "OpenAI no devolvió respuesta"
+
+
+def _consultar_groq(mensajes_api):
+    if client_groq is None:
+        return None, motivo_groq or "cliente Groq no disponible"
+
+    modelos_candidatos = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"]
+    try:
+        modelos_api = [
+            m.id for m in client_groq.models.list().data
+            if getattr(m, "id", None)
+            and not any(x in m.id.lower() for x in ("whisper", "guard", "tts", "embed"))
+        ]
+        for m in modelos_api:
+            if m not in modelos_candidatos:
+                modelos_candidatos.append(m)
+    except Exception:
+        pass
+
+    ultimo_error = None
+    for modelo in modelos_candidatos[:5]:
+        try:
+            completion = client_groq.chat.completions.create(
+                model=modelo,
+                messages=mensajes_api,
+                temperature=0.65,
+                max_tokens=1200,
+            )
+            texto = (completion.choices[0].message.content or "").strip()
+            if texto:
+                return texto, None
+        except Exception as e:
+            ultimo_error = f"{modelo}: {e}"
+            continue
+    return None, ultimo_error or "Groq no devolvió respuesta"
+
+
 def generar_respuesta_coherente(nucleo_nombre: str, texto_usuario: str, etiqueta_idioma: str = "Español (es-CL)") -> str:
     _, cfg_idioma = obtener_config_idioma(etiqueta_idioma)
     idioma_txt = cfg_idioma.get("nombre", "español (Chile)")
@@ -849,504 +941,225 @@ def generar_respuesta_coherente(nucleo_nombre: str, texto_usuario: str, etiqueta
         if rol in ("user", "assistant") and contenido:
             mensajes_api.append({"role": rol, "content": contenido})
 
+    if not mensajes_api or mensajes_api[-1].get("role") != "user" or mensajes_api[-1].get("content") != texto_usuario:
+        mensajes_api.append({"role": "user", "content": texto_usuario})
+
+    errores = []
+
+    if client_openai is not None:
+        resp_oa, err_oa = _consultar_openai(mensajes_api)
+        if resp_oa:
+            return resp_oa
+        if err_oa:
+            errores.append(f"OpenAI ({err_oa})")
+
     if client_groq is not None:
-        modelos_candidatos = [
-            "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant",
-        ]
-        ultimo_error = None
-        for modelo in modelos_candidatos:
-            try:
-                completion = client_groq.chat.completions.create(
-                    model=modelo,
-                    messages=mensajes_api,
-                    temperature=0.65,
-                    max_tokens=1200,
-                )
-                salida = (completion.choices[0].message.content or "").strip()
-                if salida:
-                    return salida
-            except Exception as exc:
-                ultimo_error = exc
-                continue
+        resp_gq, err_gq = _consultar_groq(mensajes_api)
+        if resp_gq:
+            return resp_gq
+        if err_gq:
+            errores.append(f"Groq ({err_gq})")
 
-        registrar_evento(f"Error Groq en {nucleo_nombre}: {ultimo_error}")
+    if not client_openai and not client_groq:
         return (
-            f"[{nucleo_nombre}] Tuve un problema al consultar el motor Groq en este momento, jefa "
-            f"({ultimo_error}). Si quieres, intentamos de nuevo en unos segundos."
+            f"[{nucleo_nombre}] No hay clave de IA activa en este momento "
+            f"(OpenAI: {motivo_openai} | Groq: {motivo_groq}). "
+            "Revisa OPENAI_API_KEY en Secrets y asegúrate de tener `openai` en requirements.txt."
         )
 
+    detalle_err = " | ".join(errores) if errores else "sin detalle adicional"
     return (
-        f"[{nucleo_nombre}] El enlace con Groq no está activo ahora mismo (revisa `GROQ_API_KEY` "
-        f"o la instalación de `groq`), así que solo puedo operar con funciones locales en Buin."
+        f"[{nucleo_nombre}] Hubo un inconveniente al contactar el motor de IA, jefa ({detalle_err}). "
+        "Si la clave acaba de guardarse en Secrets, reinicia la app con Reboot app y probamos de nuevo."
     )
-
-
-_, tema_cfg = obtener_tema_actual()
-C_PRI = tema_cfg["primary"]
-C_HOV = tema_cfg["hover"]
-C_BG = tema_cfg["bg"]
-C_CARD = tema_cfg["card_bg"]
-C_GRAD = tema_cfg["grad_start"]
-C_BTXT = tema_cfg["btn_text"]
-
-st.markdown(
-    f"""
-    <style>
-    .stApp {{
-        background: radial-gradient(circle at 50% 0%, {C_GRAD} 0%, {C_BG} 70%);
-        color: {C_PRI};
-    }}
-    [data-testid="stSidebar"] {{
-        background: linear-gradient(180deg, {C_GRAD} 0%, {C_BG} 100%);
-        border-right: 1px solid {C_PRI}55;
-    }}
-    [data-testid="stSidebar"] * {{
-        color: {C_PRI};
-    }}
-    .stButton > button, .stDownloadButton > button {{
-        background: linear-gradient(135deg, {C_PRI} 0%, {C_HOV} 100%);
-        color: {C_BTXT} !important;
-        border: 1px solid {C_PRI};
-        font-weight: 700;
-        border-radius: 6px;
-        font-family: monospace;
-    }}
-    .stButton > button:hover, .stDownloadButton > button:hover {{
-        filter: brightness(1.12);
-        border-color: #ffffff;
-    }}
-    [data-testid="stExpander"] {{
-        border: 1px solid {C_PRI}66 !important;
-        background: {C_CARD} !important;
-        border-radius: 8px !important;
-        margin-bottom: 8px;
-    }}
-    [data-testid="stExpander"] summary {{
-        color: {C_PRI} !important;
-        font-family: monospace;
-        font-weight: 700;
-    }}
-    [data-testid="stExpander"] summary:hover {{
-        color: #ffffff !important;
-    }}
-    .stTextInput input, .stNumberInput input, div[data-baseweb="select"] > div {{
-        background-color: {C_BG} !important;
-        color: {C_PRI} !important;
-        border-color: {C_PRI}77 !important;
-        font-family: monospace;
-    }}
-    [data-testid="stChatMessage"] {{
-        background: {C_CARD} !important;
-        border: 1px solid {C_PRI}55 !important;
-        border-radius: 10px !important;
-        padding: 8px 12px !important;
-        margin-bottom: 10px !important;
-    }}
-    [data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li, [data-testid="stChatMessage"] span {{
-        color: #e8f8ff !important;
-    }}
-    [data-testid="stChatInput"] textarea {{
-        background-color: {C_BG} !important;
-        color: {C_PRI} !important;
-        border: 1.5px solid {C_PRI}88 !important;
-        border-radius: 8px !important;
-        font-family: monospace;
-    }}
-    [data-testid="stChatInput"] button {{
-        color: {C_PRI} !important;
-    }}
-    .econ-card {{
-        border: 1px solid {C_PRI}88;
-        background: linear-gradient(145deg, {C_CARD}, {C_BG});
-        border-radius: 8px;
-        padding: 10px 12px;
-        font-family: monospace;
-        margin-bottom: 8px;
-        box-shadow: 0 0 12px {C_PRI}18;
-    }}
-    .econ-label {{
-        display: block;
-        font-size: 0.72rem;
-        opacity: 0.9;
-        color: {C_PRI};
-    }}
-    .econ-val {{
-        display: block;
-        font-size: 1.05rem;
-        font-weight: 700;
-        margin-top: 2px;
-        color: #ffffff;
-    }}
-    a.tactical-link-btn {{
-        display: block;
-        text-decoration: none;
-        color: {C_PRI};
-        border: 1px solid {C_PRI}77;
-        background: {C_CARD};
-        padding: 6px 10px;
-        border-radius: 6px;
-        margin-bottom: 6px;
-        font-family: monospace;
-        font-size: 0.82rem;
-    }}
-    a.tactical-link-btn:hover {{
-        background: {C_HOV}44;
-        color: #ffffff;
-    }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-if not st.session_state["autorizado"]:
-    st.markdown(
-        f'<div style="max-width:440px;margin:48px auto;padding:24px;border:1.5px solid {C_PRI};'
-        f'border-radius:10px;background:{C_CARD};font-family:monospace;">'
-        f'<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">'
-        f'{construir_emblema_nucleo_svg(color_main=C_PRI, size=48)}'
-        f'<div><h2 style="margin:0;color:{C_PRI};">J.A.R.V.I.S. // ACCESO</h2>'
-        f'<div style="font-size:0.78rem;opacity:0.85;">NODO BUIN, CHILE</div></div></div>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-    with st.form("form_pin_jarvis"):
-        pin_ingresado = st.text_input("PIN de acceso", type="password", placeholder="Ingresa el PIN")
-        entrar_btn = st.form_submit_button("🔓 Desbloquear Consola", use_container_width=True)
-    if entrar_btn:
-        if pin_ingresado.strip() == PIN_SECRETO:
-            st.session_state["autorizado"] = True
-            registrar_evento("Acceso concedido al Nodo Buin")
-            st.rerun()
-        else:
-            st.error("PIN incorrecto.")
-else:
-    indicadores_base = obtener_indicadores_chile()
-    clima_buin = obtener_clima_buin()
-
-    with st.sidebar:
-        st.markdown(f"### ⚙️ CONTROL // {st.session_state.nucleo_activo}")
-
-        nucleo_sel = st.selectbox(
-            "Núcleo activo:",
-            NUCLEOS_DISPONIBLES,
-            index=NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo),
+   "Capa de radar:",
+            [
+                "SATELITAL // BUIN",
+                "METEOROLÓGICO // MAIPO",
+                "SÍSMICO // ANDES SUR",
+                "TRÁFICO // RUTA 5 SUR",
+            ],
+            index=[
+                "SATELITAL // BUIN",
+                "METEOROLÓGICO // MAIPO",
+                "SÍSMICO // ANDES SUR",
+                "TRÁFICO // RUTA 5 SUR",
+            ].index(st.session_state.capa_radar)
+            if st.session_state.capa_radar in [
+                "SATELITAL // BUIN",
+                "METEOROLÓGICO // MAIPO",
+                "SÍSMICO // ANDES SUR",
+                "TRÁFICO // RUTA 5 SUR",
+            ]
+            else 0,
         )
-        if nucleo_sel != st.session_state.nucleo_activo:
-            st.session_state.nucleo_activo = nucleo_sel
-            purgar_chat(nucleo_sel)
+        if capa_sel != st.session_state.capa_radar:
+            st.session_state.capa_radar = capa_sel
+            registrar_evento(f"Capa de radar: {capa_sel}")
             st.rerun()
 
-        idioma_sel = st.selectbox(
-            "Idioma:",
-            OPCIONES_IDIOMA,
-            index=OPCIONES_IDIOMA.index(st.session_state.idioma_sistema),
-        )
-        if idioma_sel != st.session_state.idioma_sistema:
-            st.session_state.idioma_sistema = idioma_sel
-            registrar_evento(f"Idioma cambiado a {idioma_sel}")
-            st.rerun()
+        with st.expander("📡 Telemetría del Sistema"):
+            estado_ia = "ONLINE (OPENAI)" if client_openai else ("ONLINE (GROQ)" if client_groq else "OFFLINE")
+            st.markdown(f"**Motor IA:** `{estado_ia}`")
+            if not client_openai and not client_groq:
+                st.caption(f"OpenAI: {motivo_openai} | Groq: {motivo_groq}")
+            st.markdown(f"**Base SQLite:** `{fn_db}`")
+            st.markdown("**Coordenadas:** `-33.7325°S, -70.7422°W`")
+            if clima_buin.get("temp_c") is not None:
+                st.markdown(f"**Clima Buin:** `{clima_buin['temp_c']}°C` ({clima_buin['condicion']})")
+            else:
+                st.markdown(f"**Clima Buin:** `{clima_buin['condicion']}`")
+            if indicadores_base.get("respaldo"):
+                st.caption("Indicadores en modo respaldo local.")
 
-        tema_sel = st.selectbox(
-            "Tema visual:",
-            OPCIONES_TEMA,
-            index=OPCIONES_TEMA.index(st.session_state.tema_visual),
-        )
-        if tema_sel != st.session_state.tema_visual:
-            st.session_state.tema_visual = tema_sel
-            registrar_evento(f"Tema visual cambiado a {tema_sel}")
-            st.rerun()
-
-        st.session_state.voz_masculina_activa = st.checkbox(
-            "🔊 Síntesis de voz activa",
-            value=st.session_state.voz_masculina_activa,
-        )
-
-        cs1, cs2 = st.columns(2)
-        if cs1.button("🧹 Limpiar Chat", use_container_width=True):
-            purgar_chat(st.session_state.nucleo_activo)
-            st.rerun()
-        if cs2.button("🔒 Bloquear", use_container_width=True):
-            st.session_state.autorizado = False
-            registrar_evento("Consola bloqueada")
-            st.rerun()
-
-        with st.expander("🌐 Globo Orbital Buin"):
-            renderizar_globo_orbital(st.session_state.capa_radar, color_main=C_PRI)
-
-        with st.expander("🛰️ Radar y Capas"):
-            capa_sel = st.selectbox(
-                "Capa activa:",
-                ["SATELITAL // BUIN", "METEOROLOGÍA // OPEN-METEO", "FINANZAS // MINDICADOR"],
-                index=["SATELITAL // BUIN", "METEOROLOGÍA // OPEN-METEO", "FINANZAS // MINDICADOR"].index(
-                    st.session_state.capa_radar
-                ),
-            )
-            if capa_sel != st.session_state.capa_radar:
-                st.session_state.capa_radar = capa_sel
-                registrar_evento(f"Capa de radar: {capa_sel}")
-                st.rerun()
+        with st.expander("💹 Indicadores Chile"):
             st.markdown(
-                '<a class="tactical-link-btn" href="https://osirisai.live/" target="_blank">🌐 osirisai.live Radar</a>',
+                f'<div class="econ-card"><span class="econ-label">DÓLAR OBSERVADO</span>'
+                f'<span class="econ-val">{fmt_clp(indicadores_base["dolar"])}</span></div>'
+                f'<div class="econ-card"><span class="econ-label">EURO</span>'
+                f'<span class="econ-val">{fmt_clp(indicadores_base["euro"])}</span></div>'
+                f'<div class="econ-card"><span class="econ-label">UNIDAD DE FOMENTO (UF)</span>'
+                f'<span class="econ-val">{fmt_clp(indicadores_base["uf"])}</span></div>',
                 unsafe_allow_html=True,
             )
 
-        with st.expander("📰 Noticias y Búsqueda Web"):
-            query_news = st.text_input("Tema o palabra clave:", value="Chile tecnología", key="input_news_sidebar")
-            if st.button("🔍 Buscar Titulares", use_container_width=True):
-                st.session_state.noticias_cache_lista = obtener_noticias_rss(query_news, limite=5)
-                registrar_evento(f"Noticias consultadas: {query_news}")
-            if not st.session_state.noticias_cache_lista:
-                st.session_state.noticias_cache_lista = obtener_noticias_rss("Chile tecnología", limite=4)
-            for n_item in st.session_state.noticias_cache_lista[:5]:
-                st.markdown(f"- [{n_item['titulo']}]({n_item['link']})")
-
-        with st.expander("⏰ Alertas y Recordatorios"):
-            st.session_state.alerta_dolar_max = st.number_input(
-                "Alerta Dólar mayor a (CLP):",
-                min_value=0.0,
-                value=float(st.session_state.alerta_dolar_max),
-                step=5.0,
-                format="%.2f",
-            )
-            st.session_state.alerta_uf_max = st.number_input(
-                "Alerta UF mayor a (CLP):",
-                min_value=0.0,
-                value=float(st.session_state.alerta_uf_max),
-                step=100.0,
-                format="%.2f",
-            )
-            rec_hora_in = st.text_input(
-                "Hora recordatorio (HH:MM):",
-                value=st.session_state.recordatorio_hora,
-                placeholder="Ej. 18:30",
-            )
-            rec_txt_in = st.text_input(
-                "Mensaje recordatorio:",
-                value=st.session_state.recordatorio_texto,
-                placeholder="Ej. Revisar cierre de mercado",
-            )
-            ca_r1, ca_r2 = st.columns(2)
-            if ca_r1.button("💾 Fijar Alerta", use_container_width=True):
-                st.session_state.recordatorio_hora = rec_hora_in.strip()
-                st.session_state.recordatorio_texto = rec_txt_in.strip()
-                registrar_evento(f"Recordatorio fijado: {st.session_state.recordatorio_hora}")
-                st.rerun()
-            if ca_r2.button("🧹 Quitar", use_container_width=True):
-                st.session_state.alerta_dolar_max = 0.0
-                st.session_state.alerta_uf_max = 0.0
-                st.session_state.recordatorio_hora = ""
-                st.session_state.recordatorio_texto = ""
-                st.rerun()
-
-        with st.expander("📥 Descarga de Archivos"):
-            formato_exp = st.selectbox(
-                "Formato a generar:",
-                [
-                    "TXT (Reporte Táctico)",
-                    "PDF (Documento Táctico)",
-                    "JPG (Tarjeta Telemetría HD)",
-                    "JPG (Convertir Imagen Subida)",
-                    "JSON (Respaldo Completo)",
-                ],
-            )
-            stamp_file = obtener_hora_chile().strftime("%Y%m%d_%H%M%S")
-            if formato_exp == "TXT (Reporte Táctico)":
-                data_txt = construir_reporte_texto(indicadores_base, clima_buin).encode("utf-8")
-                st.download_button(
-                    "⬇️ Descargar TXT",
-                    data=data_txt,
-                    file_name=f"jarvis_buin_{stamp_file}.txt",
-                    mime="text/plain",
-                    use_container_width=True,
-                )
-            elif formato_exp == "PDF (Documento Táctico)":
-                data_pdf = generar_pdf_simple(construir_reporte_texto(indicadores_base, clima_buin))
-                st.download_button(
-                    "⬇️ Descargar PDF",
-                    data=data_pdf,
-                    file_name=f"jarvis_buin_{stamp_file}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
-            elif formato_exp == "JPG (Tarjeta Telemetría HD)":
-                data_jpg = generar_tarjeta_jpg(indicadores_base, clima_buin, color_hex=C_PRI)
-                if data_jpg:
-                    st.download_button(
-                        "⬇️ Descargar JPG",
-                        data=data_jpg,
-                        file_name=f"jarvis_telemetria_{stamp_file}.jpg",
-                        mime="image/jpeg",
-                        use_container_width=True,
-                    )
-                else:
-                    st.caption("Instala Pillow para exportar JPG.")
-            elif formato_exp == "JPG (Convertir Imagen Subida)":
-                img_up = st.file_uploader("Sube PNG/WEBP/JPG:", type=["png", "jpg", "jpeg", "webp"], key="up_jpg_conv")
-                if img_up is not None:
-                    jpg_conv = convertir_imagen_a_jpg(img_up)
-                    if jpg_conv:
-                        st.download_button(
-                            "⬇️ Descargar como JPG",
-                            data=jpg_conv,
-                            file_name=f"jarvis_img_{stamp_file}.jpg",
-                            mime="image/jpeg",
-                            use_container_width=True,
-                        )
-            else:
-                payload_json = json.dumps(
-                    {
-                        "nodo": "Buin, Chile",
-                        "nucleo": st.session_state.nucleo_activo,
-                        "idioma": st.session_state.idioma_sistema,
-                        "tema": st.session_state.tema_visual,
-                        "indicadores": indicadores_base,
-                        "clima": clima_buin,
-                        "misiones": obtener_misiones(),
-                        "notas": st.session_state.notas_rapidas,
-                        "memoria": jarvis_mem.get_recent_facts(50),
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                ).encode("utf-8")
-                st.download_button(
-                    "⬇️ Descargar JSON",
-                    data=payload_json,
-                    file_name=f"jarvis_backup_{stamp_file}.json",
-                    mime="application/json",
-                    use_container_width=True,
-                )
-
-        with st.expander("📡 Enlaces Financieros"):
-            st.markdown(
-                '<a class="tactical-link-btn" href="https://osirisai.live/" target="_blank">🌐 osirisai.live</a>'
-                '<a class="tactical-link-btn" href="https://finviz.com/" target="_blank">📈 Finviz Screener</a>'
-                '<a class="tactical-link-btn" href="https://www.nasdaq.com/" target="_blank">📊 Nasdaq Markets</a>'
-                '<a class="tactical-link-btn" href="https://mindicador.cl/" target="_blank">🇨🇱 Mindicador CL</a>',
-                unsafe_allow_html=True,
-            )
-
-        with st.expander("💱 Conversor CLP / Divisas"):
-            monto_conv = st.number_input("Monto", min_value=0.0, value=100.0, step=10.0, format="%.2f")
-            par_conv = st.selectbox(
-                "Conversión:",
-                ["USD → CLP", "EUR → CLP", "UF → CLP", "CLP → USD", "CLP → UF"],
-            )
-            if par_conv == "USD → CLP":
-                res_div = fmt_clp(monto_conv * indicadores_base["dolar"])
-            elif par_conv == "EUR → CLP":
-                res_div = fmt_clp(monto_conv * indicadores_base["euro"])
-            elif par_conv == "UF → CLP":
-                res_div = fmt_clp(monto_conv * indicadores_base["uf"])
-            elif par_conv == "CLP → USD":
-                usd_val = monto_conv / indicadores_base["dolar"] if indicadores_base["dolar"] else 0.0
-                res_div = f"US$ {usd_val:,.2f}"
-            else:
-                uf_val = monto_conv / indicadores_base["uf"] if indicadores_base["uf"] else 0.0
-                res_div = f"{uf_val:,.4f} UF"
-            st.markdown(f"**Equivalente:** `{res_div}`")
-
-        with st.expander("🌙 Cámara Nocturna"):
-            modo_cam = st.selectbox(
-                "Modo visor:",
-                ["VISIÓN NOCTURNA", "INFRARROJO TÁCTICO"],
-                index=["VISIÓN NOCTURNA", "INFRARROJO TÁCTICO"].index(st.session_state.modo_camara),
-            )
-            if modo_cam != st.session_state.modo_camara:
-                st.session_state.modo_camara = modo_cam
-                st.rerun()
-            renderizar_camara_nocturna(st.session_state.modo_camara, color_tema=C_PRI)
-
-        with st.expander("📝 Notas Rápidas"):
-            nota_txt = st.text_input("Nueva nota:", placeholder="Escribe un apunte...")
-            cn1, cn2 = st.columns(2)
-            if cn1.button("💾 Guardar Nota", use_container_width=True):
-                if nota_txt.strip():
-                    st.session_state.notas_rapidas.append(nota_txt.strip())
-                    registrar_evento(f"Nota guardada: {nota_txt.strip()}")
+        with st.expander("🎯 Misiones (SQLite)"):
+            nueva_mision = st.text_input("Nueva misión:", key="input_nueva_mision", placeholder="Ej: Revisar informe")
+            m1, m2 = st.columns(2)
+            if m1.button("➕ Agregar", use_container_width=True):
+                if nueva_mision.strip():
+                    agregar_mision(nueva_mision.strip())
                     st.rerun()
-            if cn2.button("🧹 Borrar Notas", use_container_width=True):
-                st.session_state.notas_rapidas = []
-                registrar_evento("Notas rápidas limpiadas")
-                st.rerun()
-            if st.session_state.notas_rapidas:
-                for idx, n_item in enumerate(st.session_state.notas_rapidas[-6:], 1):
-                    st.markdown(f"- **{idx}.** {n_item}")
-            else:
-                st.caption("Sin notas rápidas.")
-
-        with st.expander("🧮 Calculadora Táctil"):
-            ca1, ca2 = st.columns(2)
-            num_a = ca1.number_input("Valor A", value=0.0, step=1.0, format="%.2f")
-            num_b = ca2.number_input("Valor B", value=0.0, step=1.0, format="%.2f")
-            op_calc = st.selectbox("Operación", ["+", "-", "×", "÷", "^"])
-            if st.button("⚡ Calcular", use_container_width=True):
-                res_calc = None
-                if op_calc == "+":
-                    res_calc = num_a + num_b
-                elif op_calc == "-":
-                    res_calc = num_a - num_b
-                elif op_calc == "×":
-                    res_calc = num_a * num_b
-                elif op_calc == "÷":
-                    res_calc = "Error: div/0" if num_b == 0 else num_a / num_b
-                elif op_calc == "^":
-                    res_calc = num_a ** num_b
-                registrar_evento(f"Calc táctil: {num_a} {op_calc} {num_b} = {res_calc}")
-                st.markdown(f"**Resultado:** `{res_calc}`")
-
-        with st.expander("📊 Telemetría del Sistema"):
-            estado_groq = "ONLINE" if client_groq is not None else "RESPALDO LOCAL"
-            st.markdown(f"- **Nodo:** Buin ({BUIN_LAT}, {BUIN_LON})")
-            st.markdown(f"- **Núcleo:** {st.session_state.nucleo_activo}")
-            st.markdown(f"- **Idioma:** {st.session_state.idioma_sistema}")
-            st.markdown(f"- **Tema:** {st.session_state.tema_visual}")
-            st.markdown(f"- **Motor IA:** {estado_groq}")
-            st.markdown(f"- **Misiones:** {len(obtener_misiones())}")
-            st.markdown(f"- **Recuerdos SQLite:** {len(jarvis_mem.get_recent_facts(50))}")
-
-        with st.expander("🎯 Misiones Activas"):
-            mision_txt = st.text_input("Nueva misión:", placeholder="Ej. Revisar indicadores...")
-            c1, c2 = st.columns(2)
-            if c1.button("➕ Añadir", use_container_width=True):
-                if mision_txt.strip():
-                    agregar_mision(mision_txt.strip())
-                    st.rerun()
-            if c2.button("🗑️ Borrar", use_container_width=True):
+            if m2.button("🗑️ Purgar", use_container_width=True):
                 limpiar_misiones()
                 st.rerun()
-
             misiones_actuales = obtener_misiones()
             if misiones_actuales:
                 for mid, tarea, estado in misiones_actuales:
                     st.markdown(f"- **#{mid}** {tarea} *({estado})*")
             else:
-                st.caption("Sin misiones activas.")
+                st.caption("Sin misiones registradas.")
 
-        with st.expander("🧠 Memoria del Núcleo"):
-            recuerdos = jarvis_mem.get_recent_facts(5)
-            if recuerdos:
-                for r_item in recuerdos:
-                    st.markdown(f"- {r_item}")
-            else:
-                st.caption("Sin recuerdos guardados aún.")
-            if st.button("🧹 Limpiar Memoria", use_container_width=True):
+        with st.expander("📝 Notas Rápidas"):
+            nota_txt = st.text_input("Nota:", key="input_nota_rapida", placeholder="Escribe una nota...")
+            if st.button("Guardar Nota", use_container_width=True):
+                if nota_txt.strip():
+                    st.session_state["notas_rapidas"].append(nota_txt.strip())
+                    registrar_evento("Nota rápida guardada")
+                    st.rerun()
+            for idx, n in enumerate(st.session_state.get("notas_rapidas", []), 1):
+                st.markdown(f"{idx}. {n}")
+
+        with st.expander("🧠 Memoria Persistente"):
+            recuerdo_txt = st.text_input("Recordar dato:", key="input_recuerdo", placeholder="Ej: Proyecto Buin activo")
+            r1, r2 = st.columns(2)
+            if r1.button("💾 Guardar", use_container_width=True):
+                if recuerdo_txt.strip():
+                    clave = f"fact_{obtener_hora_chile().strftime('%Y%m%d%H%M%S')}"
+                    jarvis_mem.remember_fact(clave, recuerdo_txt.strip())
+                    registrar_evento("Dato guardado en memoria")
+                    st.rerun()
+            if r2.button("🧽 Borrar", use_container_width=True):
                 jarvis_mem.clear_facts()
-                registrar_evento("Memoria SQLite limpiada")
+                registrar_evento("Memoria persistente borrada")
                 st.rerun()
+            for rec in jarvis_mem.get_recent_facts(6):
+                st.markdown(f"- {rec}")
+
+        with st.expander("🧮 Calculadora Táctica"):
+            expr = st.text_input("Expresión:", key="input_calc", placeholder="Ej: (38000 * 1.19) / 950")
+            if st.button("Calcular", use_container_width=True) and expr.strip():
+                limpia = expr.strip()
+                if re.fullmatch(r"[0-9+\-*/().%\s]+", limpia):
+                    try:
+                        val_calc = eval(limpia, {"__builtins__": None}, {})
+                        st.success(f"Resultado: {val_calc}")
+                    except Exception as e:
+                        st.error(f"Error de cálculo: {e}")
+                else:
+                    st.warning("Solo se permiten números y operadores básicos (+, -, *, /, %, paréntesis).")
+
+        with st.expander("🚨 Alertas y Recordatorio"):
+            al_usd = st.number_input("Alerta Dólar ($ CLP máx):", min_value=0.0, value=float(st.session_state.get("alerta_dolar_max", 0.0)), step=10.0)
+            st.session_state["alerta_dolar_max"] = al_usd
+            if al_usd > 0 and indicadores_base["dolar"] >= al_usd:
+                st.warning(f"⚠️ Dólar actual ({fmt_clp(indicadores_base['dolar'])}) alcanzó/superó tu umbral.")
+
+            rec_h = st.text_input("Hora recordatorio (HH:MM):", value=st.session_state.get("recordatorio_hora", ""))
+            rec_t = st.text_input("Mensaje recordatorio:", value=st.session_state.get("recordatorio_texto", ""))
+            st.session_state["recordatorio_hora"] = rec_h.strip()
+            st.session_state["recordatorio_texto"] = rec_t.strip()
+            if rec_h.strip() and rec_t.strip():
+                hora_act = obtener_hora_chile().strftime("%H:%M")
+                if hora_act >= rec_h.strip():
+                    st.info(f"🔔 Recordatorio ({rec_h.strip()}): {rec_t.strip()}")
+
+        with st.expander("📰 Noticias RSS"):
+            q_news = st.text_input("Tema de búsqueda:", value="Chile economía tecnología", key="input_q_news")
+            if st.button("Actualizar Noticias", use_container_width=True):
+                st.session_state["noticias_cache_lista"] = obtener_noticias_rss(q_news, limite=5)
+            noticias_ver = st.session_state.get("noticias_cache_lista") or obtener_noticias_rss(q_news, limite=5)
+            for nt in noticias_ver:
+                st.markdown(f"- [{nt['titulo']}]({nt['link']}) *{nt['fecha']}*")
+
+        with st.expander("📷 Cámara y Conversor JPG"):
+            modo_c = st.selectbox("Modo cámara:", ["VISIÓN NOCTURNA", "TÉRMICO"], index=0 if st.session_state.modo_camara == "VISIÓN NOCTURNA" else 1)
+            st.session_state.modo_camara = modo_c
+            renderizar_camara_nocturna(modo_c, color_tema=C_PRI)
+            img_sub = st.file_uploader("Convertir imagen a JPG:", type=["png", "webp", "jpg", "jpeg", "bmp"])
+            if img_sub is not None:
+                jpg_bytes = convertir_imagen_a_jpg(img_sub)
+                if jpg_bytes:
+                    st.download_button(
+                        "⬇️ Descargar JPG",
+                        data=jpg_bytes,
+                        file_name="jarvis_convertida.jpg",
+                        mime="image/jpeg",
+                        use_container_width=True,
+                    )
+
+        with st.expander("📂 Exportar Reporte"):
+            reporte_txt = construir_reporte_texto(indicadores_base, clima_buin)
+            st.download_button(
+                "📄 Descargar TXT",
+                data=reporte_txt.encode("utf-8"),
+                file_name=f"reporte_jarvis_{obtener_hora_chile().strftime('%Y%m%d_%H%M')}.txt",
+                mime="text/plain",
+                use_container_width=True,
+            )
+            pdf_bytes = generar_pdf_simple(reporte_txt)
+            st.download_button(
+                "📑 Descargar PDF",
+                data=pdf_bytes,
+                file_name=f"reporte_jarvis_{obtener_hora_chile().strftime('%Y%m%d_%H%M')}.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+            )
+            tarjeta_jpg = generar_tarjeta_jpg(indicadores_base, clima_buin, color_hex=C_PRI)
+            if tarjeta_jpg:
+                st.download_button(
+                    "🖼️ Descargar Tarjeta JPG",
+                    data=tarjeta_jpg,
+                    file_name=f"tarjeta_buin_{obtener_hora_chile().strftime('%Y%m%d_%H%M')}.jpg",
+                    mime="image/jpeg",
+                    use_container_width=True,
+                )
+
+        with st.expander("🔗 Enlaces Tácticos"):
+            st.markdown(
+                '<a class="tactical-link-btn" href="https://osirisai.live" target="_blank">🌐 OsirisAI Live Telemetry</a>'
+                '<a class="tactical-link-btn" href="https://www.openstreetmap.org" target="_blank">🗺️ OpenStreetMap</a>'
+                '<a class="tactical-link-btn" href="https://mindicador.cl" target="_blank">💹 mindicador.cl</a>',
+                unsafe_allow_html=True,
+            )
 
         with st.expander("📜 Bitácora de Sesión"):
-            eventos = st.session_state.get("bitacora_sesion", [])
-            if eventos:
-                for ev in reversed(eventos[-8:]):
+            bit = st.session_state.get("bitacora_sesion", [])
+            if bit:
+                for ev in reversed(bit[-12:]):
                     st.caption(ev)
             else:
-                st.caption("Sin eventos registrados.")
-            if st.button("🧹 Limpiar Bitácora", use_container_width=True):
-                st.session_state.bitacora_sesion = []
-                st.rerun()
-
-    indicadores = indicadores_base
+                st.caption("Sin eventos aún.")
 
     renderizar_banner_vivo(
         st.session_state.nucleo_activo,
@@ -1355,63 +1168,34 @@ else:
         grad_start=C_GRAD,
         bg_dark=C_BG,
     )
-
-    c_ind1, c_ind2, c_ind3, c_ind4 = st.columns(4)
-    with c_ind1:
-        st.markdown(
-            f'<div class="econ-card"><span class="econ-label">DÓLAR</span><span class="econ-val">{fmt_clp(indicadores["dolar"])}</span></div>',
-            unsafe_allow_html=True,
-        )
-    with c_ind2:
-        st.markdown(
-            f'<div class="econ-card"><span class="econ-label">EURO</span><span class="econ-val">{fmt_clp(indicadores["euro"])}</span></div>',
-            unsafe_allow_html=True,
-        )
-    with c_ind3:
-        st.markdown(
-            f'<div class="econ-card"><span class="econ-label">UF</span><span class="econ-val">{fmt_clp(indicadores["uf"])}</span></div>',
-            unsafe_allow_html=True,
-        )
-    with c_ind4:
-        temp_label = f"{clima_buin['temp_c']}°C" if clima_buin.get("temp_c") is not None else "N/D"
-        st.markdown(
-            f'<div class="econ-card"><span class="econ-label">BUIN ({clima_buin["condicion"]})</span><span class="econ-val">{temp_label}</span></div>',
-            unsafe_allow_html=True,
-        )
-
-    alertas_activas = []
-    if st.session_state.alerta_dolar_max > 0 and indicadores["dolar"] >= st.session_state.alerta_dolar_max:
-        alertas_activas.append(
-            f"ALERTA DÓLAR: {fmt_clp(indicadores['dolar'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_dolar_max)}"
-        )
-    if st.session_state.alerta_uf_max > 0 and indicadores["uf"] >= st.session_state.alerta_uf_max:
-        alertas_activas.append(
-            f"ALERTA UF: {fmt_clp(indicadores['uf'])} alcanzó el umbral de {fmt_clp(st.session_state.alerta_uf_max)}"
-        )
-    hora_actual_hm = obtener_hora_chile().strftime("%H:%M")
-    if st.session_state.recordatorio_hora and st.session_state.recordatorio_hora == hora_actual_hm:
-        msg_rec = st.session_state.recordatorio_texto or "Recordatorio programado en Nodo Buin"
-        alertas_activas.append(f"RECORDATORIO ({hora_actual_hm}): {msg_rec}")
-
-    for al_txt in alertas_activas:
-        st.warning(f"⚠️ {al_txt}")
-
     renderizar_microfono_voz(color_main=C_PRI, btn_text=C_BTXT)
 
-    for msg in st.session_state.mensajes:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
-    prompt_usuario = st.chat_input("Escribe tu orden o conversa con el núcleo activo...")
-    if prompt_usuario:
-        st.session_state.mensajes.append({"role": "user", "content": prompt_usuario})
-        respuesta = generar_respuesta_coherente(
-            st.session_state.nucleo_activo,
-            prompt_usuario,
-            st.session_state.idioma_sistema,
-        )
-        st.session_state.mensajes.append({"role": "assistant", "content": respuesta})
-        programar_voz(respuesta)
-        st.rerun()
+    for msg in st.session_state.get("mensajes", []):
+        rol = msg.get("role", "assistant")
+        contenido = msg.get("content", "")
+        with st.chat_message(rol):
+            st.markdown(contenido)
 
     reproducir_voz_pendiente()
+
+    prompt_usuario = st.chat_input(f"Escribe tu orden o consulta para {st.session_state.nucleo_activo}...")
+    if prompt_usuario and prompt_usuario.strip():
+        texto_limpio = prompt_usuario.strip()
+        st.session_state["mensajes"].append({"role": "user", "content": texto_limpio})
+        registrar_evento(f"Consulta enviada: {texto_limpio[:40]}")
+
+        with st.chat_message("user"):
+            st.markdown(texto_limpio)
+
+        with st.chat_message("assistant"):
+            with st.spinner(f"{st.session_state.nucleo_activo} procesando..."):
+                respuesta_ia = generar_respuesta_coherente(
+                    st.session_state.nucleo_activo,
+                    texto_limpio,
+                    st.session_state.get("idioma_sistema", "Español (es-CL)"),
+                )
+            st.markdown(respuesta_ia)
+
+        st.session_state["mensajes"].append({"role": "assistant", "content": respuesta_ia})
+        programar_voz(respuesta_ia)
+        st.rerun() 
