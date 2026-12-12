@@ -535,16 +535,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-ultima = ""
-for m in reversed(st.session_state.mensajes):
-    if m["role"] == "assistant":
-        ultima = m["content"]
-        break
-
-if ultima:
-    with st.chat_message("assistant", avatar=pal["avatar"]):
-        st.markdown(ultima)
-
 with st.expander("🗺️ Mapa"):
     col_m1, col_m2 = st.columns(2)
     with col_m1:
@@ -637,7 +627,16 @@ with st.expander("💻 Análisis de laptop"):
         time.sleep(st.session_state.cpu_vivo_seg)
         st.rerun()
 
-# Evita repetir el primer mensaje de saludo si ya se mostró arriba como última respuesta
+ultima = ""
+for m in reversed(st.session_state.mensajes):
+    if m["role"] == "assistant":
+        ultima = m["content"]
+        break
+
+if ultima:
+    with st.chat_message("assistant", avatar=pal["avatar"]):
+        st.markdown(ultima)
+
 mensajes_a_mostrar = st.session_state.mensajes
 if (
     len(mensajes_a_mostrar) == 1
