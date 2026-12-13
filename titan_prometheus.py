@@ -622,7 +622,14 @@ def main() -> None:
         )
         if st.session_state.traductor_activo:
             idx_trad = idiomas_lista.index(st.session_state.idioma_traduccion)
+         st.session_state.traductor_activo = st.checkbox(
+            "Traductor simultáneo",
+            value=st.session_state.traductor_activo,
+        )
+        if st.session_state.traductor_activo:
+            idx_trad = idiomas_lista.index(st.session_state.idioma_traduccion)
             st.session_state.idioma_traduccion = st.selectbox(
                 "Traducir a",
                 options=idiomas_lista,
-                index=idx
+                index=idx_trad,
+            )
