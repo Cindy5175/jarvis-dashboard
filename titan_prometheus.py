@@ -27,6 +27,15 @@ PROTOCOLO_ZIPA = (
 
 TEXTOS_PRESENTACION = {PROTOCOLO_GENERAL_ULTRON, PROTOCOLO_ZIPA}
 
+FRASES_PRESENTACION = {
+    "presentate",
+    "preséntate",
+    "dime quien eres",
+    "dime quién eres",
+    "quien eres",
+    "quién eres",
+}
+
 NUCLEOS_DISPONIBLES = ["U.L.T.R.O.N", "ZIPA"]
 
 IDIOMAS_SOPORTADOS = {
@@ -572,6 +581,12 @@ def registrar_mensaje_asistente(
     return True
 
 
+def es_pedido_presentacion(orden: str) -> bool:
+    limpio = re.sub(r"[¿?¡!.,]+", "", (orden or "").strip().lower())
+    limpio = re.sub(r"\s+", " ", limpio)
+    return limpio in FRASES_PRESENTACION
+
+
 def procesar_comando_rapido(orden: str) -> tuple[str | None, bool]:
     texto = orden.strip()
     if not texto.startswith("/"):
@@ -924,44 +939,4 @@ def main() -> None:
                 texto=msg_cmd,
                 traduccion=trad_cmd,
                 consulta_origen="",
-                evitar_duplicado_presentacion=es_presentacion,
-            )
-            if es_presentacion and agregado_cmd:
-                activar_voz_para_texto(msg_cmd, "Español")
-            st.rerun()
-
-        orden_limpia = (
-            re.sub(r"^/(zipa|ultron)\s*", "", orden.strip(), flags=re.IGNORECASE).strip()
-            or orden.strip()
-        )
-        emisor_actual = st.session_state.nucleo_activo
-
-        respuesta, motor_usado = responder_ia(
-            orden_limpia,
-            st.session_state.modo_ultron,
-            st.session_state.idioma_ultron,
-            emisor_actual,
-            st.session_state.mensajes,
-        )
-        st.session_state.ultimo_motor = motor_usado
-        trad_respuesta = ""
-        if st.session_state.traductor_activo:
-            trad_respuesta = traducir_texto(
-                respuesta,
-                st.session_state.idioma_traduccion,
-                st.session_state.idioma_ultron,
-            )
-        registrar_mensaje_asistente(
-            emisor=emisor_actual,
-            motor=motor_usado,
-            texto=respuesta,
-            traduccion=trad_respuesta,
-            consulta_origen=orden_limpia,
-            evitar_duplicado_presentacion=False,
-        )
-        activar_voz_para_texto(respuesta, st.session_state.idioma_ultron)
-        st.rerun()
-
-
-if __name__ == "__main__":
-    main()
+                evitar_duplicado_presentacion=es_presentacion
