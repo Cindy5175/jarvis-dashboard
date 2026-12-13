@@ -111,15 +111,21 @@ PROMPTS_MODOS = {
 ACABADOS_ESTILO = {
     "Verde Metálico": {
         "borde": "#10b981",
+        "fondo_banner": "#064e3b",
         "texto_acento": "#34d399",
+        "boton": "#059669",
     },
     "Rojo Metálico": {
         "borde": "#ef4444",
+        "fondo_banner": "#7f1d1d",
         "texto_acento": "#f87171",
+        "boton": "#dc2626",
     },
     "Titanio Oscuro": {
-        "borde": "#64748b",
-        "texto_acento": "#94a3b8",
+        "borde": "#94a3b8",
+        "fondo_banner": "#1e293b",
+        "texto_acento": "#cbd5e1",
+        "boton": "#475569",
     },
 }
 
@@ -202,6 +208,21 @@ def inicializar_estado() -> None:
         st.session_state.idioma_traduccion = "Inglés"
 
 
+def aplicar_colores_acabado(estilo: dict) -> None:
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+    boton = estilo["boton"]
+    css_linea = (
+        f"<style>"
+        f".stButton>button{{border:1px solid {borde}!important;background-color:{fondo}!important;color:#f8fafc!important;}}"
+        f".stButton>button:hover{{background-color:{boton}!important;border-color:{acento}!important;}}"
+        f"[data-testid='stSidebar'] h4{{color:{acento}!important;}}"
+        f"</style>"
+    )
+    st.markdown(css_linea, unsafe_allow_html=True)
+
+
 def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
     trad_tag = (
@@ -214,11 +235,18 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     nucleo_tag = st.session_state.nucleo_activo
     motor_tag = st.session_state.ultimo_motor.upper()
 
-    st.markdown(f"### ⚡ U.L.T.R.O.N IA · {nucleo_tag}")
-    st.caption(
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+
+    banner_html = (
+        f"<div style='border:1px solid {borde};background-color:{fondo};border-radius:10px;padding:14px 18px;margin-bottom:10px;'>"
+        f"<div style='font-size:1.4rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · {nucleo_tag}</div>"
+        f"<div style='font-size:0.78rem;font-weight:700;text-align:center;color:{acento};margin-top:4px;'>"
         f"BUIN · {ahora} · {estado_enlace} · MOTOR: {motor_tag} · {idioma_tag} · {trad_tag} · VOZ: {voz_tag}"
+        f"</div></div>"
     )
-    st.divider()
+    st.markdown(banner_html, unsafe_allow_html=True)
 
 
 def preparar_texto_voz(texto: str) -> str:
@@ -578,6 +606,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
 def main() -> None:
     inicializar_estado()
     estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
+    aplicar_colores_acabado(estilo)
 
     online, latencia_ms = verificar_estado_red()
     estado_enlace = "ONLINE" if online else "OFFLINE"
