@@ -774,4 +774,14 @@ def main() -> None:
                 placeholder="Añadir misión o pendiente...",
             )
             if st.button("Agregar misión", use_container_width=True):
-                if mision_
+                if mision_txt and mision_txt.strip():
+                    st.session_state.misiones.append({"texto": mision_txt.strip(), "hecha": False})
+                    st.rerun()
+
+            for idx_m, mision in enumerate(st.session_state.misiones):
+                estado_m = st.checkbox(
+                    mision["texto"],
+                    value=mision["hecha"],
+                    key=f"mision_chk_{idx_m}",
+                )
+                st.session_state.misiones[idx_m]["hecha"] = estado_m
