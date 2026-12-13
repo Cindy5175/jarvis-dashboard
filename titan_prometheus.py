@@ -939,4 +939,67 @@ def main() -> None:
                 texto=msg_cmd,
                 traduccion=trad_cmd,
                 consulta_origen="",
-                evitar_duplicado_presentacion=es_presentacion
+                evitar_duplicado_presentacion=es_presentacion,
+            )
+            if es_presentacion and agregado_cmd:
+                activar_voz_para_texto(msg_cmd, "Español")
+            st.rerun()
+
+        if es_pedido_presentacion(orden):
+            emisor_pres = st.session_state.nucleo_activo
+            st.session_state.ultimo_motor = "Sistema"
+            texto_pres = PROTOCOLO_ZIPA if emisor_pres == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
+            trad_pres = ""
+            if st.session_state.traductor_activo:
+                trad_pres = traducir_texto(
+                    texto_pres,
+                    st.session_state.idioma_traduccion,
+                    "Español",
+                )
+            agregado_pres = registrar_mensaje_asistente(
+                emisor=emisor_pres,
+                motor="Sistema",
+                texto=texto_pres,
+                traduccion=trad_pres,
+                consulta_origen="",
+                evitar_duplicado_presentacion=True,
+            )
+            if agregado_pres:
+                activar_voz_para_texto(texto_pres, "Español")
+            st.rerun()
+
+        orden_limpia = (
+            re.sub(r"^/(zipa|ultron)\s*", "", orden.strip(), flags=re.IGNORECASE).strip()
+            or orden.strip()
+        )
+        emisor_actual = st.session_state.nucleo_activo
+
+        respuesta, motor_usado = responder_ia(
+            orden_limpia,
+            st.session_state.modo_ultron,
+            st.session_state.idioma_ultron,
+            emisor_actual,
+            st.session_state.mensajes,
+        )
+        st.session_state.ultimo_motor = motor_usado
+        trad_respuesta = ""
+        if st.session_state.traductor_activo:
+            trad_respuesta = traducir_texto(
+                respuesta,
+                st.session_state.idioma_traduccion,
+                st.session_state.idioma_ultron,
+            )
+        registrar_mensaje_asistente(
+            emisor=emisor_actual,
+            motor=motor_usado,
+            texto=respuesta,
+            traduccion=trad_respuesta,
+            consulta_origen=orden_limpia,
+            evitar_duplicado_presentacion=False,
+        )
+        activar_voz_para_texto(respuesta, st.session_state.idioma_ultron)
+        st.rerun()
+
+
+if __name__ == "__main__":
+    main()
