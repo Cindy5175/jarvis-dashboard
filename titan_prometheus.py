@@ -8,8 +8,9 @@ import streamlit.components.v1 as components
 
 st.set_page_config(
     page_title="U.L.T.R.O.N IA — Nodo Buin",
-    page_icon="🟢",
+    page_icon="⚡",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 TZ_BUIN = ZoneInfo("America/Santiago")
@@ -111,6 +112,30 @@ def obtener_hora_buin() -> datetime:
     return datetime.now(TZ_BUIN)
 
 
+def obtener_coordenadas_nodo() -> tuple[str, str, str]:
+    lat = obtener_secreto("NODO_LAT", "-33.7330")
+    lon = obtener_secreto("NODO_LON", "-70.7400")
+    nombre = obtener_secreto("NODO_NOMBRE", "Nodo Buin · RM, Chile")
+    return lat, lon, nombre
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def verificar_estado_red() -> tuple[bool, int | None]:
+    try:
+        inicio = datetime.now()
+        resp = requests.head("https://1.1.1.1", timeout=3)
+        latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
+        return resp.status_code < 500, latencia_ms
+    except Exception:
+        try:
+            inicio = datetime.now()
+            resp = requests.get("https://api.github.com", timeout=4)
+            latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
+            return resp.status_code < 500, latencia_ms
+        except Exception:
+            return False, None
+
+
 def inicializar_estado() -> None:
     defaults = {
         "acceso_ok": False,
@@ -131,21 +156,13 @@ def inicializar_estado() -> None:
             }
         ],
         "notas": [],
-        "misiones": [],
-        "alertas": [],
-        "ultimo_nucleo": "U.L.T.R.O.N",
     }
     for clave, valor in defaults.items():
         if clave not in st.session_state:
             st.session_state[clave] = valor
 
-    if st.session_state.nucleo_activo != "U.L.T.R.O.N":
-        st.session_state.nucleo_activo = "U.L.T.R.O.N"
-
     if st.session_state.modo_ultron not in MODOS_ULTRON:
         st.session_state.modo_ultron = MODOS_ULTRON[0]
-
-    st.session_state.ultimo_nucleo = st.session_state.nucleo_activo
 
 
 def aplicar_estetica(estilo: dict) -> None:
@@ -215,12 +232,14 @@ def aplicar_estetica(estilo: dict) -> None:
 def render_cabecera_en_vivo(estilo: dict) -> None:
     ahora = obtener_hora_buin()
     fecha_cabecera = ahora.strftime("%d-%m-%Y · %H:%M:%S")
+    online, _ = verificar_estado_red()
+    estado_enlace = "ONLINE" if online else "OFFLINE"
     st.markdown(
         f"""
         <div class="ultron-header">
             <p class="ultron-title">U.L.T.R.O.N IA</p>
             <p class="ultron-meta">
-                BUIN · {fecha_cabecera} · PILAR: Núcleo U.L.T.R.O.N · {estilo["tag"]} · VOZ: ACTIVA · NUBE ACTIVA
+                BUIN · {fecha_cabecera} · ESTADO: {estado_enlace} · {estilo["tag"]} · VOZ: {"ACTIVA" if st.session_state.voz_grave else "SILENCIO"}
             </p>
         </div>
         """,
@@ -468,6 +487,14 @@ def main() -> None:
         render_pantalla_acceso(estilo)
         return
 
+    lat, lon, nombre_nodo = obtener_coordenadas_nodo()
+    online, latencia_ms = verificar_estado_red()
+    motores_nube = [
+        nombre
+        for nombre, clave in (("Groq", "GROQ_API_KEY"), ("Gemini", "GEMINI_API_KEY"))
+        if obtener_secreto(clave)
+    ]
+
     with st.sidebar:
         st.markdown('<p class="modos-titulo">MODOS OPERATIVOS</p>', unsafe_allow_html=True)
         idx_modo = MODOS_ULTRON.index(st.session_state.modo_ultron)
@@ -488,6 +515,20 @@ def main() -> None:
             index=idx_acabado,
         )
 
+        with st.expander("📡 Telemetría · Nodo Buin", expanded=False):
+            st.write(f"**Ubicación:** {nombre_nodo}")
+            st.write(f"**Latitud:** `{lat}`")
+            st.write(f"**Longitud:** `{lon}`")
+            if online:
+                detalle_lat = f" ({latencia_ms} ms)" if latencia_ms is not None else ""
+                st.success(f"Sistema ONLINE{detalle_lat}")
+            else:
+                st.error("Sistema OFFLINE")
+            st.caption(
+                "Motores nube: "
+                + (", ".join(motores_nube) if motores_nube else "Sin clave configurada (respaldo local)")
+            )
+
         with st.expander("Registro y notas", expanded=False):
             nota_texto = st.text_input(
                 "Nueva nota",
@@ -502,10 +543,22 @@ def main() -> None:
                     st.rerun()
 
             if st.session_state.notas:
-                for nota in st.session_state.notas:
+                for nota in reversed(st.session_state.notas[-8:]):
                     st.write(f"• {nota}")
             else:
                 st.caption("Sin notas registradas.")
+
+            historial_md = "\n".join(
+                f"**{m.get('emisor', m.get('rol', '')).upper()}:** {m.get('texto', '')}"
+                for m in st.session_state.mensajes
+            )
+            st.download_button(
+                "⬇️ Exportar registro .md",
+                data=historial_md,
+                file_name=f"ultron_buin_{obtener_hora_buin().strftime('%Y%m%d_%H%M')}.md",
+                mime="text/markdown",
+                use_container_width=True,
+            )
 
         if st.button("Protocolo de presentación", use_container_width=True):
             texto_pres = (
