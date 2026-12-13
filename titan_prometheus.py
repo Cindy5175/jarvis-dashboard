@@ -124,7 +124,7 @@ ACABADOS_ESTILO = {
     "Titanio Oscuro": {
         "borde": "#94a3b8",
         "fondo_banner": "#1e293b",
-        "texto_acento": "#cbd5e1",
+        "texto_acento": "#e2e8f0",
         "boton": "#475569",
     },
 }
@@ -217,7 +217,8 @@ def aplicar_colores_acabado(estilo: dict) -> None:
         f"<style>"
         f".stButton>button{{border:1px solid {borde}!important;background-color:{fondo}!important;color:#f8fafc!important;}}"
         f".stButton>button:hover{{background-color:{boton}!important;border-color:{acento}!important;}}"
-        f"[data-testid='stSidebar'] h4{{color:{acento}!important;}}"
+        f"[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{{color:{acento}!important;}}"
+        f"[data-testid='stChatInput'] textarea{{border-color:{borde}!important;}}"
         f"</style>"
     )
     st.markdown(css_linea, unsafe_allow_html=True)
@@ -239,14 +240,19 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     fondo = estilo["fondo_banner"]
     acento = estilo["texto_acento"]
 
-    banner_html = (
-        f"<div style='border:1px solid {borde};background-color:{fondo};border-radius:10px;padding:14px 18px;margin-bottom:10px;'>"
-        f"<div style='font-size:1.4rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · {nucleo_tag}</div>"
-        f"<div style='font-size:0.78rem;font-weight:700;text-align:center;color:{acento};margin-top:4px;'>"
-        f"BUIN · {ahora} · {estado_enlace} · MOTOR: {motor_tag} · {idioma_tag} · {trad_tag} · VOZ: {voz_tag}"
-        f"</div></div>"
+    meta_fija = f"{estado_enlace} · MOTOR: {motor_tag} · {idioma_tag} · {trad_tag} · VOZ: {voz_tag}"
+    hdr_html = (
+        f"<div style='border:1px solid {borde};background-color:{fondo};border-radius:10px;padding:12px 16px;margin-bottom:8px;'>"
+        f"<div style='font-size:1.35rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · {nucleo_tag}</div>"
+        f"<div id='ultron-clock-line' style='font-size:0.78rem;font-weight:700;text-align:center;color:{acento};margin-top:4px;'>"
+        f"BUIN · {ahora} · {meta_fija}</div></div>"
+        f"<script>(function(){{const el=document.getElementById('ultron-clock-line');if(!el)return;"
+        f"const fmt=new Intl.DateTimeFormat('es-CL',{{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}});"
+        f"function upd(){{try{{const p=fmt.formatToParts(new Date());const m={{}};for(const x of p)m[x.type]=x.value;"
+        f"el.textContent='BUIN · '+m.day+'-'+m.month+'-'+m.year+' · '+m.hour+':'+m.minute+':'+m.second+' · {meta_fija}';}}catch(e){{}}}}"
+        f"upd();setInterval(upd,1000);}})();</script>"
     )
-    st.markdown(banner_html, unsafe_allow_html=True)
+    components.html(hdr_html, height=82, scrolling=False)
 
 
 def preparar_texto_voz(texto: str) -> str:
@@ -267,8 +273,8 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL")
     if not limpio:
         return
     prefijo_lang = (locale or "es-CL").split("-")[0].lower()
-    pitch = 0.68 if voz_grave else 1.05
-    rate = 0.94 if voz_grave else 1.04
+    pitch = "0.68" if voz_grave else "1.05"
+    rate = "0.94" if voz_grave else "1.04"
     js = (
         "<script>(function(){try{if(!('speechSynthesis' in window))return;"
         "window.speechSynthesis.cancel();"
@@ -430,7 +436,7 @@ def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
                 ],
                 "model": "openai",
             },
-            timeout=14,
+            timeout=16,
         )
         if resp.status_code == 200:
             texto = (resp.text or "").strip()
@@ -440,8 +446,8 @@ def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
         pass
 
     try:
-        url = f"https://text.pollinations.ai/{quote(prompt_completo[:1200])}"
-        resp = requests.get(url, timeout=14)
+        url = f"https://text.pollinations.ai/{quote(prompt_completo[:900])}?model=openai"
+        resp = requests.get(url, timeout=16)
         if resp.status_code == 200:
             texto = (resp.text or "").strip()
             if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
