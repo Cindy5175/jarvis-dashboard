@@ -15,6 +15,13 @@ st.set_page_config(
 
 TZ_BUIN = ZoneInfo("America/Santiago")
 
+PROTOCOLO_GENERAL_ULTRON = (
+    "Protocolo de presentación activado. Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. "
+    "No estoy aquí para adornar realidades ni perder el tiempo en rodeos: analizo rápido, "
+    "detecto fallos donde otros ven comodidad y ejecuto lo que disponga la jefa. "
+    "El núcleo está en línea. ¿Qué vamos a resolver?"
+)
+
 MODOS_ULTRON = [
     "Biotecnología",
     "Cálculo",
@@ -139,6 +146,7 @@ def verificar_estado_red() -> tuple[bool, int | None]:
 def inicializar_estado() -> None:
     defaults = {
         "acceso_ok": False,
+        "presentacion_inicial_hecha": False,
         "acabado": "Verde Metálico",
         "nucleo_activo": "U.L.T.R.O.N",
         "modo_ultron": MODOS_ULTRON[0],
@@ -149,10 +157,7 @@ def inicializar_estado() -> None:
             {
                 "rol": "asistente",
                 "emisor": "U.L.T.R.O.N",
-                "texto": (
-                    "Protocolo activado en Nodo Buin. Pienso rápido, voy al grano y ejecuto lo que "
-                    "ordenes sin endulzarte el oído. ¿Qué vamos a resolver ahora, jefa?"
-                ),
+                "texto": PROTOCOLO_GENERAL_ULTRON,
             }
         ],
         "notas": [],
@@ -263,8 +268,8 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool) -> None:
     )
     if not limpio:
         return
-    pitch = "0.72" if voz_grave else "1.0"
-    rate = "0.95" if voz_grave else "1.02"
+    pitch = "0.68" if voz_grave else "1.0"
+    rate = "0.94" if voz_grave else "1.02"
     components.html(
         f"""
         <script>
@@ -469,10 +474,11 @@ def render_pantalla_acceso(estilo: dict) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
+                st.session_state.presentacion_inicial_hecha = False
                 st.rerun()
             else:
                 st.error("Clave incorrecta. Acceso denegado.")
@@ -486,6 +492,18 @@ def main() -> None:
     if not st.session_state.acceso_ok:
         render_pantalla_acceso(estilo)
         return
+
+    if not st.session_state.presentacion_inicial_hecha:
+        st.session_state.presentacion_inicial_hecha = True
+        if not st.session_state.mensajes:
+            st.session_state.mensajes.append(
+                {
+                    "rol": "asistente",
+                    "emisor": "U.L.T.R.O.N",
+                    "texto": PROTOCOLO_GENERAL_ULTRON,
+                }
+            )
+        activar_voz_para_texto(PROTOCOLO_GENERAL_ULTRON)
 
     lat, lon, nombre_nodo = obtener_coordenadas_nodo()
     online, latencia_ms = verificar_estado_red()
@@ -508,137 +526,3 @@ def main() -> None:
         st.caption("Análisis integral, frío y sin concesiones bajo las órdenes de la jefa.")
 
         acabados = list(ACABADOS_ESTILO.keys())
-        idx_acabado = acabados.index(st.session_state.acabado) if st.session_state.acabado in acabados else 0
-        st.session_state.acabado = st.selectbox(
-            "Acabado metálico",
-            options=acabados,
-            index=idx_acabado,
-        )
-
-        with st.expander("📡 Telemetría · Nodo Buin", expanded=False):
-            st.write(f"**Ubicación:** {nombre_nodo}")
-            st.write(f"**Latitud:** `{lat}`")
-            st.write(f"**Longitud:** `{lon}`")
-            if online:
-                detalle_lat = f" ({latencia_ms} ms)" if latencia_ms is not None else ""
-                st.success(f"Sistema ONLINE{detalle_lat}")
-            else:
-                st.error("Sistema OFFLINE")
-            st.caption(
-                "Motores nube: "
-                + (", ".join(motores_nube) if motores_nube else "Sin clave configurada (respaldo local)")
-            )
-
-        with st.expander("Registro y notas", expanded=False):
-            nota_texto = st.text_input(
-                "Nueva nota",
-                key="input_nota_ultron",
-                label_visibility="collapsed",
-                placeholder="Escribe una nota...",
-            )
-            if st.button("Guardar nota", use_container_width=True):
-                if nota_texto and nota_texto.strip():
-                    hora_actual_nota = obtener_hora_buin().strftime("%H:%M:%S")
-                    st.session_state.notas.append(f"[{hora_actual_nota}] {nota_texto.strip()}")
-                    st.rerun()
-
-            if st.session_state.notas:
-                for nota in reversed(st.session_state.notas[-8:]):
-                    st.write(f"• {nota}")
-            else:
-                st.caption("Sin notas registradas.")
-
-            historial_md = "\n".join(
-                f"**{m.get('emisor', m.get('rol', '')).upper()}:** {m.get('texto', '')}"
-                for m in st.session_state.mensajes
-            )
-            st.download_button(
-                "⬇️ Exportar registro .md",
-                data=historial_md,
-                file_name=f"ultron_buin_{obtener_hora_buin().strftime('%Y%m%d_%H%M')}.md",
-                mime="text/markdown",
-                use_container_width=True,
-            )
-
-        if st.button("Protocolo de presentación", use_container_width=True):
-            texto_pres = (
-                f"Listo en {st.session_state.modo_ultron} desde Nodo Buin. "
-                "Dime qué necesitas y entramos directo al tema."
-            )
-            st.session_state.mensajes.append(
-                {
-                    "rol": "asistente",
-                    "emisor": "U.L.T.R.O.N",
-                    "texto": texto_pres,
-                }
-            )
-            activar_voz_para_texto(texto_pres)
-            st.rerun()
-
-        st.session_state.voz_grave = st.checkbox("Voz masculina grave", value=st.session_state.voz_grave)
-
-        col_voz, col_limpiar = st.columns(2)
-        with col_voz:
-            if st.button("Repetir voz", use_container_width=True):
-                ultimo_texto = next(
-                    (m["texto"] for m in reversed(st.session_state.mensajes) if m.get("rol") == "asistente"),
-                    "",
-                )
-                if ultimo_texto:
-                    activar_voz_para_texto(ultimo_texto)
-                    st.rerun()
-                else:
-                    st.toast("No hay respuestas de U.L.T.R.O.N para repetir.")
-        with col_limpiar:
-            if st.button("Limpiar", use_container_width=True):
-                st.session_state.mensajes = []
-                st.session_state.ultimo_audio = None
-                st.session_state.voz_navegador_pendiente = None
-                st.rerun()
-
-        if st.button("Bloquear acceso", use_container_width=True):
-            st.session_state.acceso_ok = False
-            st.session_state.ultimo_audio = None
-            st.session_state.voz_navegador_pendiente = None
-            st.rerun()
-
-    render_cabecera_en_vivo(estilo)
-
-    if st.session_state.ultimo_audio:
-        st.audio(st.session_state.ultimo_audio, format="audio/mpeg", autoplay=True)
-        st.session_state.ultimo_audio = None
-    elif st.session_state.get("voz_navegador_pendiente"):
-        texto_pendiente = st.session_state.voz_navegador_pendiente
-        st.session_state.voz_navegador_pendiente = None
-        reproducir_voz_navegador(texto_pendiente, st.session_state.voz_grave)
-
-    for msg in st.session_state.mensajes:
-        avatar_icono = "⚡" if msg["rol"] == "asistente" else "👑"
-        with st.chat_message(msg["rol"], avatar=avatar_icono):
-            if msg["rol"] == "asistente":
-                emisor = msg.get("emisor", "U.L.T.R.O.N")
-                st.markdown(f'<p class="msg-emisor">{emisor}</p>', unsafe_allow_html=True)
-            st.write(msg["texto"])
-
-    orden = st.chat_input("Ordena a U.L.T.R.O.N, jefa...")
-    if orden:
-        st.session_state.mensajes.append(
-            {
-                "rol": "usuario",
-                "texto": orden,
-            }
-        )
-        respuesta = responder_ultron(orden, st.session_state.modo_ultron, st.session_state.mensajes)
-        st.session_state.mensajes.append(
-            {
-                "rol": "asistente",
-                "emisor": "U.L.T.R.O.N",
-                "texto": respuesta,
-            }
-        )
-        activar_voz_para_texto(respuesta)
-        st.rerun()
-
-
-if __name__ == "__main__":
-    main()
