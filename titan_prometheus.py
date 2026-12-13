@@ -266,16 +266,4 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     )
     voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
     idioma_tag = st.session_state.idioma_ultron.upper()
-    nucleo_tag = st.session_state.nucleo_activo
-    motor_tag = st.session_state.ultimo_motor.upper()
-
-    components.html(
-        f"""
-        <div id="ultron-hdr" style="
-            border: 1px solid {estilo["borde"]};
-            background: {estilo["fondo_banner"]};
-            border-radius: 10px;
-            padding: 14px 18px;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            box-sizing: border-box;
-        ">
+    nucleo_tag
