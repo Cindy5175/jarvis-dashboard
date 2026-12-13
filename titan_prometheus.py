@@ -735,5 +735,7 @@ def main() -> None:
             index=idx_idioma,
         )
 
-        st.session_state.traductor_activo = st.checkbox(
-            "Traductor simultáneo
+      st.session_state.traductor_activo = st.checkbox(
+            "Traductor simultáneo",
+            value=st.session_state.traductor_activo,
+        )
