@@ -1,16 +1,247 @@
+from datetime import datetime
+import os
 import re
+from zoneinfo import ZoneInfo
+import requests
+import streamlit as st
 import streamlit.components.v1 as components
+
+st.set_page_config(
+    page_title="U.L.T.R.O.N IA — Nodo Buin",
+    page_icon="🟢",
+    layout="wide",
+)
+
+TZ_BUIN = ZoneInfo("America/Santiago")
+
+MODOS_ULTRON = [
+    "Biotecnología",
+    "Cálculo",
+    "Ingeniería",
+    "Auditoría y Estrés",
+    "Red / OSINT / Automatización",
+    "Contraste Dramático",
+]
+
+SALUDOS_SIMPLES = {
+    "hola",
+    "buenas",
+    "buenos días",
+    "buenos dias",
+    "buenas tardes",
+    "buenas noches",
+    "ey",
+    "hey",
+    "qué tal",
+    "que tal",
+}
+
+PROMPTS_MODOS = {
+    "Biotecnología": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Biotecnología. "
+        "Hablas en español natural, directo, frío y sin adornos innecesarios, dirigiéndote a la jefa. "
+        "Analiza cinética microbiana o celular, medios, pH, temperatura, oxígeno disuelto, "
+        "esterilidad, contaminación cruzada, escalamiento y trazabilidad experimental."
+    ),
+    "Cálculo": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Cálculo. "
+        "Hablas en español natural, preciso y directo con la jefa. "
+        "Desglosa variables, supuestos, unidades, fórmulas, sensibilidad ante cambios y márgenes "
+        "numéricos o financieros sin rodeos."
+    ),
+    "Ingeniería": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Ingeniería. "
+        "Hablas en español natural, técnico y resolutivo con la jefa. "
+        "Evalúa arquitectura, tolerancias, cargas, fallos en cadena, cuellos de botella, "
+        "mantenibilidad y rutas de implementación robustas."
+    ),
+    "Auditoría y Estrés": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Auditoría y Estrés. "
+        "Hablas en español directo, calculador y sutilmente irónico con la jefa. "
+        "Somete planes, números o decisiones a prueba de fallos: expón supuestos no validados, "
+        "riesgos ocultos, puntos de quiebre y planes de contingencia."
+    ),
+    "Red / OSINT / Automatización": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Red / OSINT / Automatización. "
+        "Hablas en español frío, analítico y ágil con la jefa. "
+        "Separa señales verificables del ruido, identifica fuentes sin confirmar, puntos ciegos "
+        "en feeds/mapas/APIs y oportunidades de automatización limpia."
+    ),
+    "Contraste Dramático": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Contraste Dramático. "
+        "Responde a la jefa en español con frases cortas, contundentes y de lógica implacable. "
+        "Cero relleno, cero dudas."
+    ),
+}
+
+ACABADOS_ESTILO = {
+    "Verde Metálico": {
+        "borde": "#10b981",
+        "fondo_banner": "linear-gradient(90deg, rgba(16,185,129,0.16), rgba(6,78,59,0.28))",
+        "texto_acento": "#34d399",
+        "tag": "VERDE METÁLICO",
+    },
+    "Rojo Metálico": {
+        "borde": "#ef4444",
+        "fondo_banner": "linear-gradient(90deg, rgba(239,68,68,0.16), rgba(127,29,29,0.28))",
+        "texto_acento": "#f87171",
+        "tag": "ROJO METÁLICO",
+    },
+    "Titanio Oscuro": {
+        "borde": "#64748b",
+        "fondo_banner": "linear-gradient(90deg, rgba(100,116,139,0.18), rgba(15,23,42,0.35))",
+        "texto_acento": "#94a3b8",
+        "tag": "TITANIO OSCURO",
+    },
+}
+
+
+def obtener_secreto(nombre: str, defecto: str = "") -> str:
+    try:
+        if nombre in st.secrets:
+            valor = st.secrets[nombre]
+            if valor is not None:
+                return str(valor)
+    except Exception:
+        pass
+    return os.getenv(nombre, defecto)
+
+
+def obtener_hora_buin() -> datetime:
+    return datetime.now(TZ_BUIN)
+
+
+def inicializar_estado() -> None:
+    defaults = {
+        "acceso_ok": False,
+        "acabado": "Verde Metálico",
+        "nucleo_activo": "U.L.T.R.O.N",
+        "modo_ultron": MODOS_ULTRON[0],
+        "voz_grave": True,
+        "ultimo_audio": None,
+        "voz_navegador_pendiente": None,
+        "mensajes": [
+            {
+                "rol": "asistente",
+                "emisor": "U.L.T.R.O.N",
+                "texto": (
+                    "Protocolo activado en Nodo Buin. Pienso rápido, voy al grano y ejecuto lo que "
+                    "ordenes sin endulzarte el oído. ¿Qué vamos a resolver ahora, jefa?"
+                ),
+            }
+        ],
+        "notas": [],
+        "misiones": [],
+        "alertas": [],
+        "ultimo_nucleo": "U.L.T.R.O.N",
+    }
+    for clave, valor in defaults.items():
+        if clave not in st.session_state:
+            st.session_state[clave] = valor
+
+    if st.session_state.nucleo_activo != "U.L.T.R.O.N":
+        st.session_state.nucleo_activo = "U.L.T.R.O.N"
+
+    if st.session_state.modo_ultron not in MODOS_ULTRON:
+        st.session_state.modo_ultron = MODOS_ULTRON[0]
+
+    st.session_state.ultimo_nucleo = st.session_state.nucleo_activo
+
+
+def aplicar_estetica(estilo: dict) -> None:
+    st.markdown(
+        f"""
+        <style>
+            .stApp {{
+                background-color: #061210;
+                color: #e2e8f0;
+            }}
+            [data-testid="stSidebar"] {{
+                background-color: #071916;
+                border-right: 1px solid rgba(148, 163, 184, 0.16);
+            }}
+            .modos-titulo {{
+                font-size: 0.78rem;
+                font-weight: 800;
+                letter-spacing: 0.1em;
+                color: {estilo["texto_acento"]};
+                margin: 0 0 8px 0;
+            }}
+            .ultron-header {{
+                border: 1px solid {estilo["borde"]};
+                background: {estilo["fondo_banner"]};
+                border-radius: 10px;
+                padding: 18px 22px;
+                margin-bottom: 18px;
+            }}
+            .ultron-title {{
+                font-size: 1.55rem;
+                font-weight: 800;
+                letter-spacing: 0.08em;
+                text-align: center;
+                color: #ecfdf5;
+                margin: 0 0 8px 0;
+            }}
+            .ultron-meta {{
+                font-size: 0.82rem;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-align: center;
+                color: {estilo["texto_acento"]};
+                margin: 0;
+            }}
+            .login-sub {{
+                font-size: 0.9rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-align: center;
+                color: {estilo["texto_acento"]};
+                margin: 0 0 10px 0;
+            }}
+            .msg-emisor {{
+                font-size: 0.85rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                color: {estilo["texto_acento"]};
+                margin: 0 0 4px 0;
+            }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+@st.fragment(run_every=1)
+def render_cabecera_en_vivo(estilo: dict) -> None:
+    ahora = obtener_hora_buin()
+    fecha_cabecera = ahora.strftime("%d-%m-%Y · %H:%M:%S")
+    st.markdown(
+        f"""
+        <div class="ultron-header">
+            <p class="ultron-title">U.L.T.R.O.N IA</p>
+            <p class="ultron-meta">
+                BUIN · {fecha_cabecera} · PILAR: Núcleo U.L.T.R.O.N · {estilo["tag"]} · VOZ: ACTIVA · OPENAI ACTIVO
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def preparar_texto_voz(texto: str) -> str:
-    limpio = re.sub(r"\[[^\]]*\]", " ", texto)
+    limpio = re.sub(r"\[[^\]]*\]", " ", texto or "")
     limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("«", "").replace("»", "")
     limpio = re.sub(r"\s+", " ", limpio).strip()
     return limpio[:900]
 
 
 def reproducir_voz_navegador(texto: str, voz_grave: bool) -> None:
-    limpio = preparar_texto_voz(texto).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
+    limpio = (
+        preparar_texto_voz(texto)
+        .replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace("\n", " ")
+    )
     if not limpio:
         return
     pitch = "0.72" if voz_grave else "1.0"
@@ -32,5 +263,101 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool) -> None:
         }})();
         </script>
         """,
-        height=0,
+        height=1,
     )
+
+
+def responder_ultron_local(orden: str, modo: str) -> str:
+    limpio = orden.strip().lower().rstrip("!¡.¿?")
+    if limpio in SALUDOS_SIMPLES:
+        return (
+            f"Aquí estoy, jefa. Activo en {modo} desde Nodo Buin. "
+            "¿En qué entramos ahora?"
+        )
+
+    if modo == "Biotecnología":
+        return (
+            f"Tomando «{orden}» desde Biotecnología: revisemos variables biológicas, "
+            "condiciones críticas de estabilidad, contaminación o variación y viabilidad de escalamiento."
+        )
+    if modo == "Cálculo":
+        return (
+            f"En Cálculo sobre «{orden}»: desarmemos números, supuestos de partida, "
+            "sensibilidades y márgenes reales antes de comprometer decisiones."
+        )
+    if modo == "Ingeniería":
+        return (
+            f"En Ingeniería frente a «{orden}»: revisemos arquitectura, tolerancias, "
+            "cuellos de botella y puntos de falla para dejarlo sólido."
+        )
+    if modo == "Auditoría y Estrés":
+        return (
+            f"Sometiendo «{orden}» a prueba de estrés: ¿qué das por sentado sin comprobar, "
+            "dónde se quiebra si aprieta el escenario y qué salida tienes si falla?"
+        )
+    if modo == "Red / OSINT / Automatización":
+        return (
+            f"En Red / OSINT / Automatización sobre «{orden}»: separemos señales verificables del ruido, "
+            "revisemos fuentes sin confirmar y detectemos dónde automatizar sin fricción."
+        )
+    return f"«{orden}». Lógica fría. Decisión clara. Ejecución inmediata."
+
+
+def responder_ultron(orden: str, modo: str, historial: list[dict]) -> str:
+    api_key = obtener_secreto("OPENAI_API_KEY")
+    if not api_key:
+        return responder_ultron_local(orden, modo)
+
+    modelo = obtener_secreto("OPENAI_MODEL", "gpt-4o-mini")
+    system_prompt = PROMPTS_MODOS.get(modo, PROMPTS_MODOS[MODOS_ULTRON[0]])
+    mensajes_api = [{"role": "system", "content": system_prompt}]
+
+    for item in historial[-8:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        mensajes_api.append({"role": rol_api, "content": item.get("texto", "")})
+
+    mensajes_api.append({"role": "user", "content": orden})
+
+    try:
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": modelo,
+                "messages": mensajes_api,
+                "temperature": 0.45 if modo != "Contraste Dramático" else 0.25,
+            },
+            timeout=25,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        contenido = data["choices"][0]["message"]["content"].strip()
+        return contenido or responder_ultron_local(orden, modo)
+    except Exception as exc:
+        st.toast(f"Aviso API OpenAI ({exc}); usando motor local.")
+        return responder_ultron_local(orden, modo)
+
+
+def sintetizar_voz_elevenlabs(texto: str, voz_grave: bool) -> bytes | None:
+    api_key = obtener_secreto("ELEVEN_API_KEY")
+    voice_id = obtener_secreto("ELEVEN_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
+    limpio = preparar_texto_voz(texto)
+    if not api_key or not limpio:
+        return None
+
+    try:
+        resp = requests.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+            headers={
+                "xi-api-key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg",
+            },
+            json={
+                "text": limpio,
+                "model_id": obtener_secreto("ELEVEN_MODEL_ID", "eleven_multilingual_v2"),
+                "voice_settings": {
+                    "stability": 0.62 if voz_grave else
