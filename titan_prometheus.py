@@ -220,7 +220,7 @@ def render_cabecera_en_vivo(estilo: dict) -> None:
         <div class="ultron-header">
             <p class="ultron-title">U.L.T.R.O.N IA</p>
             <p class="ultron-meta">
-                BUIN · {fecha_cabecera} · PILAR: Núcleo U.L.T.R.O.N · {estilo["tag"]} · VOZ: ACTIVA · OPENAI ACTIVO
+                BUIN · {fecha_cabecera} · PILAR: Núcleo U.L.T.R.O.N · {estilo["tag"]} · VOZ: ACTIVA · NUBE ACTIVA
             </p>
         </div>
         """,
@@ -303,42 +303,90 @@ def responder_ultron_local(orden: str, modo: str) -> str:
     return f"«{orden}». Lógica fría. Decisión clara. Ejecución inmediata."
 
 
-def responder_ultron(orden: str, modo: str, historial: list[dict]) -> str:
-    api_key = obtener_secreto("OPENAI_API_KEY")
+def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GROQ_API_KEY")
     if not api_key:
-        return responder_ultron_local(orden, modo)
+        return None
 
-    modelo = obtener_secreto("OPENAI_MODEL", "gpt-4o-mini")
-    system_prompt = PROMPTS_MODOS.get(modo, PROMPTS_MODOS[MODOS_ULTRON[0]])
-    mensajes_api = [{"role": "system", "content": system_prompt}]
-
+    modelo = obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile")
+    mensajes = [{"role": "system", "content": system_prompt}]
     for item in historial[-8:]:
         rol_api = "assistant" if item.get("rol") == "asistente" else "user"
-        mensajes_api.append({"role": rol_api, "content": item.get("texto", "")})
+        mensajes.append({"role": rol_api, "content": item.get("texto", "")})
+    mensajes.append({"role": "user", "content": orden})
 
-    mensajes_api.append({"role": "user", "content": orden})
+    resp = requests.post(
+        "https://api.groq.com/openai/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": modelo,
+            "messages": mensajes,
+            "temperature": temperatura,
+        },
+        timeout=25,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    contenido = data["choices"][0]["message"]["content"].strip()
+    return contenido or None
 
-    try:
-        resp = requests.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": modelo,
-                "messages": mensajes_api,
-                "temperature": 0.45 if modo != "Contraste Dramático" else 0.25,
-            },
-            timeout=25,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        contenido = data["choices"][0]["message"]["content"].strip()
-        return contenido or responder_ultron_local(orden, modo)
-    except Exception as exc:
-        st.toast(f"Aviso API OpenAI ({exc}); usando motor local.")
-        return responder_ultron_local(orden, modo)
+
+def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GEMINI_API_KEY")
+    if not api_key:
+        return None
+
+    modelo = obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash")
+    contents = []
+    for item in historial[-8:]:
+        rol_gemini = "model" if item.get("rol") == "asistente" else "user"
+        texto = item.get("texto", "").strip()
+        if texto:
+            contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
+    contents.append({"role": "user", "parts": [{"text": orden}]})
+
+    resp = requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}",
+        headers={"Content-Type": "application/json"},
+        json={
+            "system_instruction": {"parts": [{"text": system_prompt}]},
+            "contents": contents,
+            "generationConfig": {"temperature": temperatura},
+        },
+        timeout=25,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    candidatos = data.get("candidates", [])
+    if not candidatos:
+        return None
+    partes = candidatos[0].get("content", {}).get("parts", [])
+    texto_salida = "".join(p.get("text", "") for p in partes).strip()
+    return texto_salida or None
+
+
+def responder_ultron(orden: str, modo: str, historial: list[dict]) -> str:
+    system_prompt = PROMPTS_MODOS.get(modo, PROMPTS_MODOS[MODOS_ULTRON[0]])
+    temperatura = 0.45 if modo != "Contraste Dramático" else 0.25
+    errores = []
+
+    for nombre_prov, fn_prov in (("Groq", consultar_groq), ("Gemini", consultar_gemini)):
+        try:
+            salida = fn_prov(system_prompt, historial, orden, temperatura)
+            if salida:
+                return salida
+        except Exception as exc:
+            errores.append(f"{nombre_prov}: {exc}")
+
+    if errores:
+        st.toast("Respaldo local activo (" + " | ".join(errores) + ")")
+    else:
+        st.toast("Configura GROQ_API_KEY o GEMINI_API_KEY en Secrets para usar modelo en la nube.")
+
+    return responder_ultron_local(orden, modo)
 
 
 def sintetizar_voz_elevenlabs(texto: str, voz_grave: bool) -> bytes | None:
@@ -402,7 +450,7 @@ def render_pantalla_acceso(estilo: dict) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
