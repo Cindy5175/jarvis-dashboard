@@ -904,9 +904,27 @@ def main() -> None:
             }
         )
 
-        msg_cmd, es_presentacion = procesar_comando_rapido(orden)
+     msg_cmd, es_presentacion = procesar_comando_rapido(orden)
         if msg_cmd is not None:
             emisor_cmd = st.session_state.nucleo_activo
             st.session_state.ultimo_motor = "Sistema"
             trad_cmd = (
-                traducir_texto(msg_cmd, st.session_state.idioma_traduccion, st.session_state.
+                traducir_texto(
+                    msg_cmd,
+                    st.session_state.idioma_traduccion,
+                    st.session_state.idioma_ultron,
+                )
+                if st.session_state.traductor_activo
+                else ""
+            )
+            agregado_cmd = registrar_mensaje_asistente(
+                emisor=emisor_cmd,
+                motor="Sistema",
+                texto=msg_cmd,
+                traduccion=trad_cmd,
+                consulta_origen="",
+                evitar_duplicado_consecutivo=es_presentacion,
+            )
+            if es_presentacion and agregado_cmd:
+                activar_voz_para_texto(msg_cmd, "Español")
+            st.rerun()
