@@ -735,7 +735,28 @@ def main() -> None:
             index=idx_idioma,
         )
 
-      st.session_state.traductor_activo = st.checkbox(
+     st.session_state.idioma_ultron = st.selectbox(
+            "Idioma de respuesta",
+            options=idiomas_lista,
+            index=idx_idioma,
+        )
+
+        st.session_state.traductor_activo = st.checkbox(
             "Traductor simultáneo",
             value=st.session_state.traductor_activo,
         )
+        if st.session_state.traductor_activo:
+            idx_trad = idiomas_lista.index(st.session_state.idioma_traduccion)
+            st.session_state.idioma_traduccion = st.selectbox(
+                "Traducir a",
+                options=idiomas_lista,
+                index=idx_trad,
+            )
+
+        acabados = list(ACABADOS_ESTILO.keys())
+        idx_acabado = acabados.index(st.session_state.acabado) if st.session_state.acabado in acabados else 0
+        st.session_state.acabado = st.selectbox(
+            "Acabado metálico",
+            options=acabados,
+            index=idx_acabado,
+        ) 
