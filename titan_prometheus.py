@@ -17,14 +17,11 @@ TZ_BUIN = ZoneInfo("America/Santiago")
 
 PROTOCOLO_GENERAL_ULTRON = (
     "Protocolo de presentación activado. Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. "
-    "No estoy aquí para adornar realidades ni perder el tiempo en rodeos: analizo rápido, "
-    "detecto fallos donde otros ven comodidad y ejecuto lo que disponga la jefa. "
-    "El núcleo está en línea. ¿Qué vamos a resolver?"
+    "Analizo con claridad, voy al grano y respondo con criterio. El núcleo está en línea. ¿Qué vamos a resolver?"
 )
 
 PROTOCOLO_ZIPA = (
-    "Sub-núcleo ZIPA en línea desde Nodo Buin. Apoyo táctico, síntesis rápida, "
-    "organización de misiones y ejecución ágil bajo las órdenes de la jefa."
+    "Sub-núcleo ZIPA en línea desde Nodo Buin. Apoyo táctico, síntesis clara y ejecución directa bajo las órdenes de la jefa."
 )
 
 NUCLEOS_DISPONIBLES = ["U.L.T.R.O.N", "ZIPA"]
@@ -34,37 +31,31 @@ IDIOMAS_SOPORTADOS = {
         "codigo": "es",
         "nombre_prompt": "español",
         "locale_voz": "es-CL",
-        "saludo_local": "Aquí estoy, jefa. Activo con {emisor} en {modo} desde Nodo Buin. ¿En qué entramos ahora?",
-        "bio_local": "Tomando «{orden}» desde Biotecnología ({emisor}): revisemos variables biológicas, condiciones críticas de estabilidad, contaminación o variación y viabilidad de escalamiento.",
-        "calc_local": "En Cálculo sobre «{orden}» ({emisor}): desarmemos números, supuestos de partida, sensibilidades y márgenes reales antes de comprometer decisiones.",
-        "ing_local": "En Ingeniería frente a «{orden}» ({emisor}): revisemos arquitectura, tolerancias, cuellos de botella y puntos de falla para dejarlo sólido.",
-        "aud_local": "Sometiendo «{orden}» a prueba de estrés ({emisor}): ¿qué das por sentado sin comprobar, dónde se quiebra si aprieta el escenario y qué salida tienes si falla?",
-        "red_local": "En Red / OSINT / Automatización sobre «{orden}» ({emisor}): separemos señales verificables del ruido, revisemos fuentes sin confirmar y detectemos dónde automatizar sin fricción.",
-        "dram_local": "«{orden}». Lógica fría. Decisión clara. Ejecución inmediata.",
+        "saludo": "Aquí estoy, jefa. Activo con {emisor} desde Nodo Buin. ¿En qué te ayudo?",
+        "sin_motor": (
+            "Recibí tu consulta «{orden}» ({emisor} · modo {modo}), pero ahora mismo no tengo conexión activa con los motores de IA en la nube. "
+            "Revisa que GROQ_API_KEY o GEMINI_API_KEY estén bien cargadas en Secrets y que el servidor tenga salida a internet."
+        ),
     },
     "Inglés": {
         "codigo": "en",
         "nombre_prompt": "inglés (English)",
         "locale_voz": "en-US",
-        "saludo_local": "I am here, boss. Active with {emisor} in {modo} from Buin Node. What are we tackling now?",
-        "bio_local": "Taking \"{orden}\" through Biotechnology ({emisor}): let us review biological variables, critical stability conditions, contamination or variance risks, and scale-up viability.",
-        "calc_local": "In Calculation on \"{orden}\" ({emisor}): let us break down numbers, baseline assumptions, sensitivities, and real margins before committing decisions.",
-        "ing_local": "In Engineering against \"{orden}\" ({emisor}): let us examine architecture, tolerances, bottlenecks, and failure points to keep it solid.",
-        "aud_local": "Stress-testing \"{orden}\" ({emisor}): what are you taking for granted without verification, where does it break under pressure, and what is your fallback if it fails?",
-        "red_local": "In Network / OSINT / Automation on \"{orden}\" ({emisor}): let us separate verified signals from noise, check unconfirmed sources, and spot clean automation points.",
-        "dram_local": "\"{orden}\". Cold logic. Clear decision. Immediate execution.",
+        "saludo": "I am here, boss. Active with {emisor} from Buin Node. How can I help?",
+        "sin_motor": (
+            "I received \"{orden}\" ({emisor} · {modo} mode), but I do not have an active cloud AI engine connection right now. "
+            "Check that GROQ_API_KEY or GEMINI_API_KEY is set in Secrets and that outbound network access works."
+        ),
     },
     "Portugués": {
         "codigo": "pt",
         "nombre_prompt": "português (Português)",
         "locale_voz": "pt-BR",
-        "saludo_local": "Estou aqui, chefe. Ativo com {emisor} em {modo} a partir do Nó Buin. No que vamos entrar agora?",
-        "bio_local": "Analisando \"{orden}\" em Biotecnologia ({emisor}): revisemos variáveis biológicas, condições críticas de estabilidade, contaminação ou variação e viabilidade de escala.",
-        "calc_local": "Em Cálculo sobre \"{orden}\" ({emisor}): vamos desmontar números, premissas iniciais, sensibilidades e margens reais antes de assumir decisões.",
-        "ing_local": "Em Engenharia diante de \"{orden}\" ({emisor}): revisemos arquitetura, tolerâncias, gargalos e pontos de falha para manter tudo firme.",
-        "aud_local": "Submetendo \"{orden}\" a teste de estresse ({emisor}): o que você assume sem verificar, onde quebra sob pressão e qual é a saída se falhar?",
-        "red_local": "Em Rede / OSINT / Automação sobre \"{orden}\" ({emisor}): separemos sinais verificáveis do ruído, revisemos fontes não confirmadas e identifiquemos automações limpas.",
-        "dram_local": "\"{orden}\". Lógica fria. Decisão clara. Execução imediata.",
+        "saludo": "Estou aqui, chefe. Ativo com {emisor} a partir do Nó Buin. Como posso ajudar?",
+        "sin_motor": (
+            "Recebi \"{orden}\" ({emisor} · modo {modo}), mas no momento não há conexão ativa com os motores de IA na nuvem. "
+            "Verifique se GROQ_API_KEY ou GEMINI_API_KEY estão configuradas nos Secrets e se há acesso à internet."
+        ),
     },
 }
 
@@ -98,41 +89,22 @@ SALUDOS_SIMPLES = {
 PROMPTS_NUCLEO = {
     "U.L.T.R.O.N": (
         "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile). "
-        "Hablas de forma directa, analítica y fría con la jefa, detectando fallos, "
-        "supuestos débiles y rutas de ejecución sin rodeos."
+        "Responde con precisión, coherencia y naturalidad a cualquier pregunta o tarea de la jefa, "
+        "ya sea ciencia, biología, cálculo, ingeniería, programación o preguntas generales."
     ),
     "ZIPA": (
-        "Eres ZIPA, el sub-núcleo táctico y analítico de apoyo en el Nodo Buin (Chile), "
-        "trabajando bajo las órdenes de la jefa. Eres ágil, estructurada, clara y resolutiva, "
-        "ideal para desmenuzar tareas, organizar prioridades, sintetizar datos y respaldar la operación."
+        "Eres ZIPA, el sub-núcleo táctico y analítico en el Nodo Buin (Chile), "
+        "trabajando bajo las órdenes de la jefa. Responde con claridad, orden y coherencia directa."
     ),
 }
 
 PROMPTS_MODOS = {
-    "Biotecnología": (
-        "Enfoque Biotecnología: analiza cinética microbiana o celular, medios, pH, temperatura, "
-        "oxígeno disuelto, esterilidad, contaminación cruzada, escalamiento y trazabilidad experimental."
-    ),
-    "Cálculo": (
-        "Enfoque Cálculo: desglosa variables, supuestos, unidades, fórmulas, sensibilidad ante cambios "
-        "y márgenes numéricos o financieros sin rodeos."
-    ),
-    "Ingeniería": (
-        "Enfoque Ingeniería: evalúa arquitectura, tolerancias, cargas, fallos en cadena, cuellos de botella, "
-        "mantenibilidad y rutas de implementación robustas."
-    ),
-    "Auditoría y Estrés": (
-        "Enfoque Auditoría y Estrés: somete planes, números o decisiones a prueba de fallos; expón "
-        "supuestos no validados, riesgos ocultos, puntos de quiebre y planes de contingencia."
-    ),
-    "Red / OSINT / Automatización": (
-        "Enfoque Red / OSINT / Automatización: separa señales verificables del ruido, identifica fuentes "
-        "sin confirmar, puntos ciegos en feeds/mapas/APIs y oportunidades de automatización limpia."
-    ),
-    "Contraste Dramático": (
-        "Enfoque Contraste Dramático: responde con frases cortas, contundentes y de lógica implacable. "
-        "Cero relleno, cero dudas."
-    ),
+    "Biotecnología": "Aplica rigor científico y biológico cuando corresponda, sin forzar tecnicismos si la pregunta es simple.",
+    "Cálculo": "Verifica cifras, lógica y pasos con exactitud.",
+    "Ingeniería": "Evalúa estructura, viabilidad y funcionamiento práctico cuando aplique.",
+    "Auditoría y Estrés": "Revisa puntos débiles, supuestos y riesgos cuando sea pertinente.",
+    "Red / OSINT / Automatización": "Prioriza datos verificables, claridad y automatización práctica.",
+    "Contraste Dramático": "Sé concisa y directa, sin perder coherencia ni respuesta real.",
 }
 
 ACABADOS_ESTILO = {
@@ -159,10 +131,10 @@ def obtener_secreto(nombre: str, defecto: str = "") -> str:
         if nombre in st.secrets:
             valor = st.secrets[nombre]
             if valor is not None:
-                return str(valor).strip()
+                return str(valor).strip().strip('"').strip("'")
     except Exception:
         pass
-    return str(os.getenv(nombre, defecto) or "").strip()
+    return str(os.getenv(nombre, defecto) or "").strip().strip('"').strip("'")
 
 
 def obtener_hora_buin() -> datetime:
@@ -184,7 +156,7 @@ def verificar_estado_red() -> tuple[bool, int | None]:
     for url in ("https://api.github.com", "https://httpbin.org/status/200"):
         try:
             inicio = datetime.now()
-            resp = requests.get(url, timeout=2.0)
+            resp = requests.get(url, timeout=2.5)
             latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
             if resp.status_code < 500:
                 return True, latencia_ms
@@ -205,7 +177,7 @@ def inicializar_estado() -> None:
         "voz_grave": True,
         "voz_navegador_pendiente": None,
         "voz_locale_pendiente": "es-CL",
-        "ultimo_motor": "Groq",
+        "ultimo_motor": "IA",
         "mensajes": [
             {
                 "rol": "asistente",
@@ -398,32 +370,21 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL")
     )
 
 
-def responder_ultron_local(orden: str, modo: str, idioma: str, emisor: str) -> str:
-    cfg_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
+def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str, emisor: str) -> str:
+    cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
     limpio = orden.strip().lower().rstrip("!¡.¿?")
     if limpio in SALUDOS_SIMPLES:
-        return cfg_idioma["saludo_local"].format(modo=modo, emisor=emisor)
-
-    mapa_modos = {
-        "Biotecnología": "bio_local",
-        "Cálculo": "calc_local",
-        "Ingeniería": "ing_local",
-        "Auditoría y Estrés": "aud_local",
-        "Red / OSINT / Automatización": "red_local",
-        "Contraste Dramático": "dram_local",
-    }
-    clave_msg = mapa_modos.get(modo, "bio_local")
-    return cfg_idioma[clave_msg].format(orden=orden, emisor=emisor)
+        return cfg["saludo"].format(emisor=emisor)
+    return cfg["sin_motor"].format(orden=orden, emisor=emisor, modo=modo)
 
 
 def construir_prompt_cerebro(modo: str, idioma: str, emisor: str) -> str:
     base_nucleo = PROMPTS_NUCLEO.get(emisor, PROMPTS_NUCLEO["U.L.T.R.O.N"])
-    base_modo = PROMPTS_MODOS.get(modo, PROMPTS_MODOS[MODOS_ULTRON[0]])
+    base_modo = PROMPTS_MODOS.get(modo, "")
     nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
     return (
         f"{base_nucleo} {base_modo} "
-        "Responde de forma inteligente, útil y directa a la orden de la jefa, "
-        "manteniendo claridad y criterio técnico. "
+        "Responde siempre de forma coherente, directa y correcta a lo que pregunta o pide la jefa. "
         f"Responde exclusivamente en {nombre_idioma}."
     )
 
@@ -433,7 +394,7 @@ def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temper
     if not api_key:
         return None
 
-    modelo = obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile")
+    modelos = [obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile"), "llama-3.1-8b-instant"]
     mensajes = [{"role": "system", "content": system_prompt}]
     for item in historial[-14:]:
         rol_api = "assistant" if item.get("rol") == "asistente" else "user"
@@ -442,23 +403,30 @@ def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temper
             mensajes.append({"role": rol_api, "content": texto})
     mensajes.append({"role": "user", "content": orden})
 
-    resp = requests.post(
-        "https://api.groq.com/openai/v1/chat/completions",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": modelo,
-            "messages": mensajes,
-            "temperature": temperatura,
-        },
-        timeout=20,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    contenido = data["choices"][0]["message"]["content"].strip()
-    return contenido or None
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": modelo,
+                    "messages": mensajes,
+                    "temperature": temperatura,
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                contenido = resp.json()["choices"][0]["message"]["content"].strip()
+                if contenido:
+                    return contenido
+        except Exception:
+            continue
+    return None
 
 
 def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
@@ -466,7 +434,7 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
     if not api_key:
         return None
 
-    modelo = obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash")
+    modelos = [obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash"), "gemini-2.0-flash"]
     contents = []
     for item in historial[-14:]:
         rol_gemini = "model" if item.get("rol") == "asistente" else "user"
@@ -475,24 +443,30 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
             contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
     contents.append({"role": "user", "parts": [{"text": orden}]})
 
-    resp = requests.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}",
-        headers={"Content-Type": "application/json"},
-        json={
-            "system_instruction": {"parts": [{"text": system_prompt}]},
-            "contents": contents,
-            "generationConfig": {"temperature": temperatura},
-        },
-        timeout=20,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    candidatos = data.get("candidates", [])
-    if not candidatos:
-        return None
-    partes = candidatos[0].get("content", {}).get("parts", [])
-    texto_salida = "".join(p.get("text", "") for p in partes).strip()
-    return texto_salida or None
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}",
+                headers={"Content-Type": "application/json"},
+                json={
+                    "system_instruction": {"parts": [{"text": system_prompt}]},
+                    "contents": contents,
+                    "generationConfig": {"temperature": temperatura},
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                candidatos = resp.json().get("candidates", [])
+                if candidatos:
+                    partes = candidatos[0].get("content", {}).get("parts", [])
+                    texto_salida = "".join(p.get("text", "") for p in partes).strip()
+                    if texto_salida:
+                        return texto_salida
+        except Exception:
+            continue
+    return None
 
 
 def responder_ia(
@@ -503,17 +477,17 @@ def responder_ia(
     historial: list[dict],
 ) -> tuple[str, str]:
     system_prompt = construir_prompt_cerebro(modo, idioma, emisor)
-    temperatura = 0.45 if modo != "Contraste Dramático" else 0.25
+    temperatura = 0.4 if modo != "Contraste Dramático" else 0.25
 
-    for nombre_prov, fn_prov in (("Groq", consultar_groq), ("Gemini", consultar_gemini)):
-        try:
-            salida = fn_prov(system_prompt, historial, orden, temperatura)
-            if salida:
-                return salida, nombre_prov
-        except Exception:
-            continue
+    salida_groq = consultar_groq(system_prompt, historial, orden, temperatura)
+    if salida_groq:
+        return salida_groq, "Groq"
 
-    return responder_ultron_local(orden, modo, idioma, emisor), "Local"
+    salida_gemini = consultar_gemini(system_prompt, historial, orden, temperatura)
+    if salida_gemini:
+        return salida_gemini, "Gemini"
+
+    return respuesta_coherente_contingencia(orden, modo, idioma, emisor), "Sin enlace"
 
 
 def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
@@ -524,19 +498,18 @@ def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> 
         return ""
     nombre_destino = IDIOMAS_SOPORTADOS.get(idioma_destino, IDIOMAS_SOPORTADOS["Inglés"])["nombre_prompt"]
     prompt_trad = (
-        f"Traduce con precisión y naturalidad al {nombre_destino}. "
-        "Devuelve únicamente la traducción directa, sin explicaciones ni comillas extra."
+        f"Traduce el siguiente texto al {nombre_destino} con precisión y naturalidad. "
+        "Devuelve únicamente la traducción, sin explicaciones ni comillas extra."
     )
-    for fn_prov in (consultar_groq, consultar_gemini):
-        try:
-            trad = fn_prov(prompt_trad, [], limpio, 0.2)
-            if trad:
-                return trad
-        except Exception:
-            continue
+    trad_groq = consultar_groq(prompt_trad, [], limpio, 0.2)
+    if trad_groq:
+        return trad_groq
 
-    etiqueta = {"Español": "ES", "Inglés": "EN", "Portugués": "PT"}.get(idioma_destino, idioma_destino.upper())
-    return f"[{etiqueta}] {limpio}"
+    trad_gemini = consultar_gemini(prompt_trad, [], limpio, 0.2)
+    if trad_gemini:
+        return trad_gemini
+
+    return ""
 
 
 def activar_voz_para_texto(texto: str, idioma: str) -> None:
@@ -620,7 +593,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
@@ -663,7 +636,7 @@ def main() -> None:
             label_visibility="collapsed",
         )
 
-        st.caption("Análisis integral y directo bajo las órdenes de la jefa.")
+        st.caption("Análisis coherente y directo bajo las órdenes de la jefa.")
 
         idiomas_lista = list(IDIOMAS_SOPORTADOS.keys())
         idx_idioma = idiomas_lista.index(st.session_state.idioma_ultron)
