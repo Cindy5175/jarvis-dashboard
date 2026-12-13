@@ -889,13 +889,12 @@ def main() -> None:
                     activar_voz_para_texto(nueva_resp, st.session_state.idioma_ultron)
                     st.rerun()
 
-    orden = st.chat_input("Ordena a U.L.T.R.O.N o ZIPA, jefa...")
+orden = st.chat_input("Ordena a U.L.T.R.O.N o ZIPA, jefa...")
     if orden:
-        trad_usuario = (
-            traducir_texto(orden, st.session_state.idioma_traduccion)
-            if st.session_state.traductor_activo
-            else ""
-        )
+        trad_usuario = ""
+        if st.session_state.traductor_activo:
+            trad_usuario = traducir_texto(orden, st.session_state.idioma_traduccion)
+
         st.session_state.mensajes.append(
             {
                 "rol": "usuario",
@@ -904,19 +903,17 @@ def main() -> None:
             }
         )
 
-     msg_cmd, es_presentacion = procesar_comando_rapido(orden)
+        msg_cmd, es_presentacion = procesar_comando_rapido(orden)
         if msg_cmd is not None:
             emisor_cmd = st.session_state.nucleo_activo
             st.session_state.ultimo_motor = "Sistema"
-            trad_cmd = (
-                traducir_texto(
+            trad_cmd = ""
+            if st.session_state.traductor_activo:
+                trad_cmd = traducir_texto(
                     msg_cmd,
                     st.session_state.idioma_traduccion,
                     st.session_state.idioma_ultron,
                 )
-                if st.session_state.traductor_activo
-                else ""
-            )
             agregado_cmd = registrar_mensaje_asistente(
                 emisor=emisor_cmd,
                 motor="Sistema",
@@ -928,3 +925,41 @@ def main() -> None:
             if es_presentacion and agregado_cmd:
                 activar_voz_para_texto(msg_cmd, "Español")
             st.rerun()
+
+        orden_limpia = re.sub(
+            r"^/(zipa|ultron)\s*",
+            "",
+            orden.strip(),
+            flags=re.IGNORECASE,
+        ).strip() or orden.strip()
+        emisor_actual = st.session_state.nucleo_activo
+
+        respuesta, motor_usado = responder_ia(
+            orden_limpia,
+            st.session_state.modo_ultron,
+            st.session_state.idioma_ultron,
+            emisor_actual,
+            st.session_state.mensajes,
+        )
+        st.session_state.ultimo_motor = motor_usado
+        trad_respuesta = ""
+        if st.session_state.traductor_activo:
+            trad_respuesta = traducir_texto(
+                respuesta,
+                st.session_state.idioma_traduccion,
+                st.session_state.idioma_ultron,
+            )
+        registrar_mensaje_asistente(
+            emisor=emisor_actual,
+            motor=motor_usado,
+            texto=respuesta,
+            traduccion=trad_respuesta,
+            consulta_origen=orden_limpia,
+            evitar_duplicado_consecutivo=False,
+        )
+        activar_voz_para_texto(respuesta, st.session_state.idioma_ultron)
+        st.rerun()
+
+
+if __name__ == "__main__":
+    main()
