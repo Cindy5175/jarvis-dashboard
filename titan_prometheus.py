@@ -291,18 +291,71 @@ def aplicar_estetica(estilo: dict) -> None:
 
 def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     ahora = obtener_hora_buin()
-    fecha_cabecera = ahora.strftime("%d-%m-%Y · %H:%M:%S")
-    trad_tag = f"TRAD: {st.session_state.idioma_traduccion.upper()}" if st.session_state.traductor_activo else "TRAD: OFF"
-    st.markdown(
+    fecha_inicial = ahora.strftime("%d-%m-%Y · %H:%M:%S")
+    trad_tag = (
+        f"TRAD: {st.session_state.idioma_traduccion.upper()}"
+        if st.session_state.traductor_activo
+        else "TRAD: OFF"
+    )
+    voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
+    idioma_tag = st.session_state.idioma_ultron.upper()
+
+    components.html(
         f"""
-        <div class="ultron-header">
-            <p class="ultron-title">U.L.T.R.O.N IA</p>
-            <p class="ultron-meta">
-                BUIN · {fecha_cabecera} · ESTADO: {estado_enlace} · IDIOMA: {st.session_state.idioma_ultron.upper()} · {trad_tag} · VOZ: {"ACTIVA" if st.session_state.voz_grave else "SILENCIO"}
-            </p>
+        <div id="ultron-hdr" style="
+            border: 1px solid {estilo["borde"]};
+            background: {estilo["fondo_banner"]};
+            border-radius: 10px;
+            padding: 16px 20px;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            box-sizing: border-box;
+        ">
+            <div style="
+                font-size: 1.5rem;
+                font-weight: 800;
+                letter-spacing: 0.08em;
+                text-align: center;
+                color: #ecfdf5;
+                margin: 0 0 6px 0;
+            ">U.L.T.R.O.N IA</div>
+            <div id="ultron-reloj-meta" style="
+                font-size: 0.8rem;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-align: center;
+                color: {estilo["texto_acento"]};
+                margin: 0;
+            ">BUIN · {fecha_inicial} · ESTADO: {estado_enlace} · IDIOMA: {idioma_tag} · {trad_tag} · VOZ: {voz_tag}</div>
         </div>
+        <script>
+        (function() {{
+            const el = document.getElementById("ultron-reloj-meta");
+            if (!el) return;
+            const fmt = new Intl.DateTimeFormat("es-CL", {{
+                timeZone: "America/Santiago",
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: false
+            }});
+            function tick() {{
+                try {{
+                    const parts = fmt.formatToParts(new Date());
+                    const map = {{}};
+                    for (const p of parts) map[p.type] = p.value;
+                    const fechaHora = `${{map.day}}-${{map.month}}-${{map.year}} · ${{map.hour}}:${{map.minute}}:${{map.second}}`;
+                    el.textContent = `BUIN · ${{fechaHora}} · ESTADO: {estado_enlace} · IDIOMA: {idioma_tag} · {trad_tag} · VOZ: {voz_tag}`;
+                }} catch (e) {{}}
+            }}
+            tick();
+            setInterval(tick, 1000);
+        }})();
+        </script>
         """,
-        unsafe_allow_html=True,
+        height=92,
     )
 
 
@@ -543,7 +596,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
