@@ -735,12 +735,6 @@ def main() -> None:
             index=idx_idioma,
         )
 
-     st.session_state.idioma_ultron = st.selectbox(
-            "Idioma de respuesta",
-            options=idiomas_lista,
-            index=idx_idioma,
-        )
-
         st.session_state.traductor_activo = st.checkbox(
             "Traductor simultáneo",
             value=st.session_state.traductor_activo,
@@ -759,4 +753,25 @@ def main() -> None:
             "Acabado metálico",
             options=acabados,
             index=idx_acabado,
-        ) 
+        )
+
+        with st.expander("📡 Telemetría · Nodo Buin", expanded=False):
+            st.write(f"**Ubicación:** {nombre_nodo}")
+            st.write(f"**Latitud:** `{lat}`")
+            st.write(f"**Longitud:** `{lon}`")
+            st.write(f"**Motor:** `{st.session_state.ultimo_motor}`")
+            if online:
+                detalle_lat = f" ({latencia_ms} ms)" if latencia_ms is not None else ""
+                st.success(f"Sistema ONLINE{detalle_lat}")
+            else:
+                st.error("Sistema OFFLINE")
+
+        with st.expander("🎯 Misiones y pendientes", expanded=False):
+            mision_txt = st.text_input(
+                "Nueva misión",
+                key="input_mision_ultron",
+                label_visibility="collapsed",
+                placeholder="Añadir misión o pendiente...",
+            )
+            if st.button("Agregar misión", use_container_width=True):
+                if mision_
