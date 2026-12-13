@@ -632,4 +632,19 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
     _, col_centro, _ = st.columns([1, 1.2, 1])
     with col_centro:
         st.markdown("#### CONTROL DE ACCESO · NODO BUIN")
-        with st.form("form_acceso_ultron", clear
+        with st.form("form_acceso_ultron", clear_on_submit=False):
+            clave_ingresada = st.text_input(
+                "Clave de acceso",
+                type="password",
+                placeholder="Ingresa la clave del núcleo...",
+            )
+            enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
+
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        if enviar:
+            if clave_ingresada == clave_esperada:
+                st.session_state.acceso_ok = True
+                st.session_state.voz_navegador_pendiente = None
+                st.rerun()
+            else:
+                st.error("Clave incorrecta.")
