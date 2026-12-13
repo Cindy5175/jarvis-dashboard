@@ -116,7 +116,10 @@ def obtener_secreto(nombre: str, defecto: str = "") -> str:
 
 
 def obtener_hora_buin() -> datetime:
-    return datetime.now(TZ_BUIN)
+    try:
+        return datetime.now(TZ_BUIN)
+    except Exception:
+        return datetime.now()
 
 
 def obtener_coordenadas_nodo() -> tuple[str, str, str]:
@@ -126,27 +129,23 @@ def obtener_coordenadas_nodo() -> tuple[str, str, str]:
     return lat, lon, nombre
 
 
-@st.cache_data(ttl=20, show_spinner=False)
+@st.cache_data(ttl=30, show_spinner=False)
 def verificar_estado_red() -> tuple[bool, int | None]:
-    try:
-        inicio = datetime.now()
-        resp = requests.head("https://1.1.1.1", timeout=3)
-        latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
-        return resp.status_code < 500, latencia_ms
-    except Exception:
+    for url in ("https://api.groq.com/openai/v1/models", "https://api.github.com"):
         try:
             inicio = datetime.now()
-            resp = requests.get("https://api.github.com", timeout=4)
+            resp = requests.get(url, timeout=2.5)
             latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
-            return resp.status_code < 500, latencia_ms
+            if resp.status_code < 500:
+                return True, latencia_ms
         except Exception:
-            return False, None
+            continue
+    return False, None
 
 
 def inicializar_estado() -> None:
     defaults = {
         "acceso_ok": False,
-        "presentacion_inicial_hecha": False,
         "acabado": "Verde Metálico",
         "nucleo_activo": "U.L.T.R.O.N",
         "modo_ultron": MODOS_ULTRON[0],
@@ -202,327 +201,4 @@ def aplicar_estetica(estilo: dict) -> None:
                 letter-spacing: 0.08em;
                 text-align: center;
                 color: #ecfdf5;
-                margin: 0 0 8px 0;
-            }}
-            .ultron-meta {{
-                font-size: 0.82rem;
-                font-weight: 600;
-                letter-spacing: 0.04em;
-                text-align: center;
-                color: {estilo["texto_acento"]};
-                margin: 0;
-            }}
-            .login-sub {{
-                font-size: 0.9rem;
-                font-weight: 700;
-                letter-spacing: 0.06em;
-                text-align: center;
-                color: {estilo["texto_acento"]};
-                margin: 0 0 10px 0;
-            }}
-            .msg-emisor {{
-                font-size: 0.85rem;
-                font-weight: 700;
-                letter-spacing: 0.06em;
-                color: {estilo["texto_acento"]};
-                margin: 0 0 4px 0;
-            }}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-@st.fragment(run_every=1)
-def render_cabecera_en_vivo(estilo: dict) -> None:
-    ahora = obtener_hora_buin()
-    fecha_cabecera = ahora.strftime("%d-%m-%Y · %H:%M:%S")
-    online, _ = verificar_estado_red()
-    estado_enlace = "ONLINE" if online else "OFFLINE"
-    st.markdown(
-        f"""
-        <div class="ultron-header">
-            <p class="ultron-title">U.L.T.R.O.N IA</p>
-            <p class="ultron-meta">
-                BUIN · {fecha_cabecera} · ESTADO: {estado_enlace} · {estilo["tag"]} · VOZ: {"ACTIVA" if st.session_state.voz_grave else "SILENCIO"}
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def preparar_texto_voz(texto: str) -> str:
-    limpio = re.sub(r"\[[^\]]*\]", " ", texto or "")
-    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("«", "").replace("»", "")
-    limpio = re.sub(r"\s+", " ", limpio).strip()
-    return limpio[:900]
-
-
-def reproducir_voz_navegador(texto: str, voz_grave: bool) -> None:
-    limpio = (
-        preparar_texto_voz(texto)
-        .replace("\\", "\\\\")
-        .replace("'", "\\'")
-        .replace("\n", " ")
-    )
-    if not limpio:
-        return
-    pitch = "0.68" if voz_grave else "1.0"
-    rate = "0.94" if voz_grave else "1.02"
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            if (!('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance('{limpio}');
-            utter.lang = 'es-CL';
-            utter.pitch = {pitch};
-            utter.rate = {rate};
-            const voices = window.speechSynthesis.getVoices();
-            const esVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('es'));
-            if (esVoice) utter.voice = esVoice;
-            window.speechSynthesis.speak(utter);
-        }})();
-        </script>
-        """,
-        height=1,
-    )
-
-
-def responder_ultron_local(orden: str, modo: str) -> str:
-    limpio = orden.strip().lower().rstrip("!¡.¿?")
-    if limpio in SALUDOS_SIMPLES:
-        return (
-            f"Aquí estoy, jefa. Activo en {modo} desde Nodo Buin. "
-            "¿En qué entramos ahora?"
-        )
-
-    if modo == "Biotecnología":
-        return (
-            f"Tomando «{orden}» desde Biotecnología: revisemos variables biológicas, "
-            "condiciones críticas de estabilidad, contaminación o variación y viabilidad de escalamiento."
-        )
-    if modo == "Cálculo":
-        return (
-            f"En Cálculo sobre «{orden}»: desarmemos números, supuestos de partida, "
-            "sensibilidades y márgenes reales antes de comprometer decisiones."
-        )
-    if modo == "Ingeniería":
-        return (
-            f"En Ingeniería frente a «{orden}»: revisemos arquitectura, tolerancias, "
-            "cuellos de botella y puntos de falla para dejarlo sólido."
-        )
-    if modo == "Auditoría y Estrés":
-        return (
-            f"Sometiendo «{orden}» a prueba de estrés: ¿qué das por sentado sin comprobar, "
-            "dónde se quiebra si aprieta el escenario y qué salida tienes si falla?"
-        )
-    if modo == "Red / OSINT / Automatización":
-        return (
-            f"En Red / OSINT / Automatización sobre «{orden}»: separemos señales verificables del ruido, "
-            "revisemos fuentes sin confirmar y detectemos dónde automatizar sin fricción."
-        )
-    return f"«{orden}». Lógica fría. Decisión clara. Ejecución inmediata."
-
-
-def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
-    api_key = obtener_secreto("GROQ_API_KEY")
-    if not api_key:
-        return None
-
-    modelo = obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile")
-    mensajes = [{"role": "system", "content": system_prompt}]
-    for item in historial[-8:]:
-        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
-        mensajes.append({"role": rol_api, "content": item.get("texto", "")})
-    mensajes.append({"role": "user", "content": orden})
-
-    resp = requests.post(
-        "https://api.groq.com/openai/v1/chat/completions",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": modelo,
-            "messages": mensajes,
-            "temperature": temperatura,
-        },
-        timeout=25,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    contenido = data["choices"][0]["message"]["content"].strip()
-    return contenido or None
-
-
-def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
-    api_key = obtener_secreto("GEMINI_API_KEY")
-    if not api_key:
-        return None
-
-    modelo = obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash")
-    contents = []
-    for item in historial[-8:]:
-        rol_gemini = "model" if item.get("rol") == "asistente" else "user"
-        texto = item.get("texto", "").strip()
-        if texto:
-            contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
-    contents.append({"role": "user", "parts": [{"text": orden}]})
-
-    resp = requests.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}",
-        headers={"Content-Type": "application/json"},
-        json={
-            "system_instruction": {"parts": [{"text": system_prompt}]},
-            "contents": contents,
-            "generationConfig": {"temperature": temperatura},
-        },
-        timeout=25,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    candidatos = data.get("candidates", [])
-    if not candidatos:
-        return None
-    partes = candidatos[0].get("content", {}).get("parts", [])
-    texto_salida = "".join(p.get("text", "") for p in partes).strip()
-    return texto_salida or None
-
-
-def responder_ultron(orden: str, modo: str, historial: list[dict]) -> str:
-    system_prompt = PROMPTS_MODOS.get(modo, PROMPTS_MODOS[MODOS_ULTRON[0]])
-    temperatura = 0.45 if modo != "Contraste Dramático" else 0.25
-    errores = []
-
-    for nombre_prov, fn_prov in (("Groq", consultar_groq), ("Gemini", consultar_gemini)):
-        try:
-            salida = fn_prov(system_prompt, historial, orden, temperatura)
-            if salida:
-                return salida
-        except Exception as exc:
-            errores.append(f"{nombre_prov}: {exc}")
-
-    if errores:
-        st.toast("Respaldo local activo (" + " | ".join(errores) + ")")
-    else:
-        st.toast("Configura GROQ_API_KEY o GEMINI_API_KEY en Secrets para usar modelo en la nube.")
-
-    return responder_ultron_local(orden, modo)
-
-
-def sintetizar_voz_elevenlabs(texto: str, voz_grave: bool) -> bytes | None:
-    api_key = obtener_secreto("ELEVEN_API_KEY")
-    voice_id = obtener_secreto("ELEVEN_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
-    limpio = preparar_texto_voz(texto)
-    if not api_key or not limpio:
-        return None
-
-    try:
-        resp = requests.post(
-            f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
-            headers={
-                "xi-api-key": api_key,
-                "Content-Type": "application/json",
-                "Accept": "audio/mpeg",
-            },
-            json={
-                "text": limpio,
-                "model_id": obtener_secreto("ELEVEN_MODEL_ID", "eleven_multilingual_v2"),
-                "voice_settings": {
-                    "stability": 0.62 if voz_grave else 0.45,
-                    "similarity_boost": 0.82,
-                    "style": 0.15 if voz_grave else 0.0,
-                },
-            },
-            timeout=25,
-        )
-        resp.raise_for_status()
-        return resp.content
-    except Exception as exc:
-        st.toast(f"Error de síntesis de voz: {exc}")
-        return None
-
-
-def activar_voz_para_texto(texto: str) -> None:
-    if not st.session_state.voz_grave:
-        st.session_state.ultimo_audio = None
-        st.session_state.voz_navegador_pendiente = None
-        return
-
-    audio = sintetizar_voz_elevenlabs(texto, st.session_state.voz_grave)
-    if audio:
-        st.session_state.ultimo_audio = audio
-        st.session_state.voz_navegador_pendiente = None
-    else:
-        st.session_state.ultimo_audio = None
-        st.session_state.voz_navegador_pendiente = texto
-
-
-def render_pantalla_acceso(estilo: dict) -> None:
-    render_cabecera_en_vivo(estilo)
-    _, col_centro, _ = st.columns([1, 1.2, 1])
-    with col_centro:
-        st.markdown('<p class="login-sub">CONTROL DE ACCESO · NODO BUIN</p>', unsafe_allow_html=True)
-        with st.form("form_acceso_ultron", clear_on_submit=False):
-            clave_ingresada = st.text_input(
-                "Clave de acceso",
-                type="password",
-                placeholder="Ingresa la clave del núcleo...",
-            )
-            enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
-
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
-        if enviar:
-            if clave_ingresada == clave_esperada:
-                st.session_state.acceso_ok = True
-                st.session_state.presentacion_inicial_hecha = False
-                st.rerun()
-            else:
-                st.error("Clave incorrecta. Acceso denegado.")
-
-
-def main() -> None:
-    inicializar_estado()
-    estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
-    aplicar_estetica(estilo)
-
-    if not st.session_state.acceso_ok:
-        render_pantalla_acceso(estilo)
-        return
-
-    if not st.session_state.presentacion_inicial_hecha:
-        st.session_state.presentacion_inicial_hecha = True
-        if not st.session_state.mensajes:
-            st.session_state.mensajes.append(
-                {
-                    "rol": "asistente",
-                    "emisor": "U.L.T.R.O.N",
-                    "texto": PROTOCOLO_GENERAL_ULTRON,
-                }
-            )
-        activar_voz_para_texto(PROTOCOLO_GENERAL_ULTRON)
-
-    lat, lon, nombre_nodo = obtener_coordenadas_nodo()
-    online, latencia_ms = verificar_estado_red()
-    motores_nube = [
-        nombre
-        for nombre, clave in (("Groq", "GROQ_API_KEY"), ("Gemini", "GEMINI_API_KEY"))
-        if obtener_secreto(clave)
-    ]
-
-    with st.sidebar:
-        st.markdown('<p class="modos-titulo">MODOS OPERATIVOS</p>', unsafe_allow_html=True)
-        idx_modo = MODOS_ULTRON.index(st.session_state.modo_ultron)
-        st.session_state.modo_ultron = st.radio(
-            "MODOS OPERATIVOS",
-            options=MODOS_ULTRON,
-            index=idx_modo,
-            label_visibility="collapsed",
-        )
-
-        st.caption("Análisis integral, frío y sin concesiones bajo las órdenes de la jefa.")
-
-        acabados = list(ACABADOS_ESTILO.keys())
+                margin: 0
