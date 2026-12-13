@@ -172,6 +172,21 @@ def aplicar_estetica(estilo: dict) -> None:
                 color: {estilo["texto_acento"]};
                 margin: 0;
             }}
+            .login-card {{
+                border: 1px solid {estilo["borde"]};
+                background: rgba(7, 25, 22, 0.92);
+                border-radius: 12px;
+                padding: 24px 26px;
+                margin-top: 12px;
+            }}
+            .login-sub {{
+                font-size: 0.9rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-align: center;
+                color: {estilo["texto_acento"]};
+                margin: 0 0 8px 0;
+            }}
             .msg-emisor {{
                 font-size: 0.85rem;
                 font-weight: 700;
@@ -242,7 +257,7 @@ def responder_ultron(orden: str, modo: str, historial: list[dict]) -> str:
 
     for item in historial[-8:]:
         rol_api = "assistant" if item.get("rol") == "asistente" else "user"
-        mensajes_api.append({"role": rol_api, "content": item.get("texto", "")})
+        mensajes_api.append({"role": "rol_api", "content": item.get("texto", "")} if False else {"role": rol_api, "content": item.get("texto", "")})
 
     mensajes_api.append({"role": "user", "content": orden})
 
@@ -303,22 +318,24 @@ def sintetizar_voz_elevenlabs(texto: str, voz_grave: bool) -> bytes | None:
 
 def render_pantalla_acceso(estilo: dict) -> None:
     render_cabecera_en_vivo(estilo)
-    _, col_centro, _ = st.columns([1, 1.4, 1])
+    _, col_centro, _ = st.columns([1, 1.2, 1])
     with col_centro:
-        st.subheader("Autenticación de Núcleo")
-        st.caption("Ingresa la clave de acceso para operar U.L.T.R.O.N desde Nodo Buin.")
-        clave_ingresada = st.text_input(
-            "Clave de acceso",
-            type="password",
-            placeholder="Introduce la clave...",
-        )
+        st.markdown('<p class="login-sub">CONTROL DE ACCESO · NODO BUIN</p>', unsafe_allow_html=True)
+        with st.form("form_acceso_ultron", clear_on_submit=False):
+            clave_ingresada = st.text_input(
+                "Clave de acceso",
+                type="password",
+                placeholder="Ingresa la clave del núcleo...",
+            )
+            enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
+
         clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
-        if st.button("Desbloquear consola", use_container_width=True):
+        if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
                 st.rerun()
             else:
-                st.error("Clave inválida. Acceso denegado.")
+                st.error("Clave incorrecta. Acceso denegado.")
 
 
 def main() -> None:
