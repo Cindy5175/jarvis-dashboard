@@ -800,3 +800,91 @@ def main() -> None:
 
         if st.button("Bloquear acceso", use_container_width=True):
             st.session_state.acceso_ok = False
+            st.session_state.voz_navegador_pendiente = None
+            st.rerun()
+
+    render_cabecera(estilo, estado_enlace)
+
+    if st.session_state.get("voz_navegador_pendiente"):
+        texto_pendiente = st.session_state.voz_navegador_pendiente
+        locale_pendiente = st.session_state.get("voz_locale_pendiente", "es-CL")
+        st.session_state.voz_navegador_pendiente = None
+        reproducir_voz_navegador(texto_pendiente, st.session_state.voz_grave, locale_pendiente)
+
+    for msg in st.session_state.mensajes:
+        avatar_icono = "⚡" if msg["rol"] == "asistente" else "👑"
+        with st.chat_message(msg["rol"], avatar=avatar_icono):
+            if msg["rol"] == "asistente":
+                emisor = msg.get("emisor", "U.L.T.R.O.N")
+                motor = msg.get("motor", "IA")
+                st.markdown(f'<p class="msg-emisor">{emisor} · [{motor}]</p>', unsafe_allow_html=True)
+            st.write(msg["texto"])
+            if msg.get("traduccion"):
+                st.markdown(f'<div class="msg-trad">{msg["traduccion"]}</div>', unsafe_allow_html=True)
+
+    orden = st.chat_input("Ordena a U.L.T.R.O.N o ZIPA, jefa...")
+    if orden:
+        trad_usuario = (
+            traducir_texto(orden, st.session_state.idioma_traduccion)
+            if st.session_state.traductor_activo
+            else ""
+        )
+        st.session_state.mensajes.append(
+            {
+                "rol": "usuario",
+                "texto": orden,
+                "traduccion": trad_usuario,
+            }
+        )
+
+        msg_cmd = procesar_comando_rapido(orden)
+        if msg_cmd is not None:
+            emisor_cmd = st.session_state.nucleo_activo
+            st.session_state.ultimo_motor = "Sistema"
+            trad_cmd = (
+                traducir_texto(msg_cmd, st.session_state.idioma_traduccion, st.session_state.idioma_ultron)
+                if st.session_state.traductor_activo
+                else ""
+            )
+            st.session_state.mensajes.append(
+                {
+                    "rol": "asistente",
+                    "emisor": emisor_cmd,
+                    "motor": "Sistema",
+                    "texto": msg_cmd,
+                    "traduccion": trad_cmd,
+                }
+            )
+            st.rerun()
+
+        orden_limpia = re.sub(r"^/(zipa|ultron)\s*", "", orden.strip(), flags=re.IGNORECASE).strip() or orden.strip()
+        emisor_actual = st.session_state.nucleo_activo
+
+        respuesta, motor_usado = responder_ia(
+            orden_limpia,
+            st.session_state.modo_ultron,
+            st.session_state.idioma_ultron,
+            emisor_actual,
+            st.session_state.mensajes,
+        )
+        st.session_state.ultimo_motor = motor_usado
+        trad_respuesta = (
+            traducir_texto(respuesta, st.session_state.idioma_traduccion, st.session_state.idioma_ultron)
+            if st.session_state.traductor_activo
+            else ""
+        )
+        st.session_state.mensajes.append(
+            {
+                "rol": "asistente",
+                "emisor": emisor_actual,
+                "motor": motor_usado,
+                "texto": respuesta,
+                "traduccion": trad_respuesta,
+            }
+        )
+        activar_voz_para_texto(respuesta, st.session_state.idioma_ultron)
+        st.rerun()
+
+
+if __name__ == "__main__":
+    main()
