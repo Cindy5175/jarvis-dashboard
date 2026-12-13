@@ -69,6 +69,8 @@ MODOS_ULTRON = [
     "Contraste Dramático",
 ]
 
+PERFILES_VOZ = ["Auto masculina", "Cualquiera del idioma"]
+
 SALUDOS_SIMPLES = {
     "hola",
     "buenas",
@@ -179,6 +181,7 @@ def inicializar_estado() -> None:
         "traductor_activo": False,
         "idioma_traduccion": "Inglés",
         "voz_grave": True,
+        "perfil_voz": "Auto masculina",
         "voz_navegador_pendiente": None,
         "voz_locale_pendiente": "es-CL",
         "ultimo_motor": "IA",
@@ -189,6 +192,7 @@ def inicializar_estado() -> None:
                 "motor": "Sistema",
                 "texto": PROTOCOLO_GENERAL_ULTRON,
                 "traduccion": "",
+                "consulta_origen": "",
             }
         ],
         "notas": [],
@@ -206,6 +210,8 @@ def inicializar_estado() -> None:
         st.session_state.idioma_ultron = "Español"
     if st.session_state.idioma_traduccion not in IDIOMAS_SOPORTADOS:
         st.session_state.idioma_traduccion = "Inglés"
+    if st.session_state.perfil_voz not in PERFILES_VOZ:
+        st.session_state.perfil_voz = "Auto masculina"
 
 
 def aplicar_colores_acabado(estilo: dict) -> None:
@@ -262,7 +268,12 @@ def preparar_texto_voz(texto: str) -> str:
     return limpio[:900]
 
 
-def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL") -> None:
+def reproducir_voz_navegador(
+    texto: str,
+    voz_grave: bool,
+    locale: str = "es-CL",
+    perfil_voz: str = "Auto masculina",
+) -> None:
     limpio = (
         preparar_texto_voz(texto)
         .replace("\\", "\\\\")
@@ -275,14 +286,20 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL")
     prefijo_lang = (locale or "es-CL").split("-")[0].lower()
     pitch = "0.68" if voz_grave else "1.05"
     rate = "0.94" if voz_grave else "1.04"
+    buscar_masculina = "true" if perfil_voz == "Auto masculina" else "false"
     js = (
         "<script>(function(){try{if(!('speechSynthesis' in window))return;"
         "window.speechSynthesis.cancel();"
         f"const u=new SpeechSynthesisUtterance(\"{limpio}\");"
         f"u.lang=\"{locale}\";u.pitch={pitch};u.rate={rate};"
-        "const v=window.speechSynthesis.getVoices();"
-        f"const m=v.find(x=>x.lang&&x.lang.toLowerCase().startsWith(\"{prefijo_lang}\"));"
-        "if(m)u.voice=m;window.speechSynthesis.speak(u);}catch(e){}})();</script>"
+        "function pickVoice(){const v=window.speechSynthesis.getVoices()||[];"
+        f"const porLang=v.filter(x=>x.lang&&x.lang.toLowerCase().startsWith(\"{prefijo_lang}\"));"
+        "const pool=porLang.length?porLang:v;"
+        f"if({buscar_masculina}){{const m=pool.find(x=>/(male|jorge|diego|carlos|enrique|pablo|mateo|alex|daniel|raul|jordi)/i.test(x.name||''));if(m)return m;}}"
+        "return pool[0]||null;}"
+        "function speakNow(){const chosen=pickVoice();if(chosen)u.voice=chosen;window.speechSynthesis.speak(u);}"
+        "if((window.speechSynthesis.getVoices()||[]).length>0){speakNow();}else{window.speechSynthesis.onvoiceschanged=speakNow;setTimeout(speakNow,250);}"
+        "}catch(e){}})();</script>"
     )
     components.html(js, height=1)
 
@@ -753,12 +770,20 @@ def main() -> None:
                     "motor": "Sistema",
                     "texto": texto_pres,
                     "traduccion": trad_pres,
+                    "consulta_origen": "",
                 }
             )
             activar_voz_para_texto(texto_pres, "Español")
             st.rerun()
 
         st.session_state.voz_grave = st.checkbox("Voz masculina grave", value=st.session_state.voz_grave)
+        if st.session_state.voz_grave:
+            idx_perfil = PERFILES_VOZ.index(st.session_state.perfil_voz)
+            st.session_state.perfil_voz = st.selectbox(
+                "Selección de voz",
+                options=PERFILES_VOZ,
+                index=idx_perfil,
+            )
 
         col_voz, col_limpiar = st.columns(2)
         with col_voz:
@@ -787,9 +812,19 @@ def main() -> None:
         texto_pendiente = st.session_state.voz_navegador_pendiente
         locale_pendiente = st.session_state.get("voz_locale_pendiente", "es-CL")
         st.session_state.voz_navegador_pendiente = None
-        reproducir_voz_navegador(texto_pendiente, st.session_state.voz_grave, locale_pendiente)
+        reproducir_voz_navegador(
+            texto_pendiente,
+            st.session_state.voz_grave,
+            locale_pendiente,
+            st.session_state.perfil_voz,
+        )
 
-    for msg in st.session_state.mensajes:
+    ultimo_idx_asistente = max(
+        (i for i, m in enumerate(st.session_state.mensajes) if m.get("rol") == "asistente"),
+        default=-1,
+    )
+
+    for idx_msg, msg in enumerate(st.session_state.mensajes):
         avatar_icono = "⚡" if msg["rol"] == "asistente" else "👑"
         with st.chat_message(msg["rol"], avatar=avatar_icono):
             if msg["rol"] == "asistente":
@@ -799,6 +834,37 @@ def main() -> None:
             st.write(msg["texto"])
             if msg.get("traduccion"):
                 st.info(msg["traduccion"])
+            if (
+                msg["rol"] == "asistente"
+                and idx_msg == ultimo_idx_asistente
+                and msg.get("consulta_origen")
+            ):
+                if st.button("↻ Reintentar motor", key=f"retry_last_{idx_msg}"):
+                    consulta_prev = msg["consulta_origen"]
+                    emisor_prev = msg.get("emisor", st.session_state.nucleo_activo)
+                    nueva_resp, nuevo_motor = responder_ia(
+                        consulta_prev,
+                        st.session_state.modo_ultron,
+                        st.session_state.idioma_ultron,
+                        emisor_prev,
+                        st.session_state.mensajes[:idx_msg],
+                    )
+                    st.session_state.ultimo_motor = nuevo_motor
+                    nueva_trad = (
+                        traducir_texto(nueva_resp, st.session_state.idioma_traduccion, st.session_state.idioma_ultron)
+                        if st.session_state.traductor_activo
+                        else ""
+                    )
+                    st.session_state.mensajes[idx_msg] = {
+                        "rol": "asistente",
+                        "emisor": emisor_prev,
+                        "motor": nuevo_motor,
+                        "texto": nueva_resp,
+                        "traduccion": nueva_trad,
+                        "consulta_origen": consulta_prev,
+                    }
+                    activar_voz_para_texto(nueva_resp, st.session_state.idioma_ultron)
+                    st.rerun()
 
     orden = st.chat_input("Ordena a U.L.T.R.O.N o ZIPA, jefa...")
     if orden:
@@ -831,6 +897,7 @@ def main() -> None:
                     "motor": "Sistema",
                     "texto": msg_cmd,
                     "traduccion": trad_cmd,
+                    "consulta_origen": "",
                 }
             )
             st.rerun()
@@ -858,6 +925,7 @@ def main() -> None:
                 "motor": motor_usado,
                 "texto": respuesta,
                 "traduccion": trad_respuesta,
+                "consulta_origen": orden_limpia,
             }
         )
         activar_voz_para_texto(respuesta, st.session_state.idioma_ultron)
