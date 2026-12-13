@@ -104,7 +104,7 @@ PROMPTS_MODOS = {
     "Cálculo": "Verifica cifras, lógica y pasos con exactitud.",
     "Ingeniería": "Evalúa estructura, viabilidad y funcionamiento práctico cuando aplique.",
     "Auditoría y Estrés": "Revisa puntos débiles, supuestos y riesgos cuando sea pertinente.",
-    "Red / OSINT / Automatización": "Prioriza datos verificables, claridad y automatización prática.",
+    "Red / OSINT / Automatización": "Prioriza datos verificables, claridad y automatización práctica.",
     "Contraste Dramático": "Sé concisa y directa, sin perder coherencia ni respuesta real.",
 }
 
@@ -652,3 +652,88 @@ def procesar_comando_rapido(orden: str) -> str | None:
             for nombre in IDIOMAS_SOPORTADOS:
                 if nombre.lower() == arg.lower():
                     objetivo = nombre
+                    break
+        if objetivo:
+            st.session_state.idioma_ultron = objetivo
+            return f"Idioma cambiado a {objetivo}."
+        return "Uso: /idioma es | /idioma en | /idioma pt"
+
+    if cmd == "/modo":
+        if arg:
+            for m in MODOS_ULTRON:
+                if arg.lower() in m.lower():
+                    st.session_state.modo_ultron = m
+                    return f"Modo cambiado a {m}."
+        return "Modos: " + ", ".join(MODOS_ULTRON)
+
+    return "Comandos: /zipa, /ultron, /modo, /idioma, /silencio, /voz, /limpiar"
+
+
+def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
+    render_cabecera(estilo, estado_enlace)
+    _, col_centro, _ = st.columns([1, 1.2, 1])
+    with col_centro:
+        st.markdown('<p class="login-sub">CONTROL DE ACCESO · NODO BUIN</p>', unsafe_allow_html=True)
+        with st.form("form_acceso_ultron", clear_on_submit=False):
+            clave_ingresada = st.text_input(
+                "Clave de acceso",
+                type="password",
+                placeholder="Ingresa la clave del núcleo...",
+            )
+            enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
+
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        if enviar:
+            if clave_ingresada == clave_esperada:
+                st.session_state.acceso_ok = True
+                st.session_state.voz_locale_pendiente = IDIOMAS_SOPORTADOS[st.session_state.idioma_ultron]["locale_voz"]
+                st.session_state.voz_navegador_pendiente = PROTOCOLO_GENERAL_ULTRON
+                st.rerun()
+            else:
+                st.error("Clave incorrecta.")
+
+
+def main() -> None:
+    inicializar_estado()
+    estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
+    aplicar_estetica(estilo)
+
+    online, latencia_ms = verificar_estado_red()
+    estado_enlace = "ONLINE" if online else "OFFLINE"
+
+    if not st.session_state.acceso_ok:
+        render_pantalla_acceso(estilo, estado_enlace)
+        return
+
+    lat, lon, nombre_nodo = obtener_coordenadas_nodo()
+
+    with st.sidebar:
+        st.markdown('<p class="modos-titulo">NÚCLEO Y MODOS</p>', unsafe_allow_html=True)
+        idx_nucleo = NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo)
+        st.session_state.nucleo_activo = st.radio(
+            "Núcleo activo",
+            options=NUCLEOS_DISPONIBLES,
+            index=idx_nucleo,
+            horizontal=True,
+        )
+
+        idx_modo = MODOS_ULTRON.index(st.session_state.modo_ultron)
+        st.session_state.modo_ultron = st.radio(
+            "MODOS OPERATIVOS",
+            options=MODOS_ULTRON,
+            index=idx_modo,
+            label_visibility="collapsed",
+        )
+
+        st.caption("Análisis coherente y directo bajo las órdenes de la jefa.")
+
+        idiomas_lista = list(IDIOMAS_SOPORTADOS.keys())
+        idx_idioma = idiomas_lista.index(st.session_state.idioma_ultron)
+        st.session_state.idioma_ultron = st.selectbox(
+            "Idioma de respuesta",
+            options=idiomas_lista,
+            index=idx_idioma,
+        )
+
+        st.session_state.traductor_activo = st.checkbox(
+            "Traductor simultáneo
