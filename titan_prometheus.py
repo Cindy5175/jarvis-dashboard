@@ -649,7 +649,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
             else:
                 st.error("Clave incorrecta.")
 
-def main() -> None:
+
     st.write("DEBUG: main() arrancó bien")
 def main() -> None:
     inicializar_estado()
