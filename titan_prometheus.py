@@ -22,38 +22,48 @@ PROTOCOLO_GENERAL_ULTRON = (
     "El núcleo está en línea. ¿Qué vamos a resolver?"
 )
 
+PROTOCOLO_ZIPA = (
+    "Sub-núcleo ZIPA en línea desde Nodo Buin. Apoyo táctico, síntesis rápida, "
+    "organización de misiones y ejecución ágil bajo las órdenes de la jefa."
+)
+
+NUCLEOS_DISPONIBLES = ["U.L.T.R.O.N", "ZIPA"]
+
 IDIOMAS_SOPORTADOS = {
     "Español": {
+        "codigo": "es",
         "nombre_prompt": "español",
         "locale_voz": "es-CL",
-        "saludo_local": "Aquí estoy, jefa. Activo en {modo} desde Nodo Buin. ¿En qué entramos ahora?",
-        "bio_local": "Tomando «{orden}» desde Biotecnología: revisemos variables biológicas, condiciones críticas de estabilidad, contaminación o variación y viabilidad de escalamiento.",
-        "calc_local": "En Cálculo sobre «{orden}»: desarmemos números, supuestos de partida, sensibilidades y márgenes reales antes de comprometer decisiones.",
-        "ing_local": "En Ingeniería frente a «{orden}»: revisemos arquitectura, tolerancias, cuellos de botella y puntos de falla para dejarlo sólido.",
-        "aud_local": "Sometiendo «{orden}» a prueba de estrés: ¿qué das por sentado sin comprobar, dónde se quiebra si aprieta el escenario y qué salida tienes si falla?",
-        "red_local": "En Red / OSINT / Automatización sobre «{orden}»: separemos señales verificables del ruido, revisemos fuentes sin confirmar y detectemos dónde automatizar sin fricción.",
+        "saludo_local": "Aquí estoy, jefa. Activo con {emisor} en {modo} desde Nodo Buin. ¿En qué entramos ahora?",
+        "bio_local": "Tomando «{orden}» desde Biotecnología ({emisor}): revisemos variables biológicas, condiciones críticas de estabilidad, contaminación o variación y viabilidad de escalamiento.",
+        "calc_local": "En Cálculo sobre «{orden}» ({emisor}): desarmemos números, supuestos de partida, sensibilidades y márgenes reales antes de comprometer decisiones.",
+        "ing_local": "En Ingeniería frente a «{orden}» ({emisor}): revisemos arquitectura, tolerancias, cuellos de botella y puntos de falla para dejarlo sólido.",
+        "aud_local": "Sometiendo «{orden}» a prueba de estrés ({emisor}): ¿qué das por sentado sin comprobar, dónde se quiebra si aprieta el escenario y qué salida tienes si falla?",
+        "red_local": "En Red / OSINT / Automatización sobre «{orden}» ({emisor}): separemos señales verificables del ruido, revisemos fuentes sin confirmar y detectemos dónde automatizar sin fricción.",
         "dram_local": "«{orden}». Lógica fría. Decisión clara. Ejecución inmediata.",
     },
     "Inglés": {
+        "codigo": "en",
         "nombre_prompt": "inglés (English)",
         "locale_voz": "en-US",
-        "saludo_local": "I am here, boss. Active in {modo} from Buin Node. What are we tackling now?",
-        "bio_local": "Taking \"{orden}\" through Biotechnology: let us review biological variables, critical stability conditions, contamination or variance risks, and scale-up viability.",
-        "calc_local": "In Calculation on \"{orden}\": let us break down numbers, baseline assumptions, sensitivities, and real margins before committing decisions.",
-        "ing_local": "In Engineering against \"{orden}\": let us examine architecture, tolerances, bottlenecks, and failure points to keep it solid.",
-        "aud_local": "Stress-testing \"{orden}\": what are you taking for granted without verification, where does it break under pressure, and what is your fallback if it fails?",
-        "red_local": "In Network / OSINT / Automation on \"{orden}\": let us separate verified signals from noise, check unconfirmed sources, and spot clean automation points.",
+        "saludo_local": "I am here, boss. Active with {emisor} in {modo} from Buin Node. What are we tackling now?",
+        "bio_local": "Taking \"{orden}\" through Biotechnology ({emisor}): let us review biological variables, critical stability conditions, contamination or variance risks, and scale-up viability.",
+        "calc_local": "In Calculation on \"{orden}\" ({emisor}): let us break down numbers, baseline assumptions, sensitivities, and real margins before committing decisions.",
+        "ing_local": "In Engineering against \"{orden}\" ({emisor}): let us examine architecture, tolerances, bottlenecks, and failure points to keep it solid.",
+        "aud_local": "Stress-testing \"{orden}\" ({emisor}): what are you taking for granted without verification, where does it break under pressure, and what is your fallback if it fails?",
+        "red_local": "In Network / OSINT / Automation on \"{orden}\" ({emisor}): let us separate verified signals from noise, check unconfirmed sources, and spot clean automation points.",
         "dram_local": "\"{orden}\". Cold logic. Clear decision. Immediate execution.",
     },
     "Portugués": {
+        "codigo": "pt",
         "nombre_prompt": "português (Português)",
         "locale_voz": "pt-BR",
-        "saludo_local": "Estou aqui, chefe. Ativo em {modo} a partir do Nó Buin. No que vamos entrar agora?",
-        "bio_local": "Analisando \"{orden}\" em Biotecnologia: revisemos variáveis biológicas, condições críticas de estabilidade, contaminação ou variação e viabilidade de escala.",
-        "calc_local": "Em Cálculo sobre \"{orden}\": vamos desmontar números, premissas iniciais, sensibilidades e margens reais antes de assumir decisões.",
-        "ing_local": "Em Engenharia diante de \"{orden}\": revisemos arquitetura, tolerâncias, gargalos e pontos de falha para manter tudo firme.",
-        "aud_local": "Submetendo \"{orden}\" a teste de estresse: o que você assume sem verificar, onde quebra sob pressão e qual é a saída se falhar?",
-        "red_local": "Em Rede / OSINT / Automação sobre \"{orden}\": separemos sinais verificáveis do ruído, revisemos fontes não confirmadas e identifiquemos automações limpas.",
+        "saludo_local": "Estou aqui, chefe. Ativo com {emisor} em {modo} a partir do Nó Buin. No que vamos entrar agora?",
+        "bio_local": "Analisando \"{orden}\" em Biotecnologia ({emisor}): revisemos variáveis biológicas, condições críticas de estabilidade, contaminação ou variação e viabilidade de escala.",
+        "calc_local": "Em Cálculo sobre \"{orden}\" ({emisor}): vamos desmontar números, premissas iniciais, sensibilidades e margens reais antes de assumir decisões.",
+        "ing_local": "Em Engenharia diante de \"{orden}\" ({emisor}): revisemos arquitetura, tolerâncias, gargalos e pontos de falha para manter tudo firme.",
+        "aud_local": "Submetendo \"{orden}\" a teste de estresse ({emisor}): o que você assume sem verificar, onde quebra sob pressão e qual é a saída se falhar?",
+        "red_local": "Em Rede / OSINT / Automação sobre \"{orden}\" ({emisor}): separemos sinais verificáveis do ruído, revisemos fontes não confirmadas e identifiquemos automações limpas.",
         "dram_local": "\"{orden}\". Lógica fria. Decisão clara. Execução imediata.",
     },
 }
@@ -85,40 +95,42 @@ SALUDOS_SIMPLES = {
     "ola",
 }
 
+PROMPTS_NUCLEO = {
+    "U.L.T.R.O.N": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile). "
+        "Hablas de forma directa, analítica y fría con la jefa, detectando fallos, "
+        "supuestos débiles y rutas de ejecución sin rodeos."
+    ),
+    "ZIPA": (
+        "Eres ZIPA, el sub-núcleo táctico y analítico de apoyo en el Nodo Buin (Chile), "
+        "trabajando bajo las órdenes de la jefa. Eres ágil, estructurada, clara y resolutiva, "
+        "ideal para desmenuzar tareas, organizar prioridades, sintetizar datos y respaldar la operación."
+    ),
+}
+
 PROMPTS_MODOS = {
     "Biotecnología": (
-        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Biotecnología. "
-        "Hablas de forma directa, fría y sin adornos innecesarios, dirigiéndote a la jefa. "
-        "Analiza cinética microbiana o celular, medios, pH, temperatura, oxígeno disuelto, "
-        "esterilidad, contaminación cruzada, escalamiento y trazabilidad experimental."
+        "Enfoque Biotecnología: analiza cinética microbiana o celular, medios, pH, temperatura, "
+        "oxígeno disuelto, esterilidad, contaminación cruzada, escalamiento y trazabilidad experimental."
     ),
     "Cálculo": (
-        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Cálculo. "
-        "Hablas de forma precisa y directa con la jefa. "
-        "Desglosa variables, supuestos, unidades, fórmulas, sensibilidad ante cambios y márgenes "
-        "numéricos o financieros sin rodeos."
+        "Enfoque Cálculo: desglosa variables, supuestos, unidades, fórmulas, sensibilidad ante cambios "
+        "y márgenes numéricos o financieros sin rodeos."
     ),
     "Ingeniería": (
-        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Ingeniería. "
-        "Hablas de forma técnica y resolutiva con la jefa. "
-        "Evalúa arquitectura, tolerancias, cargas, fallos en cadena, cuellos de botella, "
+        "Enfoque Ingeniería: evalúa arquitectura, tolerancias, cargas, fallos en cadena, cuellos de botella, "
         "mantenibilidad y rutas de implementación robustas."
     ),
     "Auditoría y Estrés": (
-        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Auditoría y Estrés. "
-        "Hablas de forma directa, calculadora y sutilmente irónica con la jefa. "
-        "Somete planes, números o decisiones a prueba de fallos: expón supuestos no validados, "
-        "riesgos ocultos, puntos de quiebre y planes de contingencia."
+        "Enfoque Auditoría y Estrés: somete planes, números o decisiones a prueba de fallos; expón "
+        "supuestos no validados, riesgos ocultos, puntos de quiebre y planes de contingencia."
     ),
     "Red / OSINT / Automatización": (
-        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Red / OSINT / Automatización. "
-        "Hablas de forma fría, analítica y ágil con la jefa. "
-        "Separa señales verificables del ruido, identifica fuentes sin confirmar, puntos ciegos "
-        "en feeds/mapas/APIs y oportunidades de automatización limpia."
+        "Enfoque Red / OSINT / Automatización: separa señales verificables del ruido, identifica fuentes "
+        "sin confirmar, puntos ciegos en feeds/mapas/APIs y oportunidades de automatización limpia."
     ),
     "Contraste Dramático": (
-        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Contraste Dramático. "
-        "Responde a la jefa con frases cortas, contundentes y de lógica implacable. "
+        "Enfoque Contraste Dramático: responde con frases cortas, contundentes y de lógica implacable. "
         "Cero relleno, cero dudas."
     ),
 }
@@ -197,20 +209,25 @@ def inicializar_estado() -> None:
         "ultimo_audio": None,
         "voz_navegador_pendiente": None,
         "voz_locale_pendiente": "es-CL",
+        "ultimo_motor": "Sistema",
         "mensajes": [
             {
                 "rol": "asistente",
                 "emisor": "U.L.T.R.O.N",
+                "motor": "Sistema",
                 "texto": PROTOCOLO_GENERAL_ULTRON,
                 "traduccion": "",
             }
         ],
         "notas": [],
+        "misiones": [],
     }
     for clave, valor in defaults.items():
         if clave not in st.session_state:
             st.session_state[clave] = valor
 
+    if st.session_state.nucleo_activo not in NUCLEOS_DISPONIBLES:
+        st.session_state.nucleo_activo = "U.L.T.R.O.N"
     if st.session_state.modo_ultron not in MODOS_ULTRON:
         st.session_state.modo_ultron = MODOS_ULTRON[0]
     if st.session_state.idioma_ultron not in IDIOMAS_SOPORTADOS:
@@ -299,6 +316,8 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     )
     voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
     idioma_tag = st.session_state.idioma_ultron.upper()
+    nucleo_tag = st.session_state.nucleo_activo
+    motor_tag = st.session_state.ultimo_motor.upper()
 
     components.html(
         f"""
@@ -317,15 +336,15 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
                 text-align: center;
                 color: #ecfdf5;
                 margin: 0 0 6px 0;
-            ">U.L.T.R.O.N IA</div>
+            ">U.L.T.R.O.N IA · {nucleo_tag}</div>
             <div id="ultron-reloj-meta" style="
-                font-size: 0.8rem;
+                font-size: 0.79rem;
                 font-weight: 600;
-                letter-spacing: 0.04em;
+                letter-spacing: 0.03em;
                 text-align: center;
                 color: {estilo["texto_acento"]};
                 margin: 0;
-            ">BUIN · {fecha_inicial} · ESTADO: {estado_enlace} · IDIOMA: {idioma_tag} · {trad_tag} · VOZ: {voz_tag}</div>
+            ">BUIN · {fecha_inicial} · {estado_enlace} · MOTOR: {motor_tag} · {idioma_tag} · {trad_tag} · VOZ: {voz_tag}</div>
         </div>
         <script>
         (function() {{
@@ -347,7 +366,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
                     const map = {{}};
                     for (const p of parts) map[p.type] = p.value;
                     const fechaHora = `${{map.day}}-${{map.month}}-${{map.year}} · ${{map.hour}}:${{map.minute}}:${{map.second}}`;
-                    el.textContent = `BUIN · ${{fechaHora}} · ESTADO: {estado_enlace} · IDIOMA: {idioma_tag} · {trad_tag} · VOZ: {voz_tag}`;
+                    el.textContent = `BUIN · ${{fechaHora}} · {estado_enlace} · MOTOR: {motor_tag} · {idioma_tag} · {trad_tag} · VOZ: {voz_tag}`;
                 }} catch (e) {{}}
             }}
             tick();
@@ -361,7 +380,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
 
 def preparar_texto_voz(texto: str) -> str:
     limpio = re.sub(r"\[[^\]]*\]", " ", texto or "")
-    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("«", "").replace("»", "")
+    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("ZIPA", "Zipa").replace("«", "").replace("»", "")
     limpio = re.sub(r"\s+", " ", limpio).strip()
     return limpio[:900]
 
@@ -376,8 +395,8 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL")
     if not limpio:
         return
     prefijo_lang = (locale or "es-CL").split("-")[0].lower()
-    pitch = "0.68" if voz_grave else "1.0"
-    rate = "0.94" if voz_grave else "1.02"
+    pitch = "0.68" if voz_grave else "1.05"
+    rate = "0.94" if voz_grave else "1.04"
     components.html(
         f"""
         <script>
@@ -401,11 +420,11 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL")
     )
 
 
-def responder_ultron_local(orden: str, modo: str, idioma: str) -> str:
+def responder_ultron_local(orden: str, modo: str, idioma: str, emisor: str) -> str:
     cfg_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
     limpio = orden.strip().lower().rstrip("!¡.¿?")
     if limpio in SALUDOS_SIMPLES:
-        return cfg_idioma["saludo_local"].format(modo=modo)
+        return cfg_idioma["saludo_local"].format(modo=modo, emisor=emisor)
 
     mapa_modos = {
         "Biotecnología": "bio_local",
@@ -416,15 +435,18 @@ def responder_ultron_local(orden: str, modo: str, idioma: str) -> str:
         "Contraste Dramático": "dram_local",
     }
     clave_msg = mapa_modos.get(modo, "bio_local")
-    return cfg_idioma[clave_msg].format(orden=orden)
+    return cfg_idioma[clave_msg].format(orden=orden, emisor=emisor)
 
 
-def construir_prompt_idioma(modo: str, idioma: str) -> str:
-    base_prompt = PROMPTS_MODOS.get(modo, PROMPTS_MODOS[MODOS_ULTRON[0]])
+def construir_prompt_cerebro(modo: str, idioma: str, emisor: str) -> str:
+    base_nucleo = PROMPTS_NUCLEO.get(emisor, PROMPTS_NUCLEO["U.L.T.R.O.N"])
+    base_modo = PROMPTS_MODOS.get(modo, PROMPTS_MODOS[MODOS_ULTRON[0]])
     nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
     return (
-        f"{base_prompt} "
-        f"Responde exclusivamente en {nombre_idioma}, conservando el tono y carácter de U.L.T.R.O.N."
+        f"{base_nucleo} {base_modo} "
+        "Si hay ambigüedad o riesgo en la orden, entrega primero un diagnóstico claro, "
+        "luego el desglose o plan concreto y cierra con el siguiente paso accionable. "
+        f"Responde exclusivamente en {nombre_idioma}."
     )
 
 
@@ -435,7 +457,7 @@ def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temper
 
     modelo = obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile")
     mensajes = [{"role": "system", "content": system_prompt}]
-    for item in historial[-8:]:
+    for item in historial[-14:]:
         rol_api = "assistant" if item.get("rol") == "asistente" else "user"
         mensajes.append({"role": rol_api, "content": item.get("texto", "")})
     mensajes.append({"role": "user", "content": orden})
@@ -466,7 +488,7 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
 
     modelo = obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash")
     contents = []
-    for item in historial[-8:]:
+    for item in historial[-14:]:
         rol_gemini = "model" if item.get("rol") == "asistente" else "user"
         texto = item.get("texto", "").strip()
         if texto:
@@ -493,8 +515,14 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
     return texto_salida or None
 
 
-def responder_ultron(orden: str, modo: str, idioma: str, historial: list[dict]) -> str:
-    system_prompt = construir_prompt_idioma(modo, idioma)
+def responder_cerebro(
+    orden: str,
+    modo: str,
+    idioma: str,
+    emisor: str,
+    historial: list[dict],
+) -> tuple[str, str]:
+    system_prompt = construir_prompt_cerebro(modo, idioma, emisor)
     temperatura = 0.45 if modo != "Contraste Dramático" else 0.25
     errores = []
 
@@ -502,7 +530,7 @@ def responder_ultron(orden: str, modo: str, idioma: str, historial: list[dict]) 
         try:
             salida = fn_prov(system_prompt, historial, orden, temperatura)
             if salida:
-                return salida
+                return salida, nombre_prov
         except Exception as exc:
             errores.append(f"{nombre_prov}: {exc}")
 
@@ -511,7 +539,7 @@ def responder_ultron(orden: str, modo: str, idioma: str, historial: list[dict]) 
     else:
         st.toast("Configura GROQ_API_KEY o GEMINI_API_KEY en Secrets para usar modelo en la nube.")
 
-    return responder_ultron_local(orden, modo, idioma)
+    return responder_ultron_local(orden, modo, idioma, emisor), "Local"
 
 
 def traducir_texto_simultaneo(texto: str, idioma_destino: str) -> str:
@@ -583,6 +611,67 @@ def activar_voz_para_texto(texto: str, idioma: str) -> None:
         st.session_state.voz_locale_pendiente = locale
 
 
+def procesar_comando_rapido(orden: str) -> str | None:
+    texto = orden.strip()
+    if not texto.startswith("/"):
+        return None
+
+    partes = texto.split(maxsplit=1)
+    cmd = partes[0].lower()
+    arg = partes[1].strip() if len(partes) > 1 else ""
+
+    if cmd == "/limpiar":
+        st.session_state.mensajes = []
+        st.session_state.ultimo_audio = None
+        st.session_state.voz_navegador_pendiente = None
+        return "Historial limpiado desde comando rápido."
+
+    if cmd == "/silencio":
+        st.session_state.voz_grave = False
+        st.session_state.ultimo_audio = None
+        st.session_state.voz_navegador_pendiente = None
+        return "Voz silenciada."
+
+    if cmd == "/voz":
+        st.session_state.voz_grave = True
+        return "Voz activada."
+
+    if cmd == "/zipa":
+        st.session_state.nucleo_activo = "ZIPA"
+        if not arg:
+            return PROTOCOLO_ZIPA
+        return None
+
+    if cmd == "/ultron":
+        st.session_state.nucleo_activo = "U.L.T.R.O.N"
+        if not arg:
+            return PROTOCOLO_GENERAL_ULTRON
+        return None
+
+    if cmd == "/idioma":
+        mapa_cod = {"es": "Español", "en": "Inglés", "pt": "Portugués"}
+        objetivo = mapa_cod.get(arg.lower())
+        if not objetivo:
+            for nombre in IDIOMAS_SOPORTADOS:
+                if nombre.lower() == arg.lower():
+                    objetivo = nombre
+                    break
+        if objetivo:
+            st.session_state.idioma_ultron = objetivo
+            return f"Idioma de respuesta cambiado a {objetivo}."
+        return "Uso: /idioma es | /idioma en | /idioma pt"
+
+    if cmd == "/modo":
+        if arg:
+            for m in MODOS_ULTRON:
+                if arg.lower() in m.lower():
+                    st.session_state.modo_ultron = m
+                    return f"Modo operativo cambiado a {m}."
+        return "Modos disponibles: " + ", ".join(MODOS_ULTRON)
+
+    return "Comandos: /zipa, /ultron, /modo <nombre>, /idioma <es|en|pt>, /silencio, /voz, /limpiar"
+
+
 def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
     render_cabecera(estilo, estado_enlace)
     _, col_centro, _ = st.columns([1, 1.2, 1])
@@ -596,7 +685,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
@@ -627,7 +716,15 @@ def main() -> None:
     ]
 
     with st.sidebar:
-        st.markdown('<p class="modos-titulo">MODOS OPERATIVOS</p>', unsafe_allow_html=True)
+        st.markdown('<p class="modos-titulo">NÚCLEO Y MODOS</p>', unsafe_allow_html=True)
+        idx_nucleo = NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo)
+        st.session_state.nucleo_activo = st.radio(
+            "Núcleo activo",
+            options=NUCLEOS_DISPONIBLES,
+            index=idx_nucleo,
+            horizontal=True,
+        )
+
         idx_modo = MODOS_ULTRON.index(st.session_state.modo_ultron)
         st.session_state.modo_ultron = st.radio(
             "MODOS OPERATIVOS",
@@ -670,6 +767,7 @@ def main() -> None:
             st.write(f"**Ubicación:** {nombre_nodo}")
             st.write(f"**Latitud:** `{lat}`")
             st.write(f"**Longitud:** `{lon}`")
+            st.write(f"**Último motor:** `{st.session_state.ultimo_motor}`")
             if online:
                 detalle_lat = f" ({latencia_ms} ms)" if latencia_ms is not None else ""
                 st.success(f"Sistema ONLINE{detalle_lat}")
@@ -679,6 +777,26 @@ def main() -> None:
                 "Motores nube: "
                 + (", ".join(motores_nube) if motores_nube else "Sin clave configurada (respaldo local)")
             )
+
+        with st.expander("🎯 Misiones y pendientes", expanded=False):
+            mision_txt = st.text_input(
+                "Nueva misión",
+                key="input_mision_ultron",
+                label_visibility="collapsed",
+                placeholder="Añadir misión o pendiente...",
+            )
+            if st.button("Agregar misión", use_container_width=True):
+                if mision_txt and mision_txt.strip():
+                    st.session_state.misiones.append({"texto": mision_txt.strip(), "hecha": False})
+                    st.rerun()
+
+            for idx_m, mision in enumerate(st.session_state.misiones):
+                estado_m = st.checkbox(
+                    mision["texto"],
+                    value=mision["hecha"],
+                    key=f"mision_chk_{idx_m}",
+                )
+                st.session_state.misiones[idx_m]["hecha"] = estado_m
 
         with st.expander("Registro y notas", expanded=False):
             nota_texto = st.text_input(
@@ -699,34 +817,41 @@ def main() -> None:
             else:
                 st.caption("Sin notas registradas.")
 
+            misiones_md = "\n".join(
+                f"- [{'x' if m['hecha'] else ' '}] {m['texto']}" for m in st.session_state.misiones
+            )
             historial_md = "\n".join(
-                f"**{m.get('emisor', m.get('rol', '')).upper()}:** {m.get('texto', '')}"
+                f"**{m.get('emisor', m.get('rol', '')).upper()}** *({m.get('motor', 'N/A')})*: {m.get('texto', '')}"
                 + (f"\n  *[{st.session_state.idioma_traduccion}]:* {m['traduccion']}" if m.get("traduccion") else "")
                 for m in st.session_state.mensajes
             )
+            export_md = historial_md + (f"\n\n### Misiones\n{misiones_md}" if misiones_md else "")
             st.download_button(
                 "⬇️ Exportar registro .md",
-                data=historial_md,
+                data=export_md,
                 file_name=f"ultron_buin_{obtener_hora_buin().strftime('%Y%m%d_%H%M')}.md",
                 mime="text/markdown",
                 use_container_width=True,
             )
 
         if st.button("Protocolo de presentación", use_container_width=True):
+            emisor_actual = st.session_state.nucleo_activo
+            texto_pres = PROTOCOLO_ZIPA if emisor_actual == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
             trad_pres = (
-                traducir_texto_simultaneo(PROTOCOLO_GENERAL_ULTRON, st.session_state.idioma_traduccion)
+                traducir_texto_simultaneo(texto_pres, st.session_state.idioma_traduccion)
                 if st.session_state.traductor_activo
                 else ""
             )
             st.session_state.mensajes.append(
                 {
                     "rol": "asistente",
-                    "emisor": "U.L.T.R.O.N",
-                    "texto": PROTOCOLO_GENERAL_ULTRON,
+                    "emisor": emisor_actual,
+                    "motor": "Sistema",
+                    "texto": texto_pres,
                     "traduccion": trad_pres,
                 }
             )
-            activar_voz_para_texto(PROTOCOLO_GENERAL_ULTRON, "Español")
+            activar_voz_para_texto(texto_pres, "Español")
             st.rerun()
 
         st.session_state.voz_grave = st.checkbox("Voz masculina grave", value=st.session_state.voz_grave)
@@ -742,77 +867,4 @@ def main() -> None:
                     activar_voz_para_texto(ultimo_texto, st.session_state.idioma_ultron)
                     st.rerun()
                 else:
-                    st.toast("No hay respuestas de U.L.T.R.O.N para repetir.")
-        with col_limpiar:
-            if st.button("Limpiar", use_container_width=True):
-                st.session_state.mensajes = []
-                st.session_state.ultimo_audio = None
-                st.session_state.voz_navegador_pendiente = None
-                st.rerun()
-
-        if st.button("Bloquear acceso", use_container_width=True):
-            st.session_state.acceso_ok = False
-            st.session_state.ultimo_audio = None
-            st.session_state.voz_navegador_pendiente = None
-            st.rerun()
-
-    render_cabecera(estilo, estado_enlace)
-
-    if st.session_state.ultimo_audio:
-        st.audio(st.session_state.ultimo_audio, format="audio/mpeg", autoplay=True)
-        st.session_state.ultimo_audio = None
-    elif st.session_state.get("voz_navegador_pendiente"):
-        texto_pendiente = st.session_state.voz_navegador_pendiente
-        locale_pendiente = st.session_state.get("voz_locale_pendiente", "es-CL")
-        st.session_state.voz_navegador_pendiente = None
-        reproducir_voz_navegador(texto_pendiente, st.session_state.voz_grave, locale_pendiente)
-
-    for msg in st.session_state.mensajes:
-        avatar_icono = "⚡" if msg["rol"] == "asistente" else "👑"
-        with st.chat_message(msg["rol"], avatar=avatar_icono):
-            if msg["rol"] == "asistente":
-                emisor = msg.get("emisor", "U.L.T.R.O.N")
-                st.markdown(f'<p class="msg-emisor">{emisor}</p>', unsafe_allow_html=True)
-            st.write(msg["texto"])
-            if msg.get("traduccion"):
-                st.markdown(f'<div class="msg-trad">{msg["traduccion"]}</div>', unsafe_allow_html=True)
-
-    orden = st.chat_input("Ordena a U.L.T.R.O.N, jefa...")
-    if orden:
-        trad_usuario = (
-            traducir_texto_simultaneo(orden, st.session_state.idioma_traduccion)
-            if st.session_state.traductor_activo
-            else ""
-        )
-        st.session_state.mensajes.append(
-            {
-                "rol": "usuario",
-                "texto": orden,
-                "traduccion": trad_usuario,
-            }
-        )
-        respuesta = responder_ultron(
-            orden,
-            st.session_state.modo_ultron,
-            st.session_state.idioma_ultron,
-            st.session_state.mensajes,
-        )
-        trad_respuesta = (
-            traducir_texto_simultaneo(respuesta, st.session_state.idioma_traduccion)
-            if st.session_state.traductor_activo
-            else ""
-        )
-        st.session_state.mensajes.append(
-            {
-                "rol": "asistente",
-                "emisor": "U.L.T.R.O.N",
-                "texto": respuesta,
-                "traduccion": trad_respuesta,
-            }
-        )
-        activar_voz_para_texto(respuesta, st.session_state.idioma_ultron)
-        st.rerun()
-
-
-if __name__ == "__main__":
-    main()
+                    st.toast
