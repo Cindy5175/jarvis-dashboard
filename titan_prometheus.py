@@ -140,19 +140,16 @@ ACABADOS_ESTILO = {
         "borde": "#10b981",
         "fondo_banner": "linear-gradient(90deg, rgba(16,185,129,0.16), rgba(6,78,59,0.28))",
         "texto_acento": "#34d399",
-        "tag": "VERDE METÁLICO",
     },
     "Rojo Metálico": {
         "borde": "#ef4444",
         "fondo_banner": "linear-gradient(90deg, rgba(239,68,68,0.16), rgba(127,29,29,0.28))",
         "texto_acento": "#f87171",
-        "tag": "ROJO METÁLICO",
     },
     "Titanio Oscuro": {
         "borde": "#64748b",
         "fondo_banner": "linear-gradient(90deg, rgba(100,116,139,0.18), rgba(15,23,42,0.35))",
         "texto_acento": "#94a3b8",
-        "tag": "TITANIO OSCURO",
     },
 }
 
@@ -184,10 +181,10 @@ def obtener_coordenadas_nodo() -> tuple[str, str, str]:
 
 @st.cache_data(ttl=30, show_spinner=False)
 def verificar_estado_red() -> tuple[bool, int | None]:
-    for url in ("https://api.groq.com/openai/v1/models", "https://api.github.com"):
+    for url in ("https://api.github.com", "https://httpbin.org/status/200"):
         try:
             inicio = datetime.now()
-            resp = requests.get(url, timeout=2.5)
+            resp = requests.get(url, timeout=2.0)
             latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
             if resp.status_code < 500:
                 return True, latencia_ms
@@ -206,16 +203,14 @@ def inicializar_estado() -> None:
         "traductor_activo": False,
         "idioma_traduccion": "Inglés",
         "voz_grave": True,
-        "ultimo_audio": None,
         "voz_navegador_pendiente": None,
         "voz_locale_pendiente": "es-CL",
-        "ultimo_motor": "Sistema",
-        "ultimo_error_motor": "",
+        "ultimo_motor": "Local",
         "mensajes": [
             {
                 "rol": "asistente",
                 "emisor": "U.L.T.R.O.N",
-                "motor": "Sistema",
+                "motor": "Local",
                 "texto": PROTOCOLO_GENERAL_ULTRON,
                 "traduccion": "",
             }
@@ -427,8 +422,8 @@ def construir_prompt_cerebro(modo: str, idioma: str, emisor: str) -> str:
     nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
     return (
         f"{base_nucleo} {base_modo} "
-        "Si hay ambigüedad o riesgo en la orden, entrega primero un diagnóstico claro, "
-        "luego el desglose o plan concreto y cierra con el siguiente paso accionable. "
+        "Responde de forma inteligente, útil y directa a la orden de la jefa, "
+        "manteniendo claridad y criterio técnico. "
         f"Responde exclusivamente en {nombre_idioma}."
     )
 
@@ -439,15 +434,16 @@ def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temper
         return None
 
     modelo = obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile")
-    url_groq = "https://api.groq.com/openai/v1/chat/completions"
     mensajes = [{"role": "system", "content": system_prompt}]
     for item in historial[-14:]:
         rol_api = "assistant" if item.get("rol") == "asistente" else "user"
-        mensajes.append({"role": rol_api, "content": item.get("texto", "")})
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
     mensajes.append({"role": "user", "content": orden})
 
     resp = requests.post(
-        url_groq,
+        "https://api.groq.com/openai/v1/chat/completions",
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
@@ -474,7 +470,7 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
     contents = []
     for item in historial[-14:]:
         rol_gemini = "model" if item.get("rol") == "asistente" else "user"
-        texto = item.get("texto", "").strip()
+        texto = (item.get("texto") or "").strip()
         if texto:
             contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
     contents.append({"role": "user", "parts": [{"text": orden}]})
@@ -499,7 +495,7 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
     return texto_salida or None
 
 
-def responder_cerebro(
+def responder_ia(
     orden: str,
     modo: str,
     idioma: str,
@@ -508,24 +504,19 @@ def responder_cerebro(
 ) -> tuple[str, str]:
     system_prompt = construir_prompt_cerebro(modo, idioma, emisor)
     temperatura = 0.45 if modo != "Contraste Dramático" else 0.25
-    errores = []
 
     for nombre_prov, fn_prov in (("Groq", consultar_groq), ("Gemini", consultar_gemini)):
         try:
             salida = fn_prov(system_prompt, historial, orden, temperatura)
             if salida:
-                st.session_state.ultimo_error_motor = ""
                 return salida, nombre_prov
-        except Exception as exc:
-            errores.append(f"{nombre_prov}: {exc}")
+        except Exception:
+            continue
 
-    detalle_err = " | ".join(errores) if errores else "Sin clave API configurada"
-    st.session_state.ultimo_error_motor = detalle_err
-    st.toast("Respaldo local activo (" + detalle_err + ")")
     return responder_ultron_local(orden, modo, idioma, emisor), "Local"
 
 
-def traducir_texto_simultaneo(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
+def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
     limpio = (texto or "").strip()
     if not limpio:
         return ""
@@ -533,7 +524,7 @@ def traducir_texto_simultaneo(texto: str, idioma_destino: str, idioma_origen: st
         return ""
     nombre_destino = IDIOMAS_SOPORTADOS.get(idioma_destino, IDIOMAS_SOPORTADOS["Inglés"])["nombre_prompt"]
     prompt_trad = (
-        f"Traduce con precisión y fidelidad al {nombre_destino}. "
+        f"Traduce con precisión y naturalidad al {nombre_destino}. "
         "Devuelve únicamente la traducción directa, sin explicaciones ni comillas extra."
     )
     for fn_prov in (consultar_groq, consultar_gemini):
@@ -543,57 +534,18 @@ def traducir_texto_simultaneo(texto: str, idioma_destino: str, idioma_origen: st
                 return trad
         except Exception:
             continue
-    return f"[{idioma_destino}] {limpio}"
 
-
-def sintetizar_voz_elevenlabs(texto: str, voz_grave: bool) -> bytes | None:
-    api_key = obtener_secreto("ELEVEN_API_KEY")
-    voice_id = obtener_secreto("ELEVEN_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
-    limpio = preparar_texto_voz(texto)
-    if not api_key or not limpio:
-        return None
-
-    try:
-        resp = requests.post(
-            f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
-            headers={
-                "xi-api-key": api_key,
-                "Content-Type": "application/json",
-                "Accept": "audio/mpeg",
-            },
-            json={
-                "text": limpio,
-                "model_id": obtener_secreto("ELEVEN_MODEL_ID", "eleven_multilingual_v2"),
-                "voice_settings": {
-                    "stability": 0.62 if voz_grave else 0.45,
-                    "similarity_boost": 0.82,
-                    "style": 0.15 if voz_grave else 0.0,
-                },
-            },
-            timeout=20,
-        )
-        resp.raise_for_status()
-        return resp.content
-    except Exception as exc:
-        st.toast(f"Error de síntesis de voz: {exc}")
-        return None
+    etiqueta = {"Español": "ES", "Inglés": "EN", "Portugués": "PT"}.get(idioma_destino, idioma_destino.upper())
+    return f"[{etiqueta}] {limpio}"
 
 
 def activar_voz_para_texto(texto: str, idioma: str) -> None:
     locale = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["locale_voz"]
     if not st.session_state.voz_grave:
-        st.session_state.ultimo_audio = None
         st.session_state.voz_navegador_pendiente = None
         return
-
-    audio = sintetizar_voz_elevenlabs(texto, st.session_state.voz_grave)
-    if audio:
-        st.session_state.ultimo_audio = audio
-        st.session_state.voz_navegador_pendiente = None
-    else:
-        st.session_state.ultimo_audio = None
-        st.session_state.voz_navegador_pendiente = texto
-        st.session_state.voz_locale_pendiente = locale
+    st.session_state.voz_navegador_pendiente = texto
+    st.session_state.voz_locale_pendiente = locale
 
 
 def procesar_comando_rapido(orden: str) -> str | None:
@@ -607,13 +559,11 @@ def procesar_comando_rapido(orden: str) -> str | None:
 
     if cmd == "/limpiar":
         st.session_state.mensajes = []
-        st.session_state.ultimo_audio = None
         st.session_state.voz_navegador_pendiente = None
-        return "Historial limpiado desde comando rápido."
+        return "Historial limpiado."
 
     if cmd == "/silencio":
         st.session_state.voz_grave = False
-        st.session_state.ultimo_audio = None
         st.session_state.voz_navegador_pendiente = None
         return "Voz silenciada."
 
@@ -643,7 +593,7 @@ def procesar_comando_rapido(orden: str) -> str | None:
                     break
         if objetivo:
             st.session_state.idioma_ultron = objetivo
-            return f"Idioma de respuesta cambiado a {objetivo}."
+            return f"Idioma cambiado a {objetivo}."
         return "Uso: /idioma es | /idioma en | /idioma pt"
 
     if cmd == "/modo":
@@ -651,10 +601,10 @@ def procesar_comando_rapido(orden: str) -> str | None:
             for m in MODOS_ULTRON:
                 if arg.lower() in m.lower():
                     st.session_state.modo_ultron = m
-                    return f"Modo operativo cambiado a {m}."
-        return "Modos disponibles: " + ", ".join(MODOS_ULTRON)
+                    return f"Modo cambiado a {m}."
+        return "Modos: " + ", ".join(MODOS_ULTRON)
 
-    return "Comandos: /zipa, /ultron, /modo <nombre>, /idioma <es|en|pt>, /silencio, /voz, /limpiar"
+    return "Comandos: /zipa, /ultron, /modo, /idioma, /silencio, /voz, /limpiar"
 
 
 def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
@@ -670,7 +620,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY","lajefa")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
@@ -678,7 +628,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
                 st.session_state.voz_navegador_pendiente = PROTOCOLO_GENERAL_ULTRON
                 st.rerun()
             else:
-                st.error("Clave incorrecta. Acceso denegado.")
+                st.error("Clave incorrecta.")
 
 
 def main() -> None:
@@ -694,266 +644,9 @@ def main() -> None:
         return
 
     lat, lon, nombre_nodo = obtener_coordenadas_nodo()
-    motores_nube = [
-        nombre
-        for nombre, clave in (("Groq", "GROQ_API_KEY"), ("Gemini", "GEMINI_API_KEY"))
-        if obtener_secreto(clave)
-    ]
 
     with st.sidebar:
         st.markdown('<p class="modos-titulo">NÚCLEO Y MODOS</p>', unsafe_allow_html=True)
         idx_nucleo = NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo)
         st.session_state.nucleo_activo = st.radio(
             "Núcleo activo",
-            options=NUCLEOS_DISPONIBLES,
-            index=idx_nucleo,
-            horizontal=True,
-        )
-
-        idx_modo = MODOS_ULTRON.index(st.session_state.modo_ultron)
-        st.session_state.modo_ultron = st.radio(
-            "MODOS OPERATIVOS",
-            options=MODOS_ULTRON,
-            index=idx_modo,
-            label_visibility="collapsed",
-        )
-
-        st.caption("Análisis integral, frío y sin concesiones bajo las órdenes de la jefa.")
-
-        idiomas_lista = list(IDIOMAS_SOPORTADOS.keys())
-        idx_idioma = idiomas_lista.index(st.session_state.idioma_ultron)
-        st.session_state.idioma_ultron = st.selectbox(
-            "Idioma de respuesta",
-            options=idiomas_lista,
-            index=idx_idioma,
-        )
-
-        st.session_state.traductor_activo = st.checkbox(
-            "Traductor simultáneo",
-            value=st.session_state.traductor_activo,
-        )
-        if st.session_state.traductor_activo:
-            idx_trad = idiomas_lista.index(st.session_state.idioma_traduccion)
-            st.session_state.idioma_traduccion = st.selectbox(
-                "Traducir a",
-                options=idiomas_lista,
-                index=idx_trad,
-            )
-
-        acabados = list(ACABADOS_ESTILO.keys())
-        idx_acabado = acabados.index(st.session_state.acabado) if st.session_state.acabado in acabados else 0
-        st.session_state.acabado = st.selectbox(
-            "Acabado metálico",
-            options=acabados,
-            index=idx_acabado,
-        )
-
-        with st.expander("📡 Telemetría · Nodo Buin", expanded=False):
-            st.write(f"**Ubicación:** {nombre_nodo}")
-            st.write(f"**Latitud:** `{lat}`")
-            st.write(f"**Longitud:** `{lon}`")
-            st.write(f"**Último motor:** `{st.session_state.ultimo_motor}`")
-            if st.session_state.ultimo_error_motor:
-                st.caption(f"Detalle respaldo: {st.session_state.ultimo_error_motor}")
-            if online:
-                detalle_lat = f" ({latencia_ms} ms)" if latencia_ms is not None else ""
-                st.success(f"Sistema ONLINE{detalle_lat}")
-            else:
-                st.error("Sistema OFFLINE")
-            st.caption(
-                "Motores nube: "
-                + (", ".join(motores_nube) if motores_nube else "Sin clave configurada (respaldo local)")
-            )
-
-        with st.expander("🎯 Misiones y pendientes", expanded=False):
-            mision_txt = st.text_input(
-                "Nueva misión",
-                key="input_mision_ultron",
-                label_visibility="collapsed",
-                placeholder="Añadir misión o pendiente...",
-            )
-            if st.button("Agregar misión", use_container_width=True):
-                if mision_txt and mision_txt.strip():
-                    st.session_state.misiones.append({"texto": mision_txt.strip(), "hecha": False})
-                    st.rerun()
-
-            for idx_m, mision in enumerate(st.session_state.misiones):
-                estado_m = st.checkbox(
-                    mision["texto"],
-                    value=mision["hecha"],
-                    key=f"mision_chk_{idx_m}",
-                )
-                st.session_state.misiones[idx_m]["hecha"] = estado_m
-
-        with st.expander("Registro y notas", expanded=False):
-            nota_texto = st.text_input(
-                "Nueva nota",
-                key="input_nota_ultron",
-                label_visibility="collapsed",
-                placeholder="Escribe una nota...",
-            )
-            if st.button("Guardar nota", use_container_width=True):
-                if nota_texto and nota_texto.strip():
-                    hora_actual_nota = obtener_hora_buin().strftime("%H:%M:%S")
-                    st.session_state.notas.append(f"[{hora_actual_nota}] {nota_texto.strip()}")
-                    st.rerun()
-
-            if st.session_state.notas:
-                for nota in reversed(st.session_state.notas[-8:]):
-                    st.write(f"• {nota}")
-            else:
-                st.caption("Sin notas registradas.")
-
-            misiones_md = "\n".join(
-                f"- [{'x' if m['hecha'] else ' '}] {m['texto']}" for m in st.session_state.misiones
-            )
-            historial_md = "\n".join(
-                f"**{m.get('emisor', m.get('rol', '')).upper()}** *({m.get('motor', 'N/A')})*: {m.get('texto', '')}"
-                + (f"\n  *[{st.session_state.idioma_traduccion}]:* {m['traduccion']}" if m.get("traduccion") else "")
-                for m in st.session_state.mensajes
-            )
-            export_md = historial_md + (f"\n\n### Misiones\n{misiones_md}" if misiones_md else "")
-            st.download_button(
-                "⬇️ Exportar registro .md",
-                data=export_md,
-                file_name=f"ultron_buin_{obtener_hora_buin().strftime('%Y%m%d_%H%M')}.md",
-                mime="text/markdown",
-                use_container_width=True,
-            )
-
-        if st.button("Protocolo de presentación", use_container_width=True):
-            emisor_actual = st.session_state.nucleo_activo
-            texto_pres = PROTOCOLO_ZIPA if emisor_actual == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
-            trad_pres = (
-                traducir_texto_simultaneo(texto_pres, st.session_state.idioma_traduccion, "Español")
-                if st.session_state.traductor_activo
-                else ""
-            )
-            st.session_state.mensajes.append(
-                {
-                    "rol": "asistente",
-                    "emisor": emisor_actual,
-                    "motor": "Sistema",
-                    "texto": texto_pres,
-                    "traduccion": trad_pres,
-                }
-            )
-            activar_voz_para_texto(texto_pres, "Español")
-            st.rerun()
-
-        st.session_state.voz_grave = st.checkbox("Voz masculina grave", value=st.session_state.voz_grave)
-
-        col_voz, col_limpiar = st.columns(2)
-        with col_voz:
-            if st.button("Repetir voz", use_container_width=True):
-                ultimo_texto = next(
-                    (m["texto"] for m in reversed(st.session_state.mensajes) if m.get("rol") == "asistente"),
-                    "",
-                )
-                if ultimo_texto:
-                    activar_voz_para_texto(ultimo_texto, st.session_state.idioma_ultron)
-                    st.rerun()
-                else:
-                    st.toast("No hay respuestas para repetir.")
-        with col_limpiar:
-            if st.button("Limpiar", use_container_width=True):
-                st.session_state.mensajes = []
-                st.session_state.ultimo_audio = None
-                st.session_state.voz_navegador_pendiente = None
-                st.rerun()
-
-        if st.button("Bloquear acceso", use_container_width=True):
-            st.session_state.acceso_ok = False
-            st.session_state.ultimo_audio = None
-            st.session_state.voz_navegador_pendiente = None
-            st.rerun()
-
-    render_cabecera(estilo, estado_enlace)
-
-    if st.session_state.ultimo_audio:
-        st.audio(st.session_state.ultimo_audio, format="audio/mpeg", autoplay=True)
-        st.session_state.ultimo_audio = None
-    elif st.session_state.get("voz_navegador_pendiente"):
-        texto_pendiente = st.session_state.voz_navegador_pendiente
-        locale_pendiente = st.session_state.get("voz_locale_pendiente", "es-CL")
-        st.session_state.voz_navegador_pendiente = None
-        reproducir_voz_navegador(texto_pendiente, st.session_state.voz_grave, locale_pendiente)
-
-    for msg in st.session_state.mensajes:
-        avatar_icono = "⚡" if msg["rol"] == "asistente" else "👑"
-        with st.chat_message(msg["rol"], avatar=avatar_icono):
-            if msg["rol"] == "asistente":
-                emisor = msg.get("emisor", "U.L.T.R.O.N")
-                motor = msg.get("motor", "")
-                etiqueta_motor = f" · [{motor}]" if motor else ""
-                st.markdown(f'<p class="msg-emisor">{emisor}{etiqueta_motor}</p>', unsafe_allow_html=True)
-            st.write(msg["texto"])
-            if msg.get("traduccion"):
-                st.markdown(f'<div class="msg-trad">{msg["traduccion"]}</div>', unsafe_allow_html=True)
-
-    orden = st.chat_input("Ordena a U.L.T.R.O.N o ZIPA, jefa...")
-    if orden:
-        trad_usuario = (
-            traducir_texto_simultaneo(orden, st.session_state.idioma_traduccion)
-            if st.session_state.traductor_activo
-            else ""
-        )
-        st.session_state.mensajes.append(
-            {
-                "rol": "usuario",
-                "texto": orden,
-                "traduccion": trad_usuario,
-            }
-        )
-
-        msg_cmd = procesar_comando_rapido(orden)
-        if msg_cmd is not None:
-            emisor_cmd = st.session_state.nucleo_activo
-            st.session_state.ultimo_motor = "Sistema"
-            trad_cmd = (
-                traducir_texto_simultaneo(msg_cmd, st.session_state.idioma_traduccion, st.session_state.idioma_ultron)
-                if st.session_state.traductor_activo
-                else ""
-            )
-            st.session_state.mensajes.append(
-                {
-                    "rol": "asistente",
-                    "emisor": emisor_cmd,
-                    "motor": "Sistema",
-                    "texto": msg_cmd,
-                    "traduccion": trad_cmd,
-                }
-            )
-            st.rerun()
-
-        orden_limpia = re.sub(r"^/(zipa|ultron)\s*", "", orden.strip(), flags=re.IGNORECASE).strip() or orden.strip()
-        emisor_actual = st.session_state.nucleo_activo
-
-        respuesta, motor_usado = responder_cerebro(
-            orden_limpia,
-            st.session_state.modo_ultron,
-            st.session_state.idioma_ultron,
-            emisor_actual,
-            st.session_state.mensajes,
-        )
-        st.session_state.ultimo_motor = motor_usado
-        trad_respuesta = (
-            traducir_texto_simultaneo(respuesta, st.session_state.idioma_traduccion, st.session_state.idioma_ultron)
-            if st.session_state.traductor_activo
-            else ""
-        )
-        st.session_state.mensajes.append(
-            {
-                "rol": "asistente",
-                "emisor": emisor_actual,
-                "motor": motor_usado,
-                "texto": respuesta,
-                "traduccion": trad_respuesta,
-            }
-        )
-        activar_voz_para_texto(respuesta, st.session_state.idioma_ultron)
-        st.rerun()
-
-
-if __name__ == "__main__":
-    main()
