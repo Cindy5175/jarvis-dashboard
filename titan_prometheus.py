@@ -1,6 +1,7 @@
 from datetime import datetime
 import os
 import re
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 import requests
 import streamlit as st
@@ -33,8 +34,8 @@ IDIOMAS_SOPORTADOS = {
         "locale_voz": "es-CL",
         "saludo": "Aquí estoy, jefa. Activo con {emisor} desde Nodo Buin. ¿En qué te ayudo?",
         "sin_motor": (
-            "Recibí tu consulta «{orden}» ({emisor} · modo {modo}), pero ahora mismo no tengo conexión activa con los motores de IA en la nube. "
-            "Revisa que GROQ_API_KEY o GEMINI_API_KEY estén bien cargadas en Secrets y que el servidor tenga salida a internet."
+            "Recibí tu consulta «{orden}» ({emisor} · modo {modo}), pero ahora mismo no respondió ningún motor externo. "
+            "Verifica GROQ_API_KEY o GEMINI_API_KEY en Secrets o reintenta en unos segundos."
         ),
     },
     "Inglés": {
@@ -43,8 +44,8 @@ IDIOMAS_SOPORTADOS = {
         "locale_voz": "en-US",
         "saludo": "I am here, boss. Active with {emisor} from Buin Node. How can I help?",
         "sin_motor": (
-            "I received \"{orden}\" ({emisor} · {modo} mode), but I do not have an active cloud AI engine connection right now. "
-            "Check that GROQ_API_KEY or GEMINI_API_KEY is set in Secrets and that outbound network access works."
+            "I received \"{orden}\" ({emisor} · {modo} mode), but no external engine replied right now. "
+            "Check GROQ_API_KEY or GEMINI_API_KEY in Secrets or retry shortly."
         ),
     },
     "Portugués": {
@@ -53,8 +54,8 @@ IDIOMAS_SOPORTADOS = {
         "locale_voz": "pt-BR",
         "saludo": "Estou aqui, chefe. Ativo com {emisor} a partir do Nó Buin. Como posso ajudar?",
         "sin_motor": (
-            "Recebi \"{orden}\" ({emisor} · modo {modo}), mas no momento não há conexão ativa com os motores de IA na nuvem. "
-            "Verifique se GROQ_API_KEY ou GEMINI_API_KEY estão configuradas nos Secrets e se há acesso à internet."
+            "Recebi \"{orden}\" ({emisor} · modo {modo}), mas nenhum motor externo respondeu agora. "
+            "Confira GROQ_API_KEY ou GEMINI_API_KEY nos Secrets ou tente novamente em instantes."
         ),
     },
 }
@@ -469,6 +470,41 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
     return None
 
 
+def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
+    prompt_completo = f"{system_prompt}\n\nConsulta: {orden}".strip()
+    try:
+        resp = requests.post(
+            "https://text.pollinations.ai/",
+            headers={"Content-Type": "application/json"},
+            json={
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": orden},
+                ],
+                "model": "openai",
+            },
+            timeout=14,
+        )
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+
+    try:
+        url = f"https://text.pollinations.ai/{quote(prompt_completo[:1200])}"
+        resp = requests.get(url, timeout=14)
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+
+    return None
+
+
 def responder_ia(
     orden: str,
     modo: str,
@@ -486,6 +522,10 @@ def responder_ia(
     salida_gemini = consultar_gemini(system_prompt, historial, orden, temperatura)
     if salida_gemini:
         return salida_gemini, "Gemini"
+
+    salida_libre = consultar_sin_llave(system_prompt, orden)
+    if salida_libre:
+        return salida_libre, "Libre"
 
     return respuesta_coherente_contingencia(orden, modo, idioma, emisor), "Sin enlace"
 
@@ -508,6 +548,10 @@ def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> 
     trad_gemini = consultar_gemini(prompt_trad, [], limpio, 0.2)
     if trad_gemini:
         return trad_gemini
+
+    trad_libre = consultar_sin_llave(prompt_trad, limpio)
+    if trad_libre:
+        return trad_libre
 
     return ""
 
@@ -593,7 +637,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
