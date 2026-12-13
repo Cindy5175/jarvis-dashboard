@@ -543,7 +543,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
