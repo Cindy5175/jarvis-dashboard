@@ -162,10 +162,10 @@ def obtener_secreto(nombre: str, defecto: str = "") -> str:
         if nombre in st.secrets:
             valor = st.secrets[nombre]
             if valor is not None:
-                return str(valor)
+                return str(valor).strip()
     except Exception:
         pass
-    return os.getenv(nombre, defecto)
+    return str(os.getenv(nombre, defecto) or "").strip()
 
 
 def obtener_hora_buin() -> datetime:
@@ -210,6 +210,7 @@ def inicializar_estado() -> None:
         "voz_navegador_pendiente": None,
         "voz_locale_pendiente": "es-CL",
         "ultimo_motor": "Sistema",
+        "ultimo_error_motor": "",
         "mensajes": [
             {
                 "rol": "asistente",
@@ -244,6 +245,10 @@ def aplicar_estetica(estilo: dict) -> None:
                 background-color: #061210;
                 color: #e2e8f0;
             }}
+            .block-container {{
+                padding-top: 2.2rem !important;
+                padding-bottom: 5rem !important;
+            }}
             [data-testid="stSidebar"] {{
                 background-color: #071916;
                 border-right: 1px solid rgba(148, 163, 184, 0.16);
@@ -254,29 +259,6 @@ def aplicar_estetica(estilo: dict) -> None:
                 letter-spacing: 0.1em;
                 color: {estilo["texto_acento"]};
                 margin: 0 0 8px 0;
-            }}
-            .ultron-header {{
-                border: 1px solid {estilo["borde"]};
-                background: {estilo["fondo_banner"]};
-                border-radius: 10px;
-                padding: 18px 22px;
-                margin-bottom: 18px;
-            }}
-            .ultron-title {{
-                font-size: 1.55rem;
-                font-weight: 800;
-                letter-spacing: 0.08em;
-                text-align: center;
-                color: #ecfdf5;
-                margin: 0 0 8px 0;
-            }}
-            .ultron-meta {{
-                font-size: 0.82rem;
-                font-weight: 600;
-                letter-spacing: 0.04em;
-                text-align: center;
-                color: {estilo["texto_acento"]};
-                margin: 0;
             }}
             .login-sub {{
                 font-size: 0.9rem;
@@ -325,20 +307,20 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
             border: 1px solid {estilo["borde"]};
             background: {estilo["fondo_banner"]};
             border-radius: 10px;
-            padding: 16px 20px;
+            padding: 14px 18px;
             font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             box-sizing: border-box;
         ">
             <div style="
-                font-size: 1.5rem;
+                font-size: 1.45rem;
                 font-weight: 800;
                 letter-spacing: 0.08em;
                 text-align: center;
                 color: #ecfdf5;
-                margin: 0 0 6px 0;
+                margin: 0 0 5px 0;
             ">U.L.T.R.O.N IA · {nucleo_tag}</div>
             <div id="ultron-reloj-meta" style="
-                font-size: 0.79rem;
+                font-size: 0.78rem;
                 font-weight: 600;
                 letter-spacing: 0.03em;
                 text-align: center;
@@ -374,7 +356,8 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
         }})();
         </script>
         """,
-        height=92,
+        height=96,
+        scrolling=False,
     )
 
 
@@ -456,6 +439,7 @@ def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temper
         return None
 
     modelo = obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile")
+    url_groq = "https://api.groq.com/openai/v1/chat/completions"
     mensajes = [{"role": "system", "content": system_prompt}]
     for item in historial[-14:]:
         rol_api = "assistant" if item.get("rol") == "asistente" else "user"
@@ -463,7 +447,7 @@ def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temper
     mensajes.append({"role": "user", "content": orden})
 
     resp = requests.post(
-        "https://api.groq.com/openai/v1/chat/completions",
+        url_groq,
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
@@ -530,21 +514,22 @@ def responder_cerebro(
         try:
             salida = fn_prov(system_prompt, historial, orden, temperatura)
             if salida:
+                st.session_state.ultimo_error_motor = ""
                 return salida, nombre_prov
         except Exception as exc:
             errores.append(f"{nombre_prov}: {exc}")
 
-    if errores:
-        st.toast("Respaldo local activo (" + " | ".join(errores) + ")")
-    else:
-        st.toast("Configura GROQ_API_KEY o GEMINI_API_KEY en Secrets para usar modelo en la nube.")
-
+    detalle_err = " | ".join(errores) if errores else "Sin clave API configurada"
+    st.session_state.ultimo_error_motor = detalle_err
+    st.toast("Respaldo local activo (" + detalle_err + ")")
     return responder_ultron_local(orden, modo, idioma, emisor), "Local"
 
 
-def traducir_texto_simultaneo(texto: str, idioma_destino: str) -> str:
+def traducir_texto_simultaneo(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
     limpio = (texto or "").strip()
     if not limpio:
+        return ""
+    if idioma_origen and idioma_origen == idioma_destino:
         return ""
     nombre_destino = IDIOMAS_SOPORTADOS.get(idioma_destino, IDIOMAS_SOPORTADOS["Inglés"])["nombre_prompt"]
     prompt_trad = (
@@ -685,7 +670,7 @@ def render_pantalla_acceso(estilo: dict, estado_enlace: str) -> None:
             )
             enviar = st.form_submit_button("Ingresar a U.L.T.R.O.N", use_container_width=True)
 
-        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "lajefa")
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
         if enviar:
             if clave_ingresada == clave_esperada:
                 st.session_state.acceso_ok = True
@@ -768,6 +753,8 @@ def main() -> None:
             st.write(f"**Latitud:** `{lat}`")
             st.write(f"**Longitud:** `{lon}`")
             st.write(f"**Último motor:** `{st.session_state.ultimo_motor}`")
+            if st.session_state.ultimo_error_motor:
+                st.caption(f"Detalle respaldo: {st.session_state.ultimo_error_motor}")
             if online:
                 detalle_lat = f" ({latencia_ms} ms)" if latencia_ms is not None else ""
                 st.success(f"Sistema ONLINE{detalle_lat}")
@@ -838,7 +825,7 @@ def main() -> None:
             emisor_actual = st.session_state.nucleo_activo
             texto_pres = PROTOCOLO_ZIPA if emisor_actual == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
             trad_pres = (
-                traducir_texto_simultaneo(texto_pres, st.session_state.idioma_traduccion)
+                traducir_texto_simultaneo(texto_pres, st.session_state.idioma_traduccion, "Español")
                 if st.session_state.traductor_activo
                 else ""
             )
@@ -924,7 +911,7 @@ def main() -> None:
             emisor_cmd = st.session_state.nucleo_activo
             st.session_state.ultimo_motor = "Sistema"
             trad_cmd = (
-                traducir_texto_simultaneo(msg_cmd, st.session_state.idioma_traduccion)
+                traducir_texto_simultaneo(msg_cmd, st.session_state.idioma_traduccion, st.session_state.idioma_ultron)
                 if st.session_state.traductor_activo
                 else ""
             )
@@ -951,7 +938,7 @@ def main() -> None:
         )
         st.session_state.ultimo_motor = motor_usado
         trad_respuesta = (
-            traducir_texto_simultaneo(respuesta, st.session_state.idioma_traduccion)
+            traducir_texto_simultaneo(respuesta, st.session_state.idioma_traduccion, st.session_state.idioma_ultron)
             if st.session_state.traductor_activo
             else ""
         )
