@@ -1,5 +1,7 @@
 from datetime import datetime
+import os
 from zoneinfo import ZoneInfo
+import requests
 import streamlit as st
 
 st.set_page_config(
@@ -18,6 +20,44 @@ MODOS_ULTRON = [
     "Red / OSINT / Automatización",
     "Contraste Dramático",
 ]
+
+PROMPTS_MODOS = {
+    "Biotecnología": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Biotecnología. "
+        "Hablas en español natural, directo, frío y sin adornos innecesarios, dirigiéndote a la jefa. "
+        "Analiza cinética microbiana o celular, medios, pH, temperatura, oxígeno disuelto, "
+        "esterilidad, contaminación cruzada, escalamiento y trazabilidad experimental."
+    ),
+    "Cálculo": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Cálculo. "
+        "Hablas en español natural, preciso y directo con la jefa. "
+        "Desglosa variables, supuestos, unidades, fórmulas, sensibilidad ante cambios y márgenes "
+        "numéricos o financieros sin rodeos."
+    ),
+    "Ingeniería": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Ingeniería. "
+        "Hablas en español natural, técnico y resolutivo con la jefa. "
+        "Evalúa arquitectura, tolerancias, cargas, fallos en cadena, cuellos de botella, "
+        "mantenibilidad y rutas de implementación robustas."
+    ),
+    "Auditoría y Estrés": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Auditoría y Estrés. "
+        "Hablas en español directo, calculador y sutilmente irónico con la jefa. "
+        "Somete planes, números o decisiones a prueba de fallos: expón supuestos no validados, "
+        "riesgos ocultos, puntos de quiebre y planes de contingencia."
+    ),
+    "Red / OSINT / Automatización": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Red / OSINT / Automatización. "
+        "Hablas en español frío, analítico y ágil con la jefa. "
+        "Separa señales verificables del ruido, identifica fuentes sin confirmar, puntos ciegos "
+        "en feeds/mapas/APIs y oportunidades de automatización limpia."
+    ),
+    "Contraste Dramático": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) en modo Contraste Dramático. "
+        "Responde a la jefa en español con frases cortas, contundentes y de lógica implacable. "
+        "Cero relleno, cero dudas."
+    ),
+}
 
 ACABADOS_ESTILO = {
     "Verde Metálico": {
@@ -41,17 +81,27 @@ ACABADOS_ESTILO = {
 }
 
 
+def obtener_secreto(nombre: str, defecto: str = "") -> str:
+    try:
+        if nombre in st.secrets:
+            return str(st.secrets[nombre])
+    except Exception:
+        pass
+    return os.getenv(nombre, defecto)
+
+
 def obtener_hora_buin() -> datetime:
     return datetime.now(TZ_BUIN)
 
 
 def inicializar_estado() -> None:
     defaults = {
-        "acceso_ok": True,
+        "acceso_ok": False,
         "acabado": "Verde Metálico",
         "nucleo_activo": "U.L.T.R.O.N",
         "modo_ultron": MODOS_ULTRON[0],
         "voz_grave": True,
+        "ultimo_audio": None,
         "mensajes": [
             {
                 "rol": "asistente",
@@ -152,42 +202,133 @@ def render_cabecera_en_vivo(estilo: dict) -> None:
     )
 
 
-def responder_ultron(orden: str, modo: str) -> str:
+def responder_ultron_local(orden: str, modo: str) -> str:
     if modo == "Biotecnología":
         return (
-            f"Tomando «{orden}» desde el enfoque de Biotecnología: revisemos variables biológicas, "
-            "condiciones críticas de estabilidad y posibles factores de contaminación o variación antes de escalar."
+            f"Tomando «{orden}» desde Biotecnología: revisemos variables biológicas, "
+            "condiciones críticas de estabilidad, contaminación o variación y viabilidad de escalamiento."
         )
     if modo == "Cálculo":
         return (
-            f"Entrando en Cálculo sobre «{orden}»: desarmemos los números, los supuestos de base "
-            "y el impacto real que tiene cada variable si movemos los márgenes."
+            f"En Cálculo sobre «{orden}»: desarmemos números, supuestos de partida, "
+            "sensibilidades y márgenes reales antes de comprometer decisiones."
         )
     if modo == "Ingeniería":
         return (
-            f"En modo Ingeniería frente a «{orden}»: veamos cómo está armada la estructura, "
-            "dónde puede haber cuellos de botella o fricción técnica y cómo hacerlo más sólido."
+            f"En Ingeniería frente a «{orden}»: revisemos arquitectura, tolerancias, "
+            "cuellos de botella y puntos de falla para dejarlo sólido."
         )
     if modo == "Auditoría y Estrés":
         return (
-            f"Pasando «{orden}» por prueba de estrés: ¿qué estamos dando por hecho sin respaldo, "
-            "qué parte se rompe primero si sube la presión y qué plan B tenemos si falla?"
+            f"Sometiendo «{orden}» a prueba de estrés: ¿qué das por sentado sin comprobar, "
+            "dónde se quiebra si aprieta el escenario y qué salida tienes si falla?"
         )
     if modo == "Red / OSINT / Automatización":
         return (
-            f"Revisando «{orden}» como analista de red y señales: separemos lo verificable del ruido, "
-            "echemos ojo a posibles puntos ciegos en las fuentes y veamos dónde se puede automatizar limpia y rápido."
+            f"En Red / OSINT / Automatización sobre «{orden}»: separemos señales verificables del ruido, "
+            "revisemos fuentes sin confirmar y detectemos dónde automatizar sin fricción."
         )
-    return (
-        f"«{orden}». "
-        "Hechos, decisión y ejecución. Sin rodeos."
-    )
+    return f"«{orden}». Lógica fría. Decisión clara. Ejecución inmediata."
+
+
+def responder_ultron(orden: str, modo: str, historial: list[dict]) -> str:
+    api_key = obtener_secreto("OPENAI_API_KEY")
+    if not api_key:
+        return responder_ultron_local(orden, modo)
+
+    modelo = obtener_secreto("OPENAI_MODEL", "gpt-4o-mini")
+    system_prompt = PROMPTS_MODOS.get(modo, PROMPTS_MODOS[MODOS_ULTRON[0]])
+    mensajes_api = [{"role": "system", "content": system_prompt}]
+
+    for item in historial[-8:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        mensajes_api.append({"role": rol_api, "content": item.get("texto", "")})
+
+    mensajes_api.append({"role": "user", "content": orden})
+
+    try:
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": modelo,
+                "messages": mensajes_api,
+                "temperature": 0.45 if modo != "Contraste Dramático" else 0.25,
+            },
+            timeout=25,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        contenido = data["choices"][0]["message"]["content"].strip()
+        return contenido or responder_ultron_local(orden, modo)
+    except Exception as exc:
+        st.toast(f"Aviso API OpenAI ({exc}); usando motor local.")
+        return responder_ultron_local(orden, modo)
+
+
+def sintetizar_voz_elevenlabs(texto: str, voz_grave: bool) -> bytes | None:
+    api_key = obtener_secreto("ELEVEN_API_KEY")
+    voice_id = obtener_secreto("ELEVEN_VOICE_ID", "pNInz6obpgDQGcFmaJgB")
+    if not api_key or not texto.strip():
+        return None
+
+    try:
+        resp = requests.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+            headers={
+                "xi-api-key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg",
+            },
+            json={
+                "text": texto[:900],
+                "model_id": obtener_secreto("ELEVEN_MODEL_ID", "eleven_multilingual_v2"),
+                "voice_settings": {
+                    "stability": 0.62 if voz_grave else 0.45,
+                    "similarity_boost": 0.82,
+                    "style": 0.15 if voz_grave else 0.0,
+                },
+            },
+            timeout=25,
+        )
+        resp.raise_for_status()
+        return resp.content
+    except Exception as exc:
+        st.toast(f"Error de síntesis de voz: {exc}")
+        return None
+
+
+def render_pantalla_acceso(estilo: dict) -> None:
+    render_cabecera_en_vivo(estilo)
+    _, col_centro, _ = st.columns([1, 1.4, 1])
+    with col_centro:
+        st.subheader("Autenticación de Núcleo")
+        st.caption("Ingresa la clave de acceso para operar U.L.T.R.O.N desde Nodo Buin.")
+        clave_ingresada = st.text_input(
+            "Clave de acceso",
+            type="password",
+            placeholder="Introduce la clave...",
+        )
+        clave_esperada = obtener_secreto("ULTRON_ACCESS_KEY", "BUIN-ULTRON")
+        if st.button("Desbloquear consola", use_container_width=True):
+            if clave_ingresada == clave_esperada:
+                st.session_state.acceso_ok = True
+                st.rerun()
+            else:
+                st.error("Clave inválida. Acceso denegado.")
 
 
 def main() -> None:
     inicializar_estado()
     estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
     aplicar_estetica(estilo)
+
+    if not st.session_state.acceso_ok:
+        render_pantalla_acceso(estilo)
+        return
 
     with st.sidebar:
         st.markdown('<p class="modos-titulo">MODOS OPERATIVOS</p>', unsafe_allow_html=True)
@@ -229,16 +370,21 @@ def main() -> None:
                 st.caption("Sin notas registradas.")
 
         if st.button("Protocolo de presentación", use_container_width=True):
+            texto_pres = (
+                f"Listo en {st.session_state.modo_ultron} desde Nodo Buin. "
+                "Dime qué necesitas y entramos directo al tema."
+            )
             st.session_state.mensajes.append(
                 {
                     "rol": "asistente",
                     "emisor": "U.L.T.R.O.N",
-                    "texto": (
-                        f"Listo en {st.session_state.modo_ultron} desde Nodo Buin. "
-                        "Dime qué necesitas y entramos directo al tema."
-                    ),
+                    "texto": texto_pres,
                 }
             )
+            if st.session_state.voz_grave:
+                audio = sintetizar_voz_elevenlabs(texto_pres, st.session_state.voz_grave)
+                if audio:
+                    st.session_state.ultimo_audio = audio
             st.rerun()
 
         st.session_state.voz_grave = st.checkbox("Voz masculina grave", value=st.session_state.voz_grave)
@@ -246,14 +392,31 @@ def main() -> None:
         col_voz, col_limpiar = st.columns(2)
         with col_voz:
             if st.button("Repetir voz", use_container_width=True):
-                estado_voz = "grave activa" if st.session_state.voz_grave else "desactivada"
-                st.toast(f"Síntesis de voz: {estado_voz}")
+                ultimo_texto = next(
+                    (m["texto"] for m in reversed(st.session_state.mensajes) if m.get("rol") == "asistente"),
+                    "",
+                )
+                audio = sintetizar_voz_elevenlabs(ultimo_texto, st.session_state.voz_grave)
+                if audio:
+                    st.session_state.ultimo_audio = audio
+                    st.rerun()
+                else:
+                    estado_voz = "grave activa" if st.session_state.voz_grave else "desactivada"
+                    st.toast(f"Voz ({estado_voz}): configura ELEVEN_API_KEY en secrets para reproducir audio.")
         with col_limpiar:
             if st.button("Limpiar", use_container_width=True):
                 st.session_state.mensajes = []
+                st.session_state.ultimo_audio = None
                 st.rerun()
 
+        if st.button("Bloquear acceso", use_container_width=True):
+            st.session_state.acceso_ok = False
+            st.rerun()
+
     render_cabecera_en_vivo(estilo)
+
+    if st.session_state.ultimo_audio:
+        st.audio(st.session_state.ultimo_audio, format="audio/mpeg", autoplay=True)
 
     for msg in st.session_state.mensajes:
         avatar_icono = "⚡" if msg["rol"] == "asistente" else "👑"
@@ -271,7 +434,7 @@ def main() -> None:
                 "texto": orden,
             }
         )
-        respuesta = responder_ultron(orden, st.session_state.modo_ultron)
+        respuesta = responder_ultron(orden, st.session_state.modo_ultron, st.session_state.mensajes)
         st.session_state.mensajes.append(
             {
                 "rol": "asistente",
@@ -279,6 +442,10 @@ def main() -> None:
                 "texto": respuesta,
             }
         )
+        if st.session_state.voz_grave:
+            audio = sintetizar_voz_elevenlabs(respuesta, st.session_state.voz_grave)
+            if audio:
+                st.session_state.ultimo_audio = audio
         st.rerun()
 
 
