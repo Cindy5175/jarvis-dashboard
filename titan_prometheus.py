@@ -217,7 +217,17 @@ def render_cabecera_en_vivo(estilo: dict) -> None:
     )
 
 
+SALUDOS_SIMPLES = {"hola", "buenas", "buenos días", "buenas tardes", "buenas noches", "ey", "hey", "qué tal", "que tal"}
+
+
 def responder_ultron_local(orden: str, modo: str) -> str:
+    limpio = orden.strip().lower().rstrip("!¡.¿?")
+    if limpio in SALUDOS_SIMPLES:
+        return (
+            f"Aquí estoy, jefa. Activo en {modo} desde Nodo Buin. "
+            "¿En qué entramos ahora?"
+        )
+
     if modo == "Biotecnología":
         return (
             f"Tomando «{orden}» desde Biotecnología: revisemos variables biológicas, "
