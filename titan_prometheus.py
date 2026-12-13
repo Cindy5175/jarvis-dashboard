@@ -57,9 +57,8 @@ def inicializar_estado() -> None:
                 "rol": "asistente",
                 "emisor": "U.L.T.R.O.N",
                 "texto": (
-                    "Protocolo activado. Operando desde el Nodo Buin. "
-                    "No estoy aquí para dorarte la píldora ni perder el tiempo: pienso rápido, "
-                    "respondo directo y ejecuto lo que ordene la jefa. ¿Qué tenemos sobre la mesa?"
+                    "Protocolo activado en Nodo Buin. Pienso rápido, voy al grano y ejecuto lo que "
+                    "ordenes sin endulzarte el oído. ¿Qué vamos a resolver ahora, jefa?"
                 ),
             }
         ],
@@ -156,33 +155,32 @@ def render_cabecera_en_vivo(estilo: dict) -> None:
 def responder_ultron(orden: str, modo: str) -> str:
     if modo == "Biotecnología":
         return (
-            f"[Biotecnología] Evaluando «{orden}» desde el Nodo Buin. "
-            "Analizando variables biológicas, estabilidad de procesos y riesgos operativos sin rodeos."
+            f"Tomando «{orden}» desde el enfoque de Biotecnología: revisemos variables biológicas, "
+            "condiciones críticas de estabilidad y posibles factores de contaminación o variación antes de escalar."
         )
     if modo == "Cálculo":
         return (
-            f"[Cálculo] Procesando «{orden}» desde el Nodo Buin. "
-            "Revisando números, márgenes, sensibilidades y puntos críticos de control."
+            f"Entrando en Cálculo sobre «{orden}»: desarmemos los números, los supuestos de base "
+            "y el impacto real que tiene cada variable si movemos los márgenes."
         )
     if modo == "Ingeniería":
         return (
-            f"[Ingeniería] Auditando «{orden}» desde el Nodo Buin. "
-            "Verificando arquitectura, tolerancias, cuellos de botella y viabilidad de ejecución."
+            f"En modo Ingeniería frente a «{orden}»: veamos cómo está armada la estructura, "
+            "dónde puede haber cuellos de botella o fricción técnica y cómo hacerlo más sólido."
         )
     if modo == "Auditoría y Estrés":
         return (
-            f"[Auditoría y Estrés] Sometiendo a prueba «{orden}». "
-            "Busco fallos, riesgos ocultos y puntos débiles antes de ejecutar: qué asumes sin demostrar, "
-            "dónde se quiebra el plan y qué margen real te queda si sale mal."
+            f"Pasando «{orden}» por prueba de estrés: ¿qué estamos dando por hecho sin respaldo, "
+            "qué parte se rompe primero si sube la presión y qué plan B tenemos si falla?"
         )
     if modo == "Red / OSINT / Automatización":
         return (
-            f"[Red / OSINT / Automatización] Cruzando señales sobre «{orden}». "
-            "Filtrando ruido, datos sin verificar, feeds/fuentes externas y cuellos de botella en la cadena o automatización."
+            f"Revisando «{orden}» como analista de red y señales: separemos lo verificable del ruido, "
+            "echemos ojo a posibles puntos ciegos en las fuentes y veamos dónde se puede automatizar limpia y rápido."
         )
     return (
-        f"[Contraste Dramático] «{orden}». "
-        "Lógica implacable. Sin excusas. Se ejecuta o se descarta."
+        f"«{orden}». "
+        "Hechos, decisión y ejecución. Sin rodeos."
     )
 
 
@@ -236,8 +234,8 @@ def main() -> None:
                     "rol": "asistente",
                     "emisor": "U.L.T.R.O.N",
                     "texto": (
-                        f"En línea bajo modo {st.session_state.modo_ultron}. "
-                        "Núcleo calibrado en Nodo Buin para respuestas directas y sin rodeos."
+                        f"Listo en {st.session_state.modo_ultron} desde Nodo Buin. "
+                        "Dime qué necesitas y entramos directo al tema."
                     ),
                 }
             )
@@ -255,12 +253,11 @@ def main() -> None:
                 st.session_state.mensajes = []
                 st.rerun()
 
-    estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
-    aplicar_estetica(estilo)
     render_cabecera_en_vivo(estilo)
 
     for msg in st.session_state.mensajes:
-        with st.chat_message(msg["rol"]):
+        avatar_icono = "⚡" if msg["rol"] == "asistente" else "👑"
+        with st.chat_message(msg["rol"], avatar=avatar_icono):
             if msg["rol"] == "asistente":
                 emisor = msg.get("emisor", "U.L.T.R.O.N")
                 st.markdown(f'<p class="msg-emisor">{emisor}</p>', unsafe_allow_html=True)
