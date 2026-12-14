@@ -260,5 +260,5 @@ def inicializar_estado() -> None:
         if clave not in st.session_state:
             st.session_state[clave] = valor
 
-    if st.session_state.nucleo_activo not in NUCLEOS_DISPONIBLES:
-        st.session_state.nucleo_activo = "U.L.T.R.
+if st.session_state.nucleo_activo not in NUCLEOS_DISPONIBLES:
+        st.session_state.nucleo_activo = "U.L.T.R.O.N"
