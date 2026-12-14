@@ -260,6 +260,9 @@ def inicializar_estado() -> None:
         if clave not in st.session_state:
             st.session_state[clave] = valor
 
+    if not isinstance(st.session_state.get("mensajes"), list) or not st.session_state["mensajes"]:
+        st.session_state["mensajes"] = [mensaje_inicial]
+
     if st.session_state.get("nucleo_activo") not in NUCLEOS_DISPONIBLES:
         st.session_state["nucleo_activo"] = "U.L.T.R.O.N"
     if st.session_state.get("modo_ultron") not in MODOS_ULTRON:
@@ -355,12 +358,15 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL",
         "}catch(e){}})();</script></body></html>"
     )
     components.html(html, height=1)
+
+
 def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str, emisor: str) -> str:
     cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
     limpio = orden.strip().lower().rstrip("!¡.¿?")
     if limpio in SALUDOS_SIMPLES:
         return cfg["saludo"].format(emisor=emisor)
     return cfg["sin_motor"].format(orden=orden, emisor=emisor, modo=modo)
+
 
 def construir_prompt_cerebro(modo: str, idioma: str, emisor: str, contexto_extra: str = "") -> str:
     base_nucleo = PROMPTS_NUCLEO.get(emisor, PROMPTS_NUCLEO["U.L.T.R.O.N"])
@@ -547,10 +553,9 @@ def registrar_mensaje_asistente(
     consulta_origen: str = "",
     evitar_duplicado_presentacion: bool = False,
 ) -> bool:
-    es_protocolo = texto in TEXTOS_PRESENTACION or evitar_duplicado_presentacion
-    if es_protocolo:
+    if texto in TEXTOS_PRESENTACION or evitar_duplicado_presentacion:
         for m in reversed(st.session_state.mensajes):
-            if m.get("rol") == "asistente" and m.get("texto") == texto:
+            if m.get("rol") == "asistente" and m.get("texto") in TEXTOS_PRESENTACION:
                 return False
     st.session_state.mensajes.append({
         "rol": "asistente",
@@ -728,14 +733,14 @@ def main() -> None:
         col_chat, col_reg = st.columns([2.2, 1])
 
         with col_chat:
-            ultimo_texto_asistente = ""
+            presentacion_mostrada = False
             for i, msg in enumerate(st.session_state.mensajes):
                 rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
                 texto_msg = msg.get("texto", "")
-                if rol_ui == "assistant" and texto_msg in TEXTOS_PRESENTACION and texto_msg == ultimo_texto_asistente:
-                    continue
-                if rol_ui == "assistant":
-                    ultimo_texto_asistente = texto_msg
+                if rol_ui == "assistant" and texto_msg in TEXTOS_PRESENTACION:
+                    if presentacion_mostrada:
+                        continue
+                    presentacion_mostrada = True
                 with st.chat_message(rol_ui):
                     if rol_ui == "assistant":
                         st.caption(str(msg.get("emisor", "U.L.T.R.O.N")) + " · " + str(msg.get("motor", "IA")))
