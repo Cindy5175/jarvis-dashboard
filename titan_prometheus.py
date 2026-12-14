@@ -19,12 +19,11 @@ TZ_BUIN = ZoneInfo("America/Santiago")
 CLAVE_ACCESO_DEFECTO = "lajefa"
 
 PROTOCOLO_GENERAL_ULTRON = (
-    "Protocolo de presentación activado. Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. "
-    "Analizo con claridad, voy al grano y respondo con criterio. El núcleo está en línea. ¿Qué vamos a resolver?"
+    "U.L.T.R.O.N en línea desde Nodo Buin. Al grano y sin rodeos: ¿qué resolvemos hoy, jefa?"
 )
 
 PROTOCOLO_ZIPA = (
-    "Sub-núcleo ZIPA en línea desde Nodo Buin. Apoyo táctico, síntesis clara y ejecución directa bajo las órdenes de la jefa."
+    "ZIPA activo en Nodo Buin. Listo para ejecutar bajo tus órdenes, jefa."
 )
 
 TEXTOS_PRESENTACION = {PROTOCOLO_GENERAL_ULTRON, PROTOCOLO_ZIPA}
