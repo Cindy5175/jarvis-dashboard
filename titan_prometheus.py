@@ -1,5 +1,4 @@
 from datetime import datetime
-import json
 import os
 import re
 from urllib.parse import quote
@@ -34,21 +33,18 @@ IDIOMAS_SOPORTADOS = {
     "Español": {
         "codigo": "es",
         "nombre_prompt": "español",
-        "locale_voz": "es-CL",
         "saludo": "Aquí estoy, jefa. U.L.T.R.O.N activo desde Nodo Buin.",
         "sin_motor": "Recibí tu consulta «{orden}» (modo {modo}), pero no respondió ningún motor externo. Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets.",
     },
     "Inglés": {
         "codigo": "en",
         "nombre_prompt": "inglés (English)",
-        "locale_voz": "en-US",
         "saludo": "Here, boss. U.L.T.R.O.N active from Buin Node.",
         "sin_motor": 'I received "{orden}" ({modo} mode), but no external engine replied right now. Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets.',
     },
     "Portugués": {
         "codigo": "pt",
         "nombre_prompt": "português (Português)",
-        "locale_voz": "pt-BR",
         "saludo": "Aqui, chefe. U.L.T.R.O.N ativo a partir do Nó Buin.",
         "sin_motor": 'Recebi "{orden}" ({modo} mode), mas nenhum motor externo respondeu agora. Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets.',
     },
@@ -62,8 +58,6 @@ MODOS_ULTRON = [
     "Red / OSINT / Automatización",
     "Contraste Dramático",
 ]
-
-PERFILES_VOZ = ["Auto masculina", "Cualquiera del idioma"]
 
 SALUDOS_SIMPLES = {
     "hola", "buenas", "buenos dias", "buenas tardes", "buenas noches",
@@ -239,10 +233,6 @@ def inicializar_estado() -> None:
         "traductor_activo": False,
         "idioma_traduccion": "Inglés",
         "enciclopedia_activa": True,
-        "voz_grave": False,
-        "perfil_voz": "Auto masculina",
-        "voz_navegador_pendiente": None,
-        "voz_locale_pendiente": "es-CL",
         "ultimo_motor": "IA",
         "mensajes": [],
         "notas": [],
@@ -260,8 +250,6 @@ def inicializar_estado() -> None:
         st.session_state["idioma_ultron"] = "Español"
     if st.session_state.get("idioma_traduccion") not in IDIOMAS_SOPORTADOS:
         st.session_state["idioma_traduccion"] = "Inglés"
-    if st.session_state.get("perfil_voz") not in PERFILES_VOZ:
-        st.session_state["perfil_voz"] = "Auto masculina"
 
 
 def aplicar_colores_acabado(estilo: dict) -> None:
@@ -284,7 +272,6 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
     trad_tag = "TRAD: " + st.session_state.idioma_traduccion.upper() if st.session_state.traductor_activo else "TRAD: OFF"
     enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
-    voz_tag = "ACTIVA" if st.session_state.voz_grave else "ESCRITO"
     idioma_tag = st.session_state.idioma_ultron.upper()
     motor_tag = st.session_state.ultimo_motor.upper()
 
@@ -292,7 +279,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     fondo = estilo["fondo_banner"]
     acento = estilo["texto_acento"]
 
-    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · MODO: " + voz_tag
+    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · SOLO TEXTO"
     hdr_html = (
         "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
         "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
@@ -307,45 +294,6 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
         "</body></html>"
     )
     components.html(hdr_html, height=78, scrolling=False)
-
-
-def preparar_texto_voz(texto: str) -> str:
-    limpio = re.sub(r"\[[^\]]*\]", " ", texto or "")
-    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("«", "").replace("»", "")
-    limpio = re.sub(r"\s+", " ", limpio).strip()
-    return limpio[:900]
-
-
-def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL", perfil_voz: str = "Auto masculina") -> None:
-    limpio = preparar_texto_voz(texto)
-    if not limpio:
-        return
-    prefijo_lang = (locale or "es-CL").split("-")[0].lower()
-    pitch = 0.68 if voz_grave else 1.05
-    rate = 0.94 if voz_grave else 1.04
-    buscar_masculina = perfil_voz == "Auto masculina"
-    payload = json.dumps({
-        "texto": limpio,
-        "locale": locale,
-        "prefijo": prefijo_lang,
-        "pitch": pitch,
-        "rate": rate,
-        "masculina": buscar_masculina,
-    })
-    html = (
-        "<!DOCTYPE html><html><body><script>(function(){try{if(!('speechSynthesis' in window))return;"
-        "var cfg=" + payload + ";window.speechSynthesis.cancel();"
-        "var u=new SpeechSynthesisUtterance(cfg.texto);u.lang=cfg.locale;u.pitch=cfg.pitch;u.rate=cfg.rate;"
-        "function pickVoice(){var v=window.speechSynthesis.getVoices()||[];"
-        "var porLang=v.filter(function(x){return x.lang&&x.lang.toLowerCase().indexOf(cfg.prefijo)===0;});"
-        "var pool=porLang.length?porLang:v;"
-        "if(cfg.masculina){for(var i=0;i<pool.length;i++){if(/(male|jorge|diego|carlos|enrique|pablo|mateo|alex|daniel|raul|jordi)/i.test(pool[i].name||''))return pool[i];}}"
-        "return pool[0]||null;}"
-        "function speakNow(){var chosen=pickVoice();if(chosen)u.voice=chosen;window.speechSynthesis.speak(u);}"
-        "if((window.speechSynthesis.getVoices()||[]).length>0){speakNow();}else{window.speechSynthesis.onvoiceschanged=speakNow;setTimeout(speakNow,250);}"
-        "}catch(e){}})();</script></body></html>"
-    )
-    components.html(html, height=1)
 
 
 def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str) -> str:
@@ -569,7 +517,6 @@ def ejecutar_orden_usuario(orden: str, solicitar_presentacion: bool = False) -> 
         else ""
     )
     registrar_mensaje_asistente(motor, respuesta, traduccion, texto_orden)
-    st.session_state.voz_navegador_pendiente = None
 
 
 def render_bloqueo_acceso() -> None:
@@ -609,7 +556,7 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
             index=list(ACABADOS_ESTILO.keys()).index(st.session_state.acabado),
         )
 
-        st.markdown("#### 📚 Enciclopedia & Voz")
+        st.markdown("#### 📚 Enciclopedia & Idioma")
         st.session_state.enciclopedia_activa = st.toggle(
             "Enciclopedia con circuitos (Wiki + Web)",
             value=st.session_state.enciclopedia_activa,
@@ -624,13 +571,6 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
                 idiomas_lista,
                 index=idiomas_lista.index(st.session_state.idioma_traduccion),
             )
-
-        st.session_state.voz_grave = st.toggle("Voz automática al responder", value=st.session_state.voz_grave)
-        st.session_state.perfil_voz = st.selectbox(
-            "Perfil de voz",
-            PERFILES_VOZ,
-            index=PERFILES_VOZ.index(st.session_state.perfil_voz),
-        )
 
         col1, col2 = st.columns(2)
         with col1:
@@ -690,7 +630,7 @@ def main() -> None:
         col_chat, col_reg = st.columns([2.2, 1])
 
         with col_chat:
-            for i, msg in enumerate(st.session_state.mensajes):
+            for msg in st.session_state.mensajes:
                 rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
                 texto_msg = (msg.get("texto") or "").strip()
                 if not texto_msg:
@@ -702,14 +642,6 @@ def main() -> None:
                     if msg.get("traduccion"):
                         st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
                         st.write(msg["traduccion"])
-                    if rol_ui == "assistant":
-                        if st.button("🔊 Escuchar", key="voz_msg_" + str(i)):
-                            reproducir_voz_navegador(
-                                texto_msg,
-                                True,
-                                IDIOMAS_SOPORTADOS[st.session_state.idioma_ultron]["locale_voz"],
-                                st.session_state.perfil_voz,
-                            )
 
             orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
             if orden:
