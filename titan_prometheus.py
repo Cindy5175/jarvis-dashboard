@@ -22,7 +22,7 @@ PROTOCOLO_GENERAL_ULTRON = (
 )
 
 PROTOCOLO_ZIPA = (
-    "Sub-núcleo ZIPA en línea desde Nodo Buin. Apoyo táctico, síntesis clara y ejecución directa bajo las órdenes de la jefa."
+    "Sub-núcleo ZIPA en linha desde Nodo Buin. Apoyo táctico, síntesis clara y ejecución directa bajo las órdenes de la jefa."
 )
 
 TEXTOS_PRESENTACION = {PROTOCOLO_GENERAL_ULTRON, PROTOCOLO_ZIPA}
@@ -355,3 +355,37 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     idioma_tag = st.session_state.idioma_ultron.upper()
     nucleo_tag = st.session_state.nucleo_activo
     motor_tag = st.session_state.ultimo_motor.upper()
+
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+
+    meta_fija = f"{estado_enlace} · MOTOR: {motor_tag} · {idioma_tag} · {enc_tag} · {trad_tag} · VOZ: {voz_tag}"
+    hdr_html = (
+        f"<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
+        f"<div style='border:1px solid {borde};background-color:{fondo};border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
+        f"<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · {nucleo_tag}</div>"
+        f"<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:{acento};margin-top:4px;'>"
+        f"BUIN · {ahora} · {meta_fija}</div></div>"
+        f"<script>(function(){{try{{var el=document.getElementById('ultron-clock-line');if(!el)return;"
+        f"var fmt=new Intl.DateTimeFormat('es-CL',{{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}});"
+        f"function upd(){{try{{var p=fmt.formatToParts(new Date());var m={{}};for(var i=0;i<p.length;i++){{m[p[i].type]=p[i].value;}}"
+        f"el.textContent='BUIN · '+m.day+'-'+m.month+'-'+m.year+' · '+m.hour+':'+m.minute+':'+m.second+' · {meta_fija}';}}catch(e){{}}}}"
+        f"upd();if(window.__ultronTimer)clearInterval(window.__ultronTimer);window.__ultronTimer=setInterval(upd,1000);}}catch(e){{}}}})();</script>"
+        f"</body></html>"
+    )
+    components.html(hdr_html, height=78, scrolling=False)
+
+
+def preparar_texto_voz(texto: str) -> str:
+    limpio = re.sub(r"\[[^\]]*\]", " ", texto or "")
+    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("ZIPA", "Zipa").replace("«", "").replace("»", "")
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    return limpio[:900]
+
+
+def reproducir_voz_navegador(
+    texto: str,
+    voz_grave: bool,
+    locale: str = "es-CL",
+    perfil_voz
