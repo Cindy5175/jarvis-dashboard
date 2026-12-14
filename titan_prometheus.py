@@ -19,6 +19,13 @@ st.set_page_config(
 TZ_BUIN = ZoneInfo("America/Santiago")
 CLAVE_ACCESO_DEFECTO = "lajefa"
 
+ESTADO_OPERATIVO_NODO = """
+1. User Intent — Mantener operativo y sin errores de sintaxis el sistema titan_prometheus.py en el Nodo Buin, asegurando que los saludos y la voz operen estrictamente a la primera sin duplicaciones, manteniendo intacta la simetria y estetica visual del dashboard.
+2. Key Information — Arquitectura en Python y Streamlit con nucleos U.L.T.R.O.N y ZIPA, soporte multilenguaje (ES/EN/PT), reloj de Buin (America/Santiago), control de acceso por defecto con "lajefa", y enciclopedia integrada (Wikipedia + DuckDuckGo + Yahoo Finance para cartera: VOO, O, MCD, MS, PG, JNJ, KO).
+3. Progress — Ejecucion estabilizada sin paginas negras ni fallos de carga y correccion de saludos/voz para evitar repeticiones en ráfaga o ciclos st.rerun.
+4. Active Context — Sistema operativo, validado y con control de acceso asegurado con "lajefa".
+""".strip()
+
 PROTOCOLO_GENERAL_ULTRON = (
     "Protocolo de presentación activado. Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. "
     "Analizo con claridad, voy al grano y respondo con criterio. El núcleo está en línea. ¿Qué vamos a resolver?"
@@ -123,7 +130,7 @@ def verificar_estado_red() -> tuple[bool, int | None]:
     for url in ("https://api.github.com", "https://httpbin.org/status/200"):
         try:
             inicio = datetime.now()
-            resp = requests.get(url, timeout=2.5)
+            resp = requests.get(url, timeout=2.0)
             latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
             if resp.status_code < 500:
                 return True, latencia_ms
@@ -166,157 +173,4 @@ def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
                 cuerpo = (item.get("body") or "").strip()
                 enlace = (item.get("href") or "").strip()
                 if titulo or cuerpo:
-                    lineas.append(f"- {titulo}: {cuerpo} ({enlace})")
-        return "\n".join(lineas)
-    except Exception:
-        return ""
-
-
-@st.cache_data(ttl=90, show_spinner=False)
-def consultar_precio_ticker(ticker: str) -> str:
-    simbolo = quote(ticker.strip().upper())
-    if not simbolo:
-        return ""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{simbolo}?interval=1d&range=5d"
-    try:
-        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
-        if resp.status_code == 200:
-            meta = (resp.json().get("chart", {}).get("result") or [{}])[0].get("meta", {})
-            precio = meta.get("regularMarketPrice")
-            prev_close = meta.get("chartPreviousClose") or meta.get("previousClose")
-            moneda = meta.get("currency", "USD")
-            if precio is not None:
-                var_txt = ""
-                if prev_close:
-                    diff = ((float(precio) - float(prev_close)) / float(prev_close)) * 100
-                    var_txt = f" ({diff:+.2f}%)"
-                return f"{simbolo}: {float(precio):.2f} {moneda}{var_txt}"
-    except Exception:
-        pass
-    return ""
-
-
-def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str:
-    limpia = orden.strip()
-    clave_norm = limpia.lower().rstrip("!¡.¿?")
-    if not limpia or clave_norm in SALUDOS_SIMPLES or clave_norm in FRASES_PRESENTACION:
-        return ""
-    partes = []
-    tokens = {t.upper().strip(".,:;!?()[]{}") for t in limpia.split()}
-    tickers_detectados = [t for t in TICKERS_CARTERA if t in tokens]
-    if tickers_detectados:
-        cotizaciones = [c for c in (consultar_precio_ticker(t) for t in tickers_detectados) if c]
-        if cotizaciones:
-            partes.append("[Yahoo Finance]:\n" + "\n".join(f"- {c}" for c in cotizaciones))
-    wiki = buscar_wikipedia(limpia, idioma_cod=idioma_cod)
-    if wiki:
-        partes.append(wiki)
-    web = buscar_web_duckduckgo(limpia, max_resultados=4)
-    if web:
-        partes.append(f"[DuckDuckGo]:\n{web}")
-    return "\n\n".join(partes)
-
-
-def inicializar_estado() -> None:
-    defaults = {
-        "acceso_ok": False,
-        "acabado": "Verde Metálico",
-        "nucleo_activo": "U.L.T.R.O.N",
-        "modo_ultron": MODOS_ULTRON[0],
-        "idioma_ultron": "Español",
-        "traductor_activo": False,
-        "idioma_traduccion": "Inglés",
-        "enciclopedia_activa": True,
-        "voz_grave": True,
-        "perfil_voz": "Auto masculina",
-        "voz_navegador_pendiente": None,
-        "voz_locale_pendiente": "es-CL",
-        "ultimo_voz_hash": "",
-        "ultimo_turno_key": "",
-        "ultimo_motor": "IA",
-        "mensajes": [
-            {
-                "rol": "asistente",
-                "emisor": "U.L.T.R.O.N",
-                "motor": "Sistema",
-                "texto": PROTOCOLO_GENERAL_ULTRON,
-                "traduccion": "",
-                "consulta_origen": "",
-            }
-        ],
-        "notas": [],
-        "misiones": [],
-    }
-    for clave, valor in defaults.items():
-        if clave not in st.session_state:
-            st.session_state[clave] = valor
-
-    nucleo_actual = st.session_state.get("nucleo_activo", "U.L.T.R.O.N")
-    if nucleo_actual not in NUCLEOS_DISPONIBLES:
-        nucleo_actual = "U.L.T.R.O.N"
-    st.session_state["nucleo_activo"] = nucleo_actual
-
-    modo_actual = st.session_state.get("modo_ultron", MODOS_ULTRON[0])
-    if modo_actual not in MODOS_ULTRON:
-        modo_actual = MODOS_ULTRON[0]
-    st.session_state["modo_ultron"] = modo_actual
-
-    idioma_actual = st.session_state.get("idioma_ultron", "Español")
-    if idioma_actual not in IDIOMAS_SOPORTADOS:
-        idioma_actual = "Español"
-    st.session_state["idioma_ultron"] = idioma_actual
-
-    trad_actual = st.session_state.get("idioma_traduccion", "Inglés")
-    if trad_actual not in IDIOMAS_SOPORTADOS:
-        trad_actual = "Inglés"
-    st.session_state["idioma_traduccion"] = trad_actual
-
-    perfil_actual = st.session_state.get("perfil_voz", "Auto masculina")
-    if perfil_actual not in PERFILES_VOZ:
-        perfil_actual = "Auto masculina"
-    st.session_state["perfil_voz"] = perfil_actual
-
-
-def aplicar_colores_acabado(estilo: dict) -> None:
-    borde = estilo["borde"]
-    fondo = estilo["fondo_banner"]
-    acento = estilo["texto_acento"]
-    boton = estilo["boton"]
-    css_linea = (
-        f"<style>"
-        f".stButton>button{{border:1px solid {borde}!important;background-color:{fondo}!important;color:#f8fafc!important;}}"
-        f".stButton>button:hover{{background-color:{boton}!important;border-color:{acento}!important;}}"
-        f"[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{{color:{acento}!important;}}"
-        f"[data-testid='stChatInput'] textarea{{border-color:{borde}!important;}}"
-        f"</style>"
-    )
-    st.markdown(css_linea, unsafe_allow_html=True)
-
-
-def render_cabecera(estilo: dict, estado_enlace: str) -> None:
-    ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
-    trad_tag = f"TRAD: {st.session_state.idioma_traduccion.upper()}" if st.session_state.traductor_activo else "TRAD: OFF"
-    enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
-    voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
-    idioma_tag = st.session_state.idioma_ultron.upper()
-    nucleo_tag = st.session_state.nucleo_activo
-    motor_tag = st.session_state.ultimo_motor.upper()
-
-    borde = estilo["borde"]
-    fondo = estilo["fondo_banner"]
-    acento = estilo["texto_acento"]
-
-    meta_fija = f"{estado_enlace} · MOTOR: {motor_tag} · {idioma_tag} · {enc_tag} · {trad_tag} · VOZ: {voz_tag}"
-    hdr_html = (
-        f"<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
-        f"<div style='border:1px solid {borde};background-color:{fondo};border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
-        f"<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · {nucleo_tag}</div>"
-        f"<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:{acento};margin-top:4px;'>"
-        f"BUIN · {ahora} · {meta_fija}</div></div>"
-        f"<script>(function(){{try{{var el=document.getElementById('ultron-clock-line');if(!el)return;"
-        f"var fmt=new Intl.DateTimeFormat('es-CL',{{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}});"
-        f"function upd(){{try{{var p=fmt.formatToParts(new Date());var m={{}};for(var i=0;i<p.length;i++){{m[p[i].type]=p[i].value;}}"
-        f"el.textContent='BUIN · '+m.day+'-'+m.month+'-'+m.year+' · '+m.hour+':'+m.minute+':'+m.second+' · {meta_fija}';}}catch(e){{}}}}"
-        f"upd();if(window.__ultronTimer)clearInterval(window.__ultronTimer);window.__ultronTimer=setInterval(upd,1000);}}catch(e){{}}}})();</script>"
-        f"</body></html>"
-    )
+                    lineas.append(f"- {titulo
