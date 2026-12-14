@@ -609,21 +609,3 @@ def responder_ia(
     system_prompt = construir_prompt_cerebro(modo, idioma, emisor, contexto_extra=contexto_extra)
     orden_enriquecida = (
         f"{orden}\n\n--- CONTEXTO RECUPERADO ---\n{contexto_extra}" if contexto_extra else orden
-    )
-    temperatura = 0.35 if contexto_extra else (0.4 if modo != "Contraste Dramático" else 0.25)
-
-    salida_groq = consultar_groq(system_prompt, historial, orden_enriquecida, temperatura)
-    if salida_groq:
-        return salida_groq, "Groq+Enc" if contexto_extra else "Groq"
-
-    salida_gemini = consultar_gemini(system_prompt, historial, orden_enriquecida, temperatura)
-    if salida_gemini:
-        return salida_gemini, "Gemini+Enc" if contexto_extra else "Gemini"
-
-    salida_openai = consultar_openai(system_prompt, historial, orden_enriquecida, temperatura)
-    if salida_openai:
-        return salida_openai, "OpenAI+Enc" if contexto_extra else "OpenAI"
-
-    salida_libre = consultar_sin_llave(system_prompt, orden_enriquecida)
-    if salida_libre:
-        return salida_libre, "Libre+Enc" if contexto_extra else
