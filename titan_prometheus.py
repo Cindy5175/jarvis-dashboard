@@ -19,13 +19,6 @@ st.set_page_config(
 TZ_BUIN = ZoneInfo("America/Santiago")
 CLAVE_ACCESO_DEFECTO = "lajefa"
 
-ESTADO_OPERATIVO_NODO = """
-1. User Intent — Mantener operativo y sin errores de sintaxis el sistema titan_prometheus.py en el Nodo Buin, asegurando que los saludos y la voz operen estrictamente a la primera sin duplicaciones, manteniendo intacta la simetria y estetica visual del dashboard.
-2. Key Information — Arquitectura en Python y Streamlit con nucleos U.L.T.R.O.N y ZIPA, soporte multilenguaje (ES/EN/PT), reloj de Buin (America/Santiago), control de acceso por defecto con "lajefa", y enciclopedia integrada (Wikipedia + DuckDuckGo + Yahoo Finance para cartera: VOO, O, MCD, MS, PG, JNJ, KO).
-3. Progress — Ejecucion estabilizada sin paginas negras ni fallos de carga y correccion de saludos/voz para evitar repeticiones en ráfaga o ciclos st.rerun.
-4. Active Context — Sistema operativo, validado y con control de acceso asegurado con "lajefa".
-""".strip()
-
 PROTOCOLO_GENERAL_ULTRON = (
     "Protocolo de presentación activado. Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. "
     "Analizo con claridad, voy al grano y respondo con criterio. El núcleo está en línea. ¿Qué vamos a resolver?"
@@ -38,7 +31,12 @@ PROTOCOLO_ZIPA = (
 TEXTOS_PRESENTACION = {PROTOCOLO_GENERAL_ULTRON, PROTOCOLO_ZIPA}
 
 FRASES_PRESENTACION = {
-    "presentate", "preséntate", "dime quien eres", "dime quién eres", "quien eres", "quién eres",
+    "presentate",
+    "preséntate",
+    "dime quien eres",
+    "dime quién eres",
+    "quien eres",
+    "quién eres",
 }
 
 NUCLEOS_DISPONIBLES = ["U.L.T.R.O.N", "ZIPA"]
@@ -49,41 +47,73 @@ IDIOMAS_SOPORTADOS = {
         "nombre_prompt": "español",
         "locale_voz": "es-CL",
         "saludo": "Aquí estoy, jefa. Activo con {emisor} desde Nodo Buin. ¿En qué te ayudo?",
-        "sin_motor": "Recibí tu consulta «{orden}» ({emisor} · modo {modo}), pero no respondió ningún motor externo. Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets.",
+        "sin_motor": (
+            "Recibí tu consulta «{orden}» ({emisor} · modo {modo}), pero no respondió ningún motor externo. "
+            "Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets."
+        ),
     },
     "Inglés": {
         "codigo": "en",
         "nombre_prompt": "inglés (English)",
         "locale_voz": "en-US",
         "saludo": "I am here, boss. Active with {emisor} from Buin Node. How can I help?",
-        "sin_motor": "I received \"{orden}\" ({emisor} · {modo} mode), but no external engine replied right now. Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets.",
+        "sin_motor": (
+            'I received "{orden}" ({emisor} · {modo} mode), but no external engine replied right now. '
+            "Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets."
+        ),
     },
     "Portugués": {
         "codigo": "pt",
         "nombre_prompt": "português (Português)",
         "locale_voz": "pt-BR",
         "saludo": "Estou aqui, chefe. Ativo com {emisor} a partir do Nó Buin. Como posso ajudar?",
-        "sin_motor": "Recebi \"{orden}\" ({emisor} · modo {modo}), mas nenhum motor externo respondeu agora. Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets.",
+        "sin_motor": (
+            'Recebi "{orden}" ({emisor} · modo {modo}), mas nenhum motor externo respondeu agora. '
+            "Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets."
+        ),
     },
 }
 
 MODOS_ULTRON = [
-    "Biotecnología", "Cálculo", "Ingeniería",
-    "Auditoría y Estrés", "Red / OSINT / Automatización", "Contraste Dramático",
+    "Biotecnología",
+    "Cálculo",
+    "Ingeniería",
+    "Auditoría y Estrés",
+    "Red / OSINT / Automatización",
+    "Contraste Dramático",
 ]
 
 PERFILES_VOZ = ["Auto masculina", "Cualquiera del idioma"]
 
 SALUDOS_SIMPLES = {
-    "hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches",
-    "ey", "hey", "qué tal", "que tal", "hello", "hi", "oi", "olá", "ola",
+    "hola",
+    "buenas",
+    "buenos días",
+    "buenos dias",
+    "buenas tardes",
+    "buenas noches",
+    "ey",
+    "hey",
+    "qué tal",
+    "que tal",
+    "hello",
+    "hi",
+    "oi",
+    "olá",
+    "ola",
 }
 
 TICKERS_CARTERA = ["VOO", "O", "MCD", "MS", "PG", "JNJ", "KO"]
 
 PROMPTS_NUCLEO = {
-    "U.L.T.R.O.N": "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile). Responde con precisión, coherencia y naturalidad a cualquier pregunta o tarea de la jefa.",
-    "ZIPA": "Eres ZIPA, el sub-núcleo táctico y analítico en el Nodo Buin (Chile), trabajando bajo las órdenes de la jefa. Responde con claridad y orden.",
+    "U.L.T.R.O.N": (
+        "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile). "
+        "Responde con precisión, coherencia y naturalidad a cualquier pregunta o tarea de la jefa."
+    ),
+    "ZIPA": (
+        "Eres ZIPA, el sub-núcleo táctico y analítico en el Nodo Buin (Chile), "
+        "trabajando bajo las órdenes de la jefa. Responde con claridad y orden."
+    ),
 }
 
 PROMPTS_MODOS = {
@@ -96,9 +126,24 @@ PROMPTS_MODOS = {
 }
 
 ACABADOS_ESTILO = {
-    "Verde Metálico": {"borde": "#10b981", "fondo_banner": "#064e3b", "texto_acento": "#34d399", "boton": "#059669"},
-    "Rojo Metálico": {"borde": "#ef4444", "fondo_banner": "#7f1d1d", "texto_acento": "#f87171", "boton": "#dc2626"},
-    "Titanio Oscuro": {"borde": "#94a3b8", "fondo_banner": "#1e293b", "texto_acento": "#e2e8f0", "boton": "#475569"},
+    "Verde Metálico": {
+        "borde": "#10b981",
+        "fondo_banner": "#064e3b",
+        "texto_acento": "#34d399",
+        "boton": "#059669",
+    },
+    "Rojo Metálico": {
+        "borde": "#ef4444",
+        "fondo_banner": "#7f1d1d",
+        "texto_acento": "#f87171",
+        "boton": "#dc2626",
+    },
+    "Titanio Oscuro": {
+        "borde": "#94a3b8",
+        "fondo_banner": "#1e293b",
+        "texto_acento": "#e2e8f0",
+        "boton": "#475569",
+    },
 }
 
 
@@ -158,6 +203,7 @@ def buscar_wikipedia(consulta: str, idioma_cod: str = "es") -> str:
             continue
     return ""
 
+
 @st.cache_data(ttl=120, show_spinner=False)
 def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
     limpia = re.sub(r"\s+", " ", consulta).strip()
@@ -165,6 +211,7 @@ def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
         return ""
     try:
         from duckduckgo_search import DDGS
+
         lineas = []
         with DDGS() as ddgs:
             for item in ddgs.text(limpia, max_results=max_resultados):
@@ -176,3 +223,70 @@ def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
         return "\n".join(lineas)
     except Exception:
         return ""
+
+
+@st.cache_data(ttl=90, show_spinner=False)
+def consultar_precio_ticker(ticker: str) -> str:
+    simbolo = quote(ticker.strip().upper())
+    if not simbolo:
+        return ""
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{simbolo}?interval=1d&range=5d"
+    try:
+        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        if resp.status_code == 200:
+            meta = (resp.json().get("chart", {}).get("result") or [{}])[0].get("meta", {})
+            precio = meta.get("regularMarketPrice")
+            prev_close = meta.get("chartPreviousClose") or meta.get("previousClose")
+            moneda = meta.get("currency", "USD")
+            if precio is not None:
+                var_txt = ""
+                if prev_close:
+                    diff = ((float(precio) - float(prev_close)) / float(prev_close)) * 100
+                    var_txt = f" ({diff:+.2f}%)"
+                return f"{simbolo}: {float(precio):.2f} {moneda}{var_txt}"
+    except Exception:
+        pass
+    return ""
+
+
+def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str:
+    limpia = orden.strip()
+    clave_norm = limpia.lower().rstrip("!¡.¿?")
+    if not limpia or clave_norm in SALUDOS_SIMPLES or clave_norm in FRASES_PRESENTACION:
+        return ""
+    partes = []
+    tokens = {t.upper().strip(".,:;!?()[]{}") for t in limpia.split()}
+    tickers_detectados = [t for t in TICKERS_CARTERA if t in tokens]
+    if tickers_detectados:
+        cotizaciones = [c for c in (consultar_precio_ticker(t) for t in tickers_detectados) if c]
+        if cotizaciones:
+            partes.append("[Yahoo Finance]:\n" + "\n".join(f"- {c}" for c in cotizaciones))
+    wiki = buscar_wikipedia(limpia, idioma_cod=idioma_cod)
+    if wiki:
+        partes.append(wiki)
+    web = buscar_web_duckduckgo(limpia, max_resultados=4)
+    if web:
+        partes.append("[DuckDuckGo]:\n" + web)
+    return "\n\n".join(partes)
+
+
+def inicializar_estado() -> None:
+    defaults = {
+        "acceso_ok": False,
+        "acabado": "Verde Metálico",
+        "nucleo_activo": "U.L.T.R.O.N",
+        "modo_ultron": MODOS_ULTRON[0],
+        "idioma_ultron": "Español",
+        "traductor_activo": False,
+        "idioma_traduccion": "Inglés",
+        "enciclopedia_activa": True,
+        "voz_grave": True,
+        "perfil_voz": "Auto masculina",
+        "voz_navegador_pendiente": None,
+        "voz_locale_pendiente": "es-CL",
+        "ultimo_voz_hash": "",
+        "ultimo_turno_key": "",
+        "ultimo_motor": "IA",
+        "mensajes": [
+            {
+                "rol": "
