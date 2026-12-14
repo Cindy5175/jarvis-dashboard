@@ -146,7 +146,7 @@ def buscar_wikipedia(consulta: str, idioma_cod: str = "es") -> str:
     if not termino:
         return ""
     for lang in (idioma_cod, "es", "en"):
-        url = f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{termino}"
+        url = "https://" + lang + ".wikipedia.org/api/rest_v1/page/summary/" + termino
         try:
             resp = requests.get(url, headers={"User-Agent": "ULTRON-NodoBuin/1.0"}, timeout=4)
             if resp.status_code == 200:
@@ -154,7 +154,7 @@ def buscar_wikipedia(consulta: str, idioma_cod: str = "es") -> str:
                 extracto = (data.get("extract") or "").strip()
                 titulo = (data.get("title") or consulta).strip()
                 if extracto and data.get("type") != "disambiguation":
-                    return f"[Wikipedia ({lang}) · {titulo}]: {extracto[:900]}"
+                    return "[Wikipedia (" + lang + ") · " + titulo + "]: " + extracto[:900]
         except Exception:
             continue
     return ""
@@ -185,7 +185,7 @@ def consultar_precio_ticker(ticker: str) -> str:
     simbolo = quote(ticker.strip().upper())
     if not simbolo:
         return ""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{simbolo}?interval=1d&range=5d"
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + simbolo + "?interval=1d&range=5d"
     try:
         resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
         if resp.status_code == 200:
@@ -197,8 +197,8 @@ def consultar_precio_ticker(ticker: str) -> str:
                 var_txt = ""
                 if prev_close:
                     diff = ((float(precio) - float(prev_close)) / float(prev_close)) * 100
-                    var_txt = f" ({diff:+.2f}%)"
-                return f"{simbolo}: {float(precio):.2f} {moneda}{var_txt}"
+                    var_txt = " (" + ("+" if diff >= 0 else "") + f"{diff:.2f}%)"
+                return simbolo + ": " + f"{float(precio):.2f}" + " " + str(moneda) + var_txt
     except Exception:
         pass
     return ""
@@ -216,7 +216,7 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
     if tickers_detectados:
         cotizaciones = [c for c in (consultar_precio_ticker(t) for t in tickers_detectados) if c]
         if cotizaciones:
-            partes.append("[Yahoo Finance]:\n" + "\n".join(f"- {c}" for c in cotizaciones))
+            partes.append("[Yahoo Finance]:\n" + "\n".join("- " + c for c in cotizaciones))
 
     wiki = buscar_wikipedia(limpia, idioma_cod=idioma_cod)
     if wiki:
@@ -224,7 +224,7 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
 
     web = buscar_web_duckduckgo(limpia, max_resultados=4)
     if web:
-        partes.append(f"[DuckDuckGo]:\n{web}")
+        partes.append("[DuckDuckGo]:\n" + web)
 
     return "\n\n".join(partes)
 
@@ -278,23 +278,19 @@ def aplicar_colores_acabado(estilo: dict) -> None:
     acento = estilo["texto_acento"]
     boton = estilo["boton"]
     css_linea = (
-        f"<style>"
-        f".stButton>button{{border:1px solid {borde}!important;background-color:{fondo}!important;color:#f8fafc!important;}}"
-        f".stButton>button:hover{{background-color:{boton}!important;border-color:{acento}!important;}}"
-        f"[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{{color:{acento}!important;}}"
-        f"[data-testid='stChatInput'] textarea{{border-color:{borde}!important;}}"
-        f"</style>"
+        "<style>"
+        ".stButton>button{border:1px solid " + borde + "!important;background-color:" + fondo + "!important;color:#f8fafc!important;}"
+        ".stButton>button:hover{background-color:" + boton + "!important;border-color:" + acento + "!important;}"
+        "[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{color:" + acento + "!important;}"
+        "[data-testid='stChatInput'] textarea{border-color:" + borde + "!important;}"
+        "</style>"
     )
     st.markdown(css_linea, unsafe_allow_html=True)
 
 
 def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
-    trad_tag = (
-        "TRAD: " + st.session_state.idioma_traduccion.upper()
-        if st.session_state.traductor_activo
-        else "TRAD: OFF"
-    )
+    trad_tag = "TRAD: " + st.session_state.idioma_traduccion.upper() if st.session_state.traductor_activo else "TRAD: OFF"
     enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
     voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
     idioma_tag = st.session_state.idioma_ultron.upper()
@@ -305,43 +301,387 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     fondo = estilo["fondo_banner"]
     acento = estilo["texto_acento"]
 
-    meta_fija = (
-        estado_enlace
-        + " · MOTOR: "
-        + motor_tag
-        + " · "
-        + idioma_tag
-        + " · "
-        + enc_tag
-        + " · "
-        + trad_tag
-        + " · VOZ: "
-        + voz_tag
-    )
+    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · VOZ: " + voz_tag
     hdr_html = (
         "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
-        "<div style='border:1px solid "
-        + borde
-        + ";background-color:"
-        + fondo
-        + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
-        "<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · "
-        + nucleo_tag
-        + "</div>"
-        "<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:"
-        + acento
-        + ";margin-top:4px;'>BUIN · "
-        + ahora
-        + " · "
-        + meta_fija
-        + "</div></div>"
+        "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
+        "<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · " + nucleo_tag + "</div>"
+        "<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:" + acento + ";margin-top:4px;'>"
+        "BUIN · " + ahora + " · " + meta_fija + "</div></div>"
         "<script>(function(){try{var el=document.getElementById('ultron-clock-line');if(!el)return;"
         "var fmt=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});"
         "function upd(){try{var p=fmt.formatToParts(new Date());var m={};for(var i=0;i<p.length;i++){m[p[i].type]=p[i].value;}"
-        "el.textContent='BUIN · '+m.day+'-'+m.month+'-'+m.year+' · '+m.hour+':'+m.minute+':'+m.second+' · "
-        + meta_fija
-        + "';}catch(e){}}"
+        "el.textContent='BUIN · '+m.day+'-'+m.month+'-'+m.year+' · '+m.hour+':'+m.minute+':'+m.second+' · " + meta_fija + "';}catch(e){}}"
         "upd();if(window.__ultronTimer)clearInterval(window.__ultronTimer);window.__ultronTimer=setInterval(upd,1000);}catch(e){}})();</script>"
         "</body></html>"
     )
     components.html(hdr_html, height=78, scrolling=False)
+
+
+def preparar_texto_voz(texto: str) -> str:
+    limpio = re.sub(r"\[[^\]]*\]", " ", texto or "")
+    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("ZIPA", "Zipa").replace("«", "").replace("»", "")
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    return limpio[:900]
+
+
+def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL", perfil_voz: str = "Auto masculina") -> None:
+    limpio = preparar_texto_voz(texto)
+    if not limpio:
+        return
+    prefijo_lang = (locale or "es-CL").split("-")[0].lower()
+    pitch = 0.68 if voz_grave else 1.05
+    rate = 0.94 if voz_grave else 1.04
+    buscar_masculina = perfil_voz == "Auto masculina"
+    payload = json.dumps({
+        "texto": limpio,
+        "locale": locale,
+        "prefijo": prefijo_lang,
+        "pitch": pitch,
+        "rate": rate,
+        "masculina": buscar_masculina,
+    })
+    html = (
+        "<!DOCTYPE html><html><body><script>(function(){try{if(!('speechSynthesis' in window))return;"
+        "var cfg=" + payload + ";window.speechSynthesis.cancel();"
+        "var u=new SpeechSynthesisUtterance(cfg.texto);u.lang=cfg.locale;u.pitch=cfg.pitch;u.rate=cfg.rate;"
+        "function pickVoice(){var v=window.speechSynthesis.getVoices()||[];"
+        "var porLang=v.filter(function(x){return x.lang&&x.lang.toLowerCase().indexOf(cfg.prefijo)===0;});"
+        "var pool=porLang.length?porLang:v;"
+        "if(cfg.masculina){for(var i=0;i<pool.length;i++){if(/(male|jorge|diego|carlos|enrique|pablo|mateo|alex|daniel|raul|jordi)/i.test(pool[i].name||''))return pool[i];}}"
+        "return pool[0]||null;}"
+        "function speakNow(){var chosen=pickVoice();if(chosen)u.voice=chosen;window.speechSynthesis.speak(u);}"
+        "if((window.speechSynthesis.getVoices()||[]).length>0){speakNow();}else{window.speechSynthesis.onvoiceschanged=speakNow;setTimeout(speakNow,250);}"
+        "}catch(e){}})();</script></body></html>"
+    )
+    components.html(html, height=1)
+    def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str, emisor: str) -> str:
+    cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
+    limpio = orden.strip().lower().rstrip("!¡.¿?")
+    if limpio in SALUDOS_SIMPLES:
+        return cfg["saludo"].format(emisor=emisor)
+    return cfg["sin_motor"].format(orden=orden, emisor=emisor, modo=modo)
+
+
+def construir_prompt_cerebro(modo: str, idioma: str, emisor: str, contexto_extra: str = "") -> str:
+    base_nucleo = PROMPTS_NUCLEO.get(emisor, PROMPTS_NUCLEO["U.L.T.R.O.N"])
+    base_modo = PROMPTS_MODOS.get(modo, "")
+    nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
+    regla_contexto = " Usa los datos verificados entregados sin inventar cifras ni fechas." if contexto_extra else ""
+    return base_nucleo + " " + base_modo + regla_contexto + " Responde de forma directa y en " + nombre_idioma + "."
+
+
+def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GROQ_API_KEY")
+    if not api_key:
+        return None
+    modelos = [obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile"), "llama-3.1-8b-instant"]
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+                json={"model": modelo, "messages": mensajes, "temperature": temperatura},
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                contenido = resp.json()["choices"][0]["message"]["content"].strip()
+                if contenido:
+                    return contenido
+        except Exception:
+            continue
+    return None
+
+
+def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    modelos = [obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash"), "gemini-2.0-flash"]
+    contents = []
+    for item in historial[-14:]:
+        rol_gemini = "model" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
+    contents.append({"role": "user", "parts": [{"text": orden}]})
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://generativelanguage.googleapis.com/v1beta/models/" + modelo + ":generateContent?key=" + api_key,
+                headers={"Content-Type": "application/json"},
+                json={
+                    "system_instruction": {"parts": [{"text": system_prompt}]},
+                    "contents": contents,
+                    "generationConfig": {"temperature": temperatura},
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                candidatos = resp.json().get("candidates", [])
+                if candidatos:
+                    partes = candidatos[0].get("content", {}).get("parts", [])
+                    texto_salida = "".join(p.get("text", "") for p in partes).strip()
+                    if texto_salida:
+                        return texto_salida
+        except Exception:
+            continue
+    return None
+
+
+def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("OPENAI_API_KEY")
+    if not api_key:
+        return None
+    modelo = obtener_secreto("OPENAI_MODEL", "gpt-4o-mini")
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+    try:
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+            json={"model": modelo, "messages": mensajes, "temperature": temperatura},
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            contenido = resp.json()["choices"][0]["message"]["content"].strip()
+            if contenido:
+                return contenido
+    except Exception:
+        return None
+    return None
+
+
+def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
+    prompt_completo = (system_prompt + "\n\nConsulta: " + orden).strip()
+    try:
+        resp = requests.post(
+            "https://text.pollinations.ai/",
+            headers={"Content-Type": "application/json"},
+            json={"messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": orden}], "model": "openai"},
+            timeout=16,
+        )
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+    try:
+        url = "https://text.pollinations.ai/" + quote(prompt_completo[:900]) + "?model=openai"
+        resp = requests.get(url, timeout=16)
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+    return None
+
+
+def responder_ia(orden: str, modo: str, idioma: str, emisor: str, historial: list[dict]) -> tuple[str, str]:
+    idioma_cod = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["codigo"]
+    contexto_extra = recolectar_contexto_enciclopedico(orden, idioma_cod) if st.session_state.get("enciclopedia_activa", True) else ""
+    system_prompt = construir_prompt_cerebro(modo, idioma, emisor, contexto_extra)
+    orden_enriquecida = orden + "\n\n--- CONTEXTO ---\n" + contexto_extra if contexto_extra else orden
+    temperatura = 0.35 if contexto_extra else (0.4 if modo != "Contraste Dramático" else 0.25)
+
+    for fn, tag in (
+        (consultar_groq, "Groq"),
+        (consultar_gemini, "Gemini"),
+        (consultar_openai, "OpenAI"),
+        (lambda s, h, o, t: consultar_sin_llave(s, o), "Libre"),
+    ):
+        salida = fn(system_prompt, historial, orden_enriquecida, temperatura)
+        if salida:
+            etiqueta = tag + "+Enc" if contexto_extra else tag
+            return salida, etiqueta
+
+    if contexto_extra:
+        return "Datos recuperados:\n\n" + contexto_extra, "Enciclopedia"
+    return respuesta_coherente_contingencia(orden, modo, idioma, emisor), "Sin enlace"
+
+
+def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
+    limpio = (texto or "").strip()
+    if not limpio or (idioma_origen and idioma_origen == idioma_destino):
+        return ""
+    nombre_destino = IDIOMAS_SOPORTADOS.get(idioma_destino, IDIOMAS_SOPORTADOS["Inglés"])["nombre_prompt"]
+    prompt_trad = "Traduce al " + nombre_destino + " con precisión y naturalidad. Devuelve solo la traducción:\n\n" + limpio
+    for fn in (consultar_groq, consultar_gemini, consultar_openai):
+        trad = fn(prompt_trad, [], limpio, 0.2)
+        if trad:
+            return trad
+    return consultar_sin_llave(prompt_trad, limpio) or ""
+
+
+def activar_voz_para_texto(texto: str, idioma: str) -> None:
+    locale = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["locale_voz"]
+    if not st.session_state.voz_grave:
+        st.session_state.voz_navegador_pendiente = None
+        return
+    st.session_state.voz_navegador_pendiente = texto
+    st.session_state.voz_locale_pendiente = locale
+
+
+def registrar_mensaje_asistente(
+    emisor: str,
+    motor: str,
+    texto: str,
+    traduccion: str = "",
+    consulta_origen: str = "",
+    evitar_duplicado_presentacion: bool = False,
+) -> bool:
+    es_protocolo = texto in TEXTOS_PRESENTACION or evitar_duplicado_presentacion
+    if es_protocolo:
+        for m in reversed(st.session_state.mensajes):
+            if m.get("rol") == "asistente" and m.get("texto") == texto:
+                return False
+    st.session_state.mensajes.append({
+        "rol": "asistente",
+        "emisor": emisor,
+        "motor": motor,
+        "texto": texto,
+        "traduccion": traduccion,
+        "consulta_origen": consulta_origen,
+    })
+    return True
+
+
+def ejecutar_orden_usuario(orden: str) -> None:
+    texto_orden = (orden or "").strip()
+    if not texto_orden:
+        return
+    emisor = st.session_state.nucleo_activo
+    modo = st.session_state.modo_ultron
+    idioma = st.session_state.idioma_ultron
+    st.session_state.mensajes.append({
+        "rol": "usuario",
+        "emisor": "Jefa",
+        "motor": "",
+        "texto": texto_orden,
+        "traduccion": "",
+        "consulta_origen": "",
+    })
+    limpia = texto_orden.lower().rstrip("!¡.¿?")
+    if limpia in FRASES_PRESENTACION:
+        respuesta = PROTOCOLO_ZIPA if emisor == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
+        motor = "Sistema"
+    elif limpia in SALUDOS_SIMPLES:
+        respuesta = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["saludo"].format(emisor=emisor)
+        motor = "Sistema"
+    else:
+        respuesta, motor = responder_ia(texto_orden, modo, idioma, emisor, st.session_state.mensajes[:-1])
+    st.session_state.ultimo_motor = motor
+    traduccion = (
+        traducir_texto(respuesta, st.session_state.idioma_traduccion, idioma)
+        if st.session_state.traductor_activo
+        else ""
+    )
+    registrar_mensaje_asistente(emisor, motor, respuesta, traduccion, texto_orden, limpia in FRASES_PRESENTACION)
+    activar_voz_para_texto(respuesta, idioma)
+
+
+def render_bloqueo_acceso() -> None:
+    clave_esperada = obtener_secreto("ACCESO_CLAVE") or obtener_secreto("ULTRON_PASS") or CLAVE_ACCESO_DEFECTO
+    st.markdown("### 🔐 Control de Acceso · Nodo Buin")
+    with st.form("form_acceso_ultron", clear_on_submit=True):
+        clave_ingresada = st.text_input("Clave de acceso", type="password")
+        if st.form_submit_button("Activar enlace"):
+            if clave_ingresada == clave_esperada:
+                st.session_state.acceso_ok = True
+                st.rerun()
+            else:
+                st.error("Clave incorrecta.")
+
+
+def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
+    with st.sidebar:
+        st.markdown("#### ⚙️ Control del Núcleo")
+        _, _, nombre_nodo = obtener_coordenadas_nodo()
+        lat_txt = " (" + str(latencia_ms) + " ms)" if latencia_ms is not None else ""
+        st.caption(nombre_nodo + " · " + estado_enlace + lat_txt)
+
+        st.session_state.nucleo_activo = st.selectbox(
+            "Núcleo activo",
+            NUCLEOS_DISPONIBLES,
+            index=NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo),
+        )
+        st.session_state.modo_ultron = st.selectbox(
+            "Modo de análisis",
+            MODOS_ULTRON,
+            index=MODOS_ULTRON.index(st.session_state.modo_ultron),
+        )
+        idiomas_lista = list(IDIOMAS_SOPORTADOS.keys())
+        st.session_state.idioma_ultron = st.selectbox(
+            "Idioma",
+            idiomas_lista,
+            index=idiomas_lista.index(st.session_state.idioma_ultron),
+        )
+        st.session_state.acabado = st.selectbox(
+            "Acabado visual",
+            list(ACABADOS_ESTILO.keys()),
+            index=list(ACABADOS_ESTILO.keys()).index(st.session_state.acabado),
+        )
+
+        st.markdown("#### 📚 Enciclopedia & Voz")
+        st.session_state.enciclopedia_activa = st.toggle(
+            "Enciclopedia con circuitos (Wiki + Web)",
+            value=st.session_state.enciclopedia_activa,
+        )
+        st.session_state.traductor_activo = st.toggle(
+            "Traducción automática",
+            value=st.session_state.traductor_activo,
+        )
+        if st.session_state.traductor_activo:
+            st.session_state.idioma_traduccion = st.selectbox(
+                "Idioma destino",
+                idiomas_lista,
+                index=idiomas_lista.index(st.session_state.idioma_traduccion),
+            )
+
+        st.session_state.voz_grave = st.toggle("Voz activa", value=st.session_state.voz_grave)
+        st.session_state.perfil_voz = st.selectbox(
+            "Perfil de voz",
+            PERFILES_VOZ,
+            index=PERFILES_VOZ.index(st.session_state.perfil_voz),
+        )
+
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("Preséntate", use_container_width=True):
+                ejecutar_orden_usuario("preséntate")
+                st.rerun()
+        with col2:
+            if st.button("Limpiar chat", use_container_width=True):
+                texto_base = PROTOCOLO_ZIPA if st.session_state.nucleo_activo == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
+                st.session_state.mensajes = [{
+                    "rol": "asistente",
+                    "emisor": st.session_state.nucleo_activo,
+                    "motor": "Sistema",
+                    "texto": texto_base,
+                    "traduccion": "",
+                    "consulta_origen": "",
+                }]
+                st.rerun()
+
+
+def render_registro_operativo() -> None:
+    tab_notas, tab_misiones = st.tabs(["📝 Registro y notas", "🎯 Misiones"])
+    with tab_notas:
