@@ -165,7 +165,6 @@ def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
         return ""
     try:
         from duckduckgo_search import DDGS
-
         lineas = []
         with DDGS() as ddgs:
             for item in ddgs.text(limpia, max_results=max_resultados):
@@ -177,13 +176,3 @@ def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
         return "\n".join(lineas)
     except Exception:
         return ""
-    try:
-        from duckduckgo_search import DDGS
-        lineas = []
-        with DDGS() as ddgs:
-            for item in ddgs.text(limpia, max_results=max_resultados):
-                titulo = (item.get("title") or "").strip()
-                cuerpo = (item.get("body") or "").strip()
-                enlace = (item.get("href") or "").strip()
-                if titulo or cuerpo:
-                    lineas.append(f"- {titulo
