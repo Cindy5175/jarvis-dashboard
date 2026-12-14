@@ -18,15 +18,9 @@ st.set_page_config(
 TZ_BUIN = ZoneInfo("America/Santiago")
 CLAVE_ACCESO_DEFECTO = "lajefa"
 
-PROTOCOLO_GENERAL_ULTRON = (
-    "U.L.T.R.O.N en línea desde Nodo Buin. Al grano y sin rodeos: ¿qué resolvemos hoy, jefa?"
+PROTOCOLO_ULTRON = (
+    "Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. Respuesta directa y clara para la jefa."
 )
-
-PROTOCOLO_ZIPA = (
-    "ZIPA activo en Nodo Buin. Listo para ejecutar bajo tus órdenes, jefa."
-)
-
-TEXTOS_PRESENTACION = {PROTOCOLO_GENERAL_ULTRON, PROTOCOLO_ZIPA}
 
 FRASES_PRESENTACION = {
     "presentate",
@@ -35,31 +29,31 @@ FRASES_PRESENTACION = {
     "dime quién eres",
     "quien eres",
     "quién eres",
+    "quien sos",
+    "quién sos",
 }
-
-NUCLEOS_DISPONIBLES = ["U.L.T.R.O.N", "ZIPA"]
 
 IDIOMAS_SOPORTADOS = {
     "Español": {
         "codigo": "es",
         "nombre_prompt": "español",
         "locale_voz": "es-CL",
-        "saludo": "Aquí estoy, jefa. Activo con {emisor} desde Nodo Buin. ¿En qué te ayudo?",
-        "sin_motor": "Recibí tu consulta «{orden}» ({emisor} · modo {modo}), pero no respondió ningún motor externo. Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets.",
+        "saludo": "Aquí estoy, jefa. U.L.T.R.O.N activo desde Nodo Buin.",
+        "sin_motor": "Recibí tu consulta «{orden}» (modo {modo}), pero no respondió ningún motor externo. Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets.",
     },
     "Inglés": {
         "codigo": "en",
         "nombre_prompt": "inglés (English)",
         "locale_voz": "en-US",
-        "saludo": "I am here, boss. Active with {emisor} from Buin Node. How can I help?",
-        "sin_motor": 'I received "{orden}" ({emisor} · {modo} mode), but no external engine replied right now. Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets.',
+        "saludo": "Here, boss. U.L.T.R.O.N active from Buin Node.",
+        "sin_motor": 'I received "{orden}" ({modo} mode), but no external engine replied right now. Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets.',
     },
     "Portugués": {
         "codigo": "pt",
         "nombre_prompt": "português (Português)",
         "locale_voz": "pt-BR",
-        "saludo": "Estou aqui, chefe. Ativo com {emisor} a partir do Nó Buin. Como posso ajudar?",
-        "sin_motor": 'Recebi "{orden}" ({emisor} · modo {modo}), mas nenhum motor externo respondeu agora. Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets.',
+        "saludo": "Aqui, chefe. U.L.T.R.O.N ativo a partir do Nó Buin.",
+        "sin_motor": 'Recebi "{orden}" ({modo} mode), mas nenhum motor externo respondeu agora. Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets.',
     },
 }
 
@@ -81,10 +75,10 @@ SALUDOS_SIMPLES = {
 
 TICKERS_CARTERA = ["VOO", "O", "MCD", "MS", "PG", "JNJ", "KO"]
 
-PROMPTS_NUCLEO = {
-    "U.L.T.R.O.N": "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile). Responde con precisión, coherencia y naturalidad a cualquier pregunta o tarea de la jefa.",
-    "ZIPA": "Eres ZIPA, el sub-núcleo táctico y analítico en el Nodo Buin (Chile), trabajando bajo las órdenes de la jefa. Responde con claridad y orden.",
-}
+PROMPT_ULTRON = (
+    "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) para la jefa. "
+    "Responde con precisión, coherencia y sin rodeos."
+)
 
 PROMPTS_MODOS = {
     "Biotecnología": "Aplica rigor científico y biológico cuando corresponda.",
@@ -229,18 +223,9 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
 
 
 def inicializar_estado() -> None:
-    mensaje_inicial = {
-        "rol": "asistente",
-        "emisor": "U.L.T.R.O.N",
-        "motor": "Sistema",
-        "texto": PROTOCOLO_GENERAL_ULTRON,
-        "traduccion": "",
-        "consulta_origen": "",
-    }
     defaults = {
         "acceso_ok": False,
         "acabado": "Verde Metálico",
-        "nucleo_activo": "U.L.T.R.O.N",
         "modo_ultron": MODOS_ULTRON[0],
         "idioma_ultron": "Español",
         "traductor_activo": False,
@@ -251,7 +236,7 @@ def inicializar_estado() -> None:
         "voz_navegador_pendiente": None,
         "voz_locale_pendiente": "es-CL",
         "ultimo_motor": "IA",
-        "mensajes": [mensaje_inicial],
+        "mensajes": [],
         "notas": [],
         "misiones": [],
     }
@@ -259,11 +244,8 @@ def inicializar_estado() -> None:
         if clave not in st.session_state:
             st.session_state[clave] = valor
 
-    if not isinstance(st.session_state.get("mensajes"), list) or not st.session_state["mensajes"]:
-        st.session_state["mensajes"] = [mensaje_inicial]
-
-    if st.session_state.get("nucleo_activo") not in NUCLEOS_DISPONIBLES:
-        st.session_state["nucleo_activo"] = "U.L.T.R.O.N"
+    if not isinstance(st.session_state.get("mensajes"), list):
+        st.session_state["mensajes"] = []
     if st.session_state.get("modo_ultron") not in MODOS_ULTRON:
         st.session_state["modo_ultron"] = MODOS_ULTRON[0]
     if st.session_state.get("idioma_ultron") not in IDIOMAS_SOPORTADOS:
@@ -296,7 +278,6 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
     voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
     idioma_tag = st.session_state.idioma_ultron.upper()
-    nucleo_tag = st.session_state.nucleo_activo
     motor_tag = st.session_state.ultimo_motor.upper()
 
     borde = estilo["borde"]
@@ -307,7 +288,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     hdr_html = (
         "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
         "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
-        "<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · " + nucleo_tag + "</div>"
+        "<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA</div>"
         "<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:" + acento + ";margin-top:4px;'>"
         "BUIN · " + ahora + " · " + meta_fija + "</div></div>"
         "<script>(function(){try{var el=document.getElementById('ultron-clock-line');if(!el)return;"
@@ -322,7 +303,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
 
 def preparar_texto_voz(texto: str) -> str:
     limpio = re.sub(r"\[[^\]]*\]", " ", texto or "")
-    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("ZIPA", "Zipa").replace("«", "").replace("»", "")
+    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("«", "").replace("»", "")
     limpio = re.sub(r"\s+", " ", limpio).strip()
     return limpio[:900]
 
@@ -359,20 +340,19 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL",
     components.html(html, height=1)
 
 
-def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str, emisor: str) -> str:
+def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str) -> str:
     cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
     limpio = orden.strip().lower().rstrip("!¡.¿?")
     if limpio in SALUDOS_SIMPLES:
-        return cfg["saludo"].format(emisor=emisor)
-    return cfg["sin_motor"].format(orden=orden, emisor=emisor, modo=modo)
+        return cfg["saludo"]
+    return cfg["sin_motor"].format(orden=orden, modo=modo)
 
 
-def construir_prompt_cerebro(modo: str, idioma: str, emisor: str, contexto_extra: str = "") -> str:
-    base_nucleo = PROMPTS_NUCLEO.get(emisor, PROMPTS_NUCLEO["U.L.T.R.O.N"])
+def construir_prompt_cerebro(modo: str, idioma: str, contexto_extra: str = "") -> str:
     base_modo = PROMPTS_MODOS.get(modo, "")
     nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
     regla_contexto = " Usa los datos verificados entregados sin inventar cifras ni fechas." if contexto_extra else ""
-    return base_nucleo + " " + base_modo + regla_contexto + " Responde de forma directa y en " + nombre_idioma + "."
+    return PROMPT_ULTRON + " " + base_modo + regla_contexto + " Responde de forma directa y en " + nombre_idioma + "."
 
 
 def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
@@ -499,10 +479,10 @@ def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
     return None
 
 
-def responder_ia(orden: str, modo: str, idioma: str, emisor: str, historial: list[dict]) -> tuple[str, str]:
+def responder_ia(orden: str, modo: str, idioma: str, historial: list[dict]) -> tuple[str, str]:
     idioma_cod = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["codigo"]
     contexto_extra = recolectar_contexto_enciclopedico(orden, idioma_cod) if st.session_state.get("enciclopedia_activa", True) else ""
-    system_prompt = construir_prompt_cerebro(modo, idioma, emisor, contexto_extra)
+    system_prompt = construir_prompt_cerebro(modo, idioma, contexto_extra)
     orden_enriquecida = orden + "\n\n--- CONTEXTO ---\n" + contexto_extra if contexto_extra else orden
     temperatura = 0.35 if contexto_extra else (0.4 if modo != "Contraste Dramático" else 0.25)
 
@@ -519,7 +499,7 @@ def responder_ia(orden: str, modo: str, idioma: str, emisor: str, historial: lis
 
     if contexto_extra:
         return "Datos recuperados:\n\n" + contexto_extra, "Enciclopedia"
-    return respuesta_coherente_contingencia(orden, modo, idioma, emisor), "Sin enlace"
+    return respuesta_coherente_contingencia(orden, modo, idioma), "Sin enlace"
 
 
 def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
@@ -545,33 +525,25 @@ def activar_voz_para_texto(texto: str, idioma: str) -> None:
 
 
 def registrar_mensaje_asistente(
-    emisor: str,
     motor: str,
     texto: str,
     traduccion: str = "",
     consulta_origen: str = "",
-    evitar_duplicado_presentacion: bool = False,
-) -> bool:
-    if texto in TEXTOS_PRESENTACION or evitar_duplicado_presentacion:
-        for m in reversed(st.session_state.mensajes):
-            if m.get("rol") == "asistente" and m.get("texto") in TEXTOS_PRESENTACION:
-                return False
+) -> None:
     st.session_state.mensajes.append({
         "rol": "asistente",
-        "emisor": emisor,
+        "emisor": "U.L.T.R.O.N",
         "motor": motor,
         "texto": texto,
         "traduccion": traduccion,
         "consulta_origen": consulta_origen,
     })
-    return True
 
 
-def ejecutar_orden_usuario(orden: str) -> None:
+def ejecutar_orden_usuario(orden: str, solicitar_presentacion: bool = False) -> None:
     texto_orden = (orden or "").strip()
     if not texto_orden:
         return
-    emisor = st.session_state.nucleo_activo
     modo = st.session_state.modo_ultron
     idioma = st.session_state.idioma_ultron
     st.session_state.mensajes.append({
@@ -583,21 +555,21 @@ def ejecutar_orden_usuario(orden: str) -> None:
         "consulta_origen": "",
     })
     limpia = texto_orden.lower().rstrip("!¡.¿?")
-    if limpia in FRASES_PRESENTACION:
-        respuesta = PROTOCOLO_ZIPA if emisor == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
+    if solicitar_presentacion or limpia in FRASES_PRESENTACION:
+        respuesta = PROTOCOLO_ULTRON
         motor = "Sistema"
     elif limpia in SALUDOS_SIMPLES:
-        respuesta = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["saludo"].format(emisor=emisor)
+        respuesta = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["saludo"]
         motor = "Sistema"
     else:
-        respuesta, motor = responder_ia(texto_orden, modo, idioma, emisor, st.session_state.mensajes[:-1])
+        respuesta, motor = responder_ia(texto_orden, modo, idioma, st.session_state.mensajes[:-1])
     st.session_state.ultimo_motor = motor
     traduccion = (
         traducir_texto(respuesta, st.session_state.idioma_traduccion, idioma)
         if st.session_state.traductor_activo
         else ""
     )
-    registrar_mensaje_asistente(emisor, motor, respuesta, traduccion, texto_orden, limpia in FRASES_PRESENTACION)
+    registrar_mensaje_asistente(motor, respuesta, traduccion, texto_orden)
     activar_voz_para_texto(respuesta, idioma)
 
 
@@ -621,11 +593,6 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
         lat_txt = " (" + str(latencia_ms) + " ms)" if latencia_ms is not None else ""
         st.caption(nombre_nodo + " · " + estado_enlace + lat_txt)
 
-        st.session_state.nucleo_activo = st.selectbox(
-            "Núcleo activo",
-            NUCLEOS_DISPONIBLES,
-            index=NUCLEOS_DISPONIBLES.index(st.session_state.nucleo_activo),
-        )
         st.session_state.modo_ultron = st.selectbox(
             "Modo de análisis",
             MODOS_ULTRON,
@@ -668,20 +635,12 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
 
         col1, col2 = st.columns(2)
         with col1:
-            if st.button("Preséntate", use_container_width=True):
-                ejecutar_orden_usuario("preséntate")
+            if st.button("Quién eres", use_container_width=True):
+                ejecutar_orden_usuario("¿Quién eres?", solicitar_presentacion=True)
                 st.rerun()
         with col2:
             if st.button("Limpiar chat", use_container_width=True):
-                texto_base = PROTOCOLO_ZIPA if st.session_state.nucleo_activo == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
-                st.session_state.mensajes = [{
-                    "rol": "asistente",
-                    "emisor": st.session_state.nucleo_activo,
-                    "motor": "Sistema",
-                    "texto": texto_base,
-                    "traduccion": "",
-                    "consulta_origen": "",
-                }]
+                st.session_state.mensajes = []
                 st.rerun()
 
 
@@ -732,21 +691,14 @@ def main() -> None:
         col_chat, col_reg = st.columns([2.2, 1])
 
         with col_chat:
-            presentacion_mostrada = False
-            ultimo_texto = ""
             for i, msg in enumerate(st.session_state.mensajes):
                 rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
                 texto_msg = (msg.get("texto") or "").strip()
-                if not texto_msg or texto_msg == ultimo_texto:
+                if not texto_msg:
                     continue
-                if rol_ui == "assistant" and texto_msg in TEXTOS_PRESENTACION:
-                    if presentacion_mostrada:
-                        continue
-                    presentacion_mostrada = True
-                ultimo_texto = texto_msg
                 with st.chat_message(rol_ui):
                     if rol_ui == "assistant":
-                        st.caption(str(msg.get("emisor", "U.L.T.R.O.N")) + " · " + str(msg.get("motor", "IA")))
+                        st.caption("U.L.T.R.O.N · " + str(msg.get("motor", "IA")))
                     st.write(texto_msg)
                     if msg.get("traduccion"):
                         st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
@@ -760,7 +712,7 @@ def main() -> None:
                                 st.session_state.perfil_voz,
                             )
 
-            orden = st.chat_input("Escribe una orden para " + str(st.session_state.nucleo_activo) + "...")
+            orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
             if orden:
                 ejecutar_orden_usuario(orden)
                 st.rerun()
