@@ -1,4 +1,5 @@
 from datetime import datetime
+import json
 import os
 import re
 from urllib.parse import quote
@@ -22,7 +23,7 @@ PROTOCOLO_GENERAL_ULTRON = (
 )
 
 PROTOCOLO_ZIPA = (
-    "Sub-núcleo ZIPA en linha desde Nodo Buin. Apoyo táctico, síntesis clara y ejecución directa bajo las órdenes de la jefa."
+    "Sub-núcleo ZIPA en línea desde Nodo Buin. Apoyo táctico, síntesis clara y ejecución directa bajo las órdenes de la jefa."
 )
 
 TEXTOS_PRESENTACION = {PROTOCOLO_GENERAL_ULTRON, PROTOCOLO_ZIPA}
@@ -384,8 +385,245 @@ def preparar_texto_voz(texto: str) -> str:
     return limpio[:900]
 
 
-def reproducir_voz_navegador(
-    texto: str,
-    voz_grave: bool,
-    locale: str = "es-CL",
-    perfil_voz
+def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL", perfil_voz: str = "Auto masculina") -> None:
+    limpio = preparar_texto_voz(texto)
+    if not limpio:
+        return
+    prefijo_lang = (locale or "es-CL").split("-")[0].lower()
+    pitch = 0.68 if voz_grave else 1.05
+    rate = 0.94 if voz_grave else 1.04
+    buscar_masculina = perfil_voz == "Auto masculina"
+    payload = json.dumps({
+        "texto": limpio,
+        "locale": locale,
+        "prefijo": prefijo_lang,
+        "pitch": pitch,
+        "rate": rate,
+        "masculina": buscar_masculina,
+    })
+    html = (
+        "<!DOCTYPE html><html><body><script>(function(){try{if(!('speechSynthesis' in window))return;"
+        f"var cfg={payload};window.speechSynthesis.cancel();"
+        "var u=new SpeechSynthesisUtterance(cfg.texto);u.lang=cfg.locale;u.pitch=cfg.pitch;u.rate=cfg.rate;"
+        "function pickVoice(){var v=window.speechSynthesis.getVoices()||[];"
+        "var porLang=v.filter(function(x){return x.lang&&x.lang.toLowerCase().indexOf(cfg.prefijo)===0;});"
+        "var pool=porLang.length?porLang:v;"
+        "if(cfg.masculina){for(var i=0;i<pool.length;i++){if(/(male|jorge|diego|carlos|enrique|pablo|mateo|alex|daniel|raul|jordi)/i.test(pool[i].name||''))return pool[i];}}"
+        "return pool[0]||null;}"
+        "function speakNow(){var chosen=pickVoice();if(chosen)u.voice=chosen;window.speechSynthesis.speak(u);}"
+        "if((window.speechSynthesis.getVoices()||[]).length>0){speakNow();}else{window.speechSynthesis.onvoiceschanged=speakNow;setTimeout(speakNow,250);}"
+        "}catch(e){}})();</script></body></html>"
+    )
+    components.html(html, height=1)
+
+
+def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str, emisor: str) -> str:
+    cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
+    limpio = orden.strip().lower().rstrip("!¡.¿?")
+    if limpio in SALUDOS_SIMPLES:
+        return cfg["saludo"].format(emisor=emisor)
+    return cfg["sin_motor"].format(orden=orden, emisor=emisor, modo=modo)
+
+
+def construir_prompt_cerebro(modo: str, idioma: str, emisor: str, contexto_extra: str = "") -> str:
+    base_nucleo = PROMPTS_NUCLEO.get(emisor, PROMPTS_NUCLEO["U.L.T.R.O.N"])
+    base_modo = PROMPTS_MODOS.get(modo, "")
+    nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
+    regla_contexto = ""
+    if contexto_extra:
+        regla_contexto = (
+            " Se te entrega información verificada de fuentes externas (enciclopedia, búsqueda web y/o mercado). "
+            "Úsala para responder con precisión y no inventes cifras ni fechas que contradigan esos datos."
+        )
+    return (
+        f"{base_nucleo} {base_modo}{regla_contexto} "
+        "Responde siempre de forma coherente, directa y correcta a lo que pregunta o pide la jefa. "
+        f"Responde exclusivamente en {nombre_idioma}."
+    )
+
+
+def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GROQ_API_KEY")
+    if not api_key:
+        return None
+
+    modelos = [obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile"), "llama-3.1-8b-instant"]
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": modelo,
+                    "messages": mensajes,
+                    "temperature": temperatura,
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                contenido = resp.json()["choices"][0]["message"]["content"].strip()
+                if contenido:
+                    return contenido
+        except Exception:
+            continue
+    return None
+
+
+def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GEMINI_API_KEY")
+    if not api_key:
+        return None
+
+    modelos = [obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash"), "gemini-2.0-flash"]
+    contents = []
+    for item in historial[-14:]:
+        rol_gemini = "model" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
+    contents.append({"role": "user", "parts": [{"text": orden}]})
+
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}",
+                headers={"Content-Type": "application/json"},
+                json={
+                    "system_instruction": {"parts": [{"text": system_prompt}]},
+                    "contents": contents,
+                    "generationConfig": {"temperature": temperatura},
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                candidatos = resp.json().get("candidates", [])
+                if candidatos:
+                    partes = candidatos[0].get("content", {}).get("parts", [])
+                    texto_salida = "".join(p.get("text", "") for p in partes).strip()
+                    if texto_salida:
+                        return texto_salida
+        except Exception:
+            continue
+    return None
+
+
+def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("OPENAI_API_KEY")
+    if not api_key:
+        return None
+
+    modelo = obtener_secreto("OPENAI_MODEL", "gpt-4o-mini")
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+
+    try:
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": modelo,
+                "messages": mensajes,
+                "temperature": temperatura,
+            },
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            contenido = resp.json()["choices"][0]["message"]["content"].strip()
+            if contenido:
+                return contenido
+    except Exception:
+        return None
+    return None
+
+
+def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
+    prompt_completo = f"{system_prompt}\n\nConsulta: {orden}".strip()
+    try:
+        resp = requests.post(
+            "https://text.pollinations.ai/",
+            headers={"Content-Type": "application/json"},
+            json={
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": orden},
+                ],
+                "model": "openai",
+            },
+            timeout=16,
+        )
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+
+    try:
+        url = f"https://text.pollinations.ai/{quote(prompt_completo[:900])}?model=openai"
+        resp = requests.get(url, timeout=16)
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+
+    return None
+
+
+def responder_ia(
+    orden: str,
+    modo: str,
+    idioma: str,
+    emisor: str,
+    historial: list[dict],
+) -> tuple[str, str]:
+    idioma_cod = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["codigo"]
+    contexto_extra = ""
+    if st.session_state.get("enciclopedia_activa", True):
+        contexto_extra = recolectar_contexto_enciclopedico(orden, idioma_cod=idioma_cod)
+
+    system_prompt = construir_prompt_cerebro(modo, idioma, emisor, contexto_extra=contexto_extra)
+    orden_enriquecida = (
+        f"{orden}\n\n--- CONTEXTO RECUPERADO ---\n{contexto_extra}" if contexto_extra else orden
+    )
+    temperatura = 0.35 if contexto_extra else (0.4 if modo != "Contraste Dramático" else 0.25)
+
+    salida_groq = consultar_groq(system_prompt, historial, orden_enriquecida, temperatura)
+    if salida_groq:
+        return salida_groq, "Groq+Enc" if contexto_extra else "Groq"
+
+    salida_gemini = consultar_gemini(system_prompt, historial, orden_enriquecida, temperatura)
+    if salida_gemini:
+        return salida_gemini, "Gemini+Enc" if contexto_extra else "Gemini"
+
+    salida_openai = consultar_openai(system_prompt, historial, orden_enriquecida, temperatura)
+    if salida_openai:
+        return salida_openai, "OpenAI+Enc" if contexto_extra else "OpenAI"
+
+    salida_libre = consultar_sin_llave(system_prompt, orden_enriquecida)
+    if salida_libre:
+        return salida_libre, "Libre+Enc" if contexto_extra else
