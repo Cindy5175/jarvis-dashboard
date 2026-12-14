@@ -463,6 +463,8 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
                         return texto_salida
         except Exception:
             continue
+      except Exception:
+            continue      
     return None
     def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
     api_key = obtener_secreto("OPENAI_API_KEY")
