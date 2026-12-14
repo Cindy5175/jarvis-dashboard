@@ -355,13 +355,12 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL",
         "}catch(e){}})();</script></body></html>"
     )
     components.html(html, height=1)
-    def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str, emisor: str) -> str:
+def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str, emisor: str) -> str:
     cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
     limpio = orden.strip().lower().rstrip("!¡.¿?")
     if limpio in SALUDOS_SIMPLES:
         return cfg["saludo"].format(emisor=emisor)
     return cfg["sin_motor"].format(orden=orden, emisor=emisor, modo=modo)
-
 
 def construir_prompt_cerebro(modo: str, idioma: str, emisor: str, contexto_extra: str = "") -> str:
     base_nucleo = PROMPTS_NUCLEO.get(emisor, PROMPTS_NUCLEO["U.L.T.R.O.N"])
