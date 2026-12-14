@@ -17,6 +17,7 @@ st.set_page_config(
 )
 
 TZ_BUIN = ZoneInfo("America/Santiago")
+CLAVE_ACCESO_DEFECTO = "lajefa"
 
 PROTOCOLO_GENERAL_ULTRON = (
     "Protocolo de presentación activado. Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. "
@@ -30,12 +31,7 @@ PROTOCOLO_ZIPA = (
 TEXTOS_PRESENTACION = {PROTOCOLO_GENERAL_ULTRON, PROTOCOLO_ZIPA}
 
 FRASES_PRESENTACION = {
-    "presentate",
-    "preséntate",
-    "dime quien eres",
-    "dime quién eres",
-    "quien eres",
-    "quién eres",
+    "presentate", "preséntate", "dime quien eres", "dime quién eres", "quien eres", "quién eres",
 }
 
 NUCLEOS_DISPONIBLES = ["U.L.T.R.O.N", "ZIPA"]
@@ -65,12 +61,8 @@ IDIOMAS_SOPORTADOS = {
 }
 
 MODOS_ULTRON = [
-    "Biotecnología",
-    "Cálculo",
-    "Ingeniería",
-    "Auditoría y Estrés",
-    "Red / OSINT / Automatización",
-    "Contraste Dramático",
+    "Biotecnología", "Cálculo", "Ingeniería",
+    "Auditoría y Estrés", "Red / OSINT / Automatización", "Contraste Dramático",
 ]
 
 PERFILES_VOZ = ["Auto masculina", "Cualquiera del idioma"]
@@ -209,7 +201,6 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
     clave_norm = limpia.lower().rstrip("!¡.¿?")
     if not limpia or clave_norm in SALUDOS_SIMPLES or clave_norm in FRASES_PRESENTACION:
         return ""
-
     partes = []
     tokens = {t.upper().strip(".,:;!?()[]{}") for t in limpia.split()}
     tickers_detectados = [t for t in TICKERS_CARTERA if t in tokens]
@@ -217,15 +208,12 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
         cotizaciones = [c for c in (consultar_precio_ticker(t) for t in tickers_detectados) if c]
         if cotizaciones:
             partes.append("[Yahoo Finance]:\n" + "\n".join(f"- {c}" for c in cotizaciones))
-
     wiki = buscar_wikipedia(limpia, idioma_cod=idioma_cod)
     if wiki:
         partes.append(wiki)
-
     web = buscar_web_duckduckgo(limpia, max_resultados=4)
     if web:
         partes.append(f"[DuckDuckGo]:\n{web}")
-
     return "\n\n".join(partes)
 
 
@@ -464,9 +452,7 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
         except Exception:
             continue
     return None
-
-
-def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
     api_key = obtener_secreto("OPENAI_API_KEY")
     if not api_key:
         return None
@@ -562,8 +548,13 @@ def activar_voz_para_texto(texto: str, idioma: str) -> None:
 
 
 def registrar_mensaje_asistente(emisor: str, motor: str, texto: str, traduccion: str = "", consulta_origen: str = "", evitar_duplicado_presentacion: bool = False) -> bool:
+    saludos_posibles = {cfg["saludo"].format(emisor=emisor) for cfg in IDIOMAS_SOPORTADOS.values()}
     if evitar_duplicado_presentacion and texto in TEXTOS_PRESENTACION:
         for m in reversed(st.session_state.mensajes[-4:]):
+            if m.get("rol") == "asistente" and m.get("texto") == texto:
+                return False
+    if texto in saludos_posibles:
+        for m in reversed(st.session_state.mensajes[-3:]):
             if m.get("rol") == "asistente" and m.get("texto") == texto:
                 return False
     st.session_state.mensajes.append({"rol": "asistente", "emisor": emisor, "motor": motor, "texto": texto, "traduccion": traduccion, "consulta_origen": consulta_origen})
@@ -581,7 +572,7 @@ def ejecutar_orden_usuario(orden: str) -> None:
     limpia = texto_orden.lower().rstrip("!¡.¿?")
 
     ahora_seg = int(obtener_hora_buin().timestamp())
-    turno_key = f"{emisor}|{idioma}|{limpia}|{ahora_seg // 2}"
+    turno_key = f"{emisor}|{idioma}|{limpia}|{ahora_seg // 3}"
     if limpia in SALUDOS_SIMPLES or limpia in FRASES_PRESENTACION:
         if st.session_state.get("ultimo_turno_key") == turno_key:
             return
@@ -606,12 +597,8 @@ def ejecutar_orden_usuario(orden: str) -> None:
 
 
 def render_bloqueo_acceso() -> None:
-    clave_esperada = obtener_secreto("ACCESO_CLAVE") or obtener_secreto("ULTRON_PASS")
+    clave_esperada = obtener_secreto("ACCESO_CLAVE") or obtener_secreto("ULTRON_PASS") or CLAVE_ACCESO_DEFECTO
     st.markdown("### 🔐 Control de Acceso · Nodo Buin")
-    if not clave_esperada:
-        st.session_state.acceso_ok = True
-        st.rerun()
-        return
     with st.form("form_acceso_ultron", clear_on_submit=True):
         clave_ingresada = st.text_input("Clave de acceso", type="password")
         if st.form_submit_button("Activar enlace"):
