@@ -1,4 +1,5 @@
 from datetime import datetime
+import hashlib
 import json
 import os
 import re
@@ -242,6 +243,8 @@ def inicializar_estado() -> None:
         "perfil_voz": "Auto masculina",
         "voz_navegador_pendiente": None,
         "voz_locale_pendiente": "es-CL",
+        "ultimo_voz_hash": "",
+        "ultimo_turno_key": "",
         "ultimo_motor": "IA",
         "mensajes": [
             {
@@ -339,10 +342,15 @@ def preparar_texto_voz(texto: str) -> str:
     return limpio[:900]
 
 
-def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL", perfil_voz: str = "Auto masculina") -> None:
+def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL", perfil_voz: str = "Auto masculina", forzar: bool = False) -> None:
     limpio = preparar_texto_voz(texto)
     if not limpio:
         return
+    huella = hashlib.md5(f"{limpio}|{locale}|{voz_grave}|{perfil_voz}".encode("utf-8")).hexdigest()
+    if not forzar and st.session_state.get("ultimo_voz_hash") == huella:
+        return
+    st.session_state["ultimo_voz_hash"] = huella
+
     prefijo_lang = (locale or "es-CL").split("-")[0].lower()
     pitch = 0.68 if voz_grave else 1.05
     rate = 0.94 if voz_grave else 1.04
@@ -354,10 +362,12 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL",
         "pitch": pitch,
         "rate": rate,
         "masculina": buscar_masculina,
+        "nonce": huella[:8],
     })
     html = (
         "<!DOCTYPE html><html><body><script>(function(){try{if(!('speechSynthesis' in window))return;"
-        f"var cfg={payload};window.speechSynthesis.cancel();"
+        f"var cfg={payload};if(window.__ultronLastNonce===cfg.nonce)return;window.__ultronLastNonce=cfg.nonce;"
+        "window.speechSynthesis.cancel();"
         "var u=new SpeechSynthesisUtterance(cfg.texto);u.lang=cfg.locale;u.pitch=cfg.pitch;u.rate=cfg.rate;"
         "function pickVoice(){var v=window.speechSynthesis.getVoices()||[];"
         "var porLang=v.filter(function(x){return x.lang&&x.lang.toLowerCase().indexOf(cfg.prefijo)===0;});"
@@ -384,7 +394,7 @@ def construir_prompt_cerebro(modo: str, idioma: str, emisor: str, contexto_extra
     base_modo = PROMPTS_MODOS.get(modo, "")
     nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
     regla_contexto = " Usa los datos verificados entregados sin inventar cifras ni fechas." if contexto_extra else ""
-    return f"{base_nucleo} {base_modo}{regla_contexto} Responde de forma directa y en {nombre_idioma}."
+    return f"{base_nucleo} {base_modo}{regla_contexto} Responde una sola vez de forma directa y en {nombre_idioma}."
 
 
 def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
@@ -454,7 +464,7 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
         except Exception:
             continue
     return None
-def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
     api_key = obtener_secreto("OPENAI_API_KEY")
     if not api_key:
         return None
@@ -561,20 +571,35 @@ def ejecutar_orden_usuario(orden: str) -> None:
     texto_orden = (orden or "").strip()
     if not texto_orden:
         return
+
     emisor = st.session_state.nucleo_activo
     modo = st.session_state.modo_ultron
     idioma = st.session_state.idioma_ultron
-    st.session_state.mensajes.append({"rol": "usuario", "emisor": "Jefa", "motor": "", "texto": texto_orden, "traduccion": "", "consulta_origen": ""})
     limpia = texto_orden.lower().rstrip("!¡.¿?")
+
+    ahora_seg = int(obtener_hora_buin().timestamp())
+    turno_key = f"{emisor}|{idioma}|{limpia}|{ahora_seg // 2}"
+    if limpia in SALUDOS_SIMPLES or limpia in FRASES_PRESENTACION:
+        if st.session_state.get("ultimo_turno_key") == turno_key:
+            return
+        st.session_state["ultimo_turno_key"] = turno_key
+
+    st.session_state.mensajes.append({"rol": "usuario", "emisor": "Jefa", "motor": "", "texto": texto_orden, "traduccion": "", "consulta_origen": ""})
+
     if limpia in FRASES_PRESENTACION:
         respuesta = PROTOCOLO_ZIPA if emisor == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
         motor = "Sistema"
+    elif limpia in SALUDOS_SIMPLES:
+        respuesta = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["saludo"].format(emisor=emisor)
+        motor = "Sistema"
     else:
         respuesta, motor = responder_ia(texto_orden, modo, idioma, emisor, st.session_state.mensajes[:-1])
+
     st.session_state.ultimo_motor = motor
     traduccion = traducir_texto(respuesta, st.session_state.idioma_traduccion, idioma) if st.session_state.traductor_activo else ""
-    registrar_mensaje_asistente(emisor, motor, respuesta, traduccion, texto_orden, limpia in FRASES_PRESENTACION)
-    activar_voz_para_texto(respuesta, idioma)
+    agregado = registrar_mensaje_asistente(emisor, motor, respuesta, traduccion, texto_orden, limpia in FRASES_PRESENTACION)
+    if agregado:
+        activar_voz_para_texto(respuesta, idioma)
 
 
 def render_bloqueo_acceso() -> None:
@@ -625,6 +650,7 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
             if st.button("Limpiar chat", use_container_width=True):
                 texto_base = PROTOCOLO_ZIPA if st.session_state.nucleo_activo == "ZIPA" else PROTOCOLO_GENERAL_ULTRON
                 st.session_state.mensajes = [{"rol": "asistente", "emisor": st.session_state.nucleo_activo, "motor": "Sistema", "texto": texto_base, "traduccion": "", "consulta_origen": ""}]
+                st.session_state["ultimo_turno_key"] = ""
                 st.rerun()
 
 
@@ -686,7 +712,13 @@ def main() -> None:
                         st.write(msg["traduccion"])
                     if rol_ui == "assistant" and msg.get("texto"):
                         if st.button("🔊 Escuchar", key=f"voz_msg_{i}"):
-                            reproducir_voz_navegador(msg["texto"], st.session_state.voz_grave, IDIOMAS_SOPORTADOS[st.session_state.idioma_ultron]["locale_voz"], st.session_state.perfil_voz)
+                            reproducir_voz_navegador(
+                                msg["texto"],
+                                st.session_state.voz_grave,
+                                IDIOMAS_SOPORTADOS[st.session_state.idioma_ultron]["locale_voz"],
+                                st.session_state.perfil_voz,
+                                forzar=True,
+                            )
 
             orden = st.chat_input(f"Escribe una orden para {st.session_state.nucleo_activo}...")
             if orden:
@@ -699,7 +731,13 @@ def main() -> None:
         texto_voz = st.session_state.get("voz_navegador_pendiente")
         if texto_voz:
             st.session_state.voz_navegador_pendiente = None
-            reproducir_voz_navegador(texto_voz, st.session_state.voz_grave, st.session_state.get("voz_locale_pendiente", "es-CL"), st.session_state.perfil_voz)
+            reproducir_voz_navegador(
+                texto_voz,
+                st.session_state.voz_grave,
+                st.session_state.get("voz_locale_pendiente", "es-CL"),
+                st.session_state.perfil_voz,
+                forzar=False,
+            )
     except Exception as exc:
         st.error(f"Error en la ejecución del núcleo: {exc}")
 
