@@ -733,13 +733,17 @@ def main() -> None:
 
         with col_chat:
             presentacion_mostrada = False
+            ultimo_texto = ""
             for i, msg in enumerate(st.session_state.mensajes):
                 rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
-                texto_msg = msg.get("texto", "")
+                texto_msg = (msg.get("texto") or "").strip()
+                if not texto_msg or texto_msg == ultimo_texto:
+                    continue
                 if rol_ui == "assistant" and texto_msg in TEXTOS_PRESENTACION:
                     if presentacion_mostrada:
                         continue
                     presentacion_mostrada = True
+                ultimo_texto = texto_msg
                 with st.chat_message(rol_ui):
                     if rol_ui == "assistant":
                         st.caption(str(msg.get("emisor", "U.L.T.R.O.N")) + " · " + str(msg.get("motor", "IA")))
@@ -747,7 +751,7 @@ def main() -> None:
                     if msg.get("traduccion"):
                         st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
                         st.write(msg["traduccion"])
-                    if rol_ui == "assistant" and texto_msg:
+                    if rol_ui == "assistant":
                         if st.button("🔊 Escuchar", key="voz_msg_" + str(i)):
                             reproducir_voz_navegador(
                                 texto_msg,
