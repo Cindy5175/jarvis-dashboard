@@ -449,7 +449,7 @@ def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temp
                     texto_salida = "".join(p.get("text", "") for p in partes).strip()
                     if texto_salida:
                         return texto_salida
-     except Exception:
+    except Exception:
             continue
     return None
 def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
