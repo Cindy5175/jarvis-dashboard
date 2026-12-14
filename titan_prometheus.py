@@ -348,3 +348,10 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     trad_tag = (
         f"TRAD: {st.session_state.idioma_traduccion.upper()}"
         if st.session_state.traductor_activo
+        else "TRAD: OFF"
+    )
+    enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
+    voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
+    idioma_tag = st.session_state.idioma_ultron.upper()
+    nucleo_tag = st.session_state.nucleo_activo
+    motor_tag = st.session_state.ultimo_motor.upper()
