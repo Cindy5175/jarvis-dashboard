@@ -158,11 +158,24 @@ def buscar_wikipedia(consulta: str, idioma_cod: str = "es") -> str:
             continue
     return ""
 
-
 @st.cache_data(ttl=120, show_spinner=False)
 def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
     limpia = re.sub(r"\s+", " ", consulta).strip()
     if not limpia:
+        return ""
+    try:
+        from duckduckgo_search import DDGS
+
+        lineas = []
+        with DDGS() as ddgs:
+            for item in ddgs.text(limpia, max_results=max_resultados):
+                titulo = (item.get("title") or "").strip()
+                cuerpo = (item.get("body") or "").strip()
+                enlace = (item.get("href") or "").strip()
+                if titulo or cuerpo:
+                    lineas.append("- " + titulo + ": " + cuerpo + " (" + enlace + ")")
+        return "\n".join(lineas)
+    except Exception:
         return ""
     try:
         from duckduckgo_search import DDGS
