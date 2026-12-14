@@ -271,6 +271,14 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
 
 
 def inicializar_estado() -> None:
+    mensaje_inicial = {
+        "rol": "asistente",
+        "emisor": "U.L.T.R.O.N",
+        "motor": "Sistema",
+        "texto": PROTOCOLO_GENERAL_ULTRON,
+        "traduccion": "",
+        "consulta_origen": "",
+    }
     defaults = {
         "acceso_ok": False,
         "acabado": "Verde Metálico",
@@ -287,6 +295,21 @@ def inicializar_estado() -> None:
         "ultimo_voz_hash": "",
         "ultimo_turno_key": "",
         "ultimo_motor": "IA",
-        "mensajes": [
-            {
-                "rol": "
+        "mensajes": [mensaje_inicial],
+        "notas": [],
+        "misiones": [],
+    }
+    for clave, valor in defaults.items():
+        if clave not in st.session_state:
+            st.session_state[clave] = valor
+
+    if st.session_state.get("nucleo_activo") not in NUCLEOS_DISPONIBLES:
+        st.session_state["nucleo_activo"] = "U.L.T.R.O.N"
+    if st.session_state.get("modo_ultron") not in MODOS_ULTRON:
+        st.session_state["modo_ultron"] = MODOS_ULTRON[0]
+    if st.session_state.get("idioma_ultron") not in IDIOMAS_SOPORTADOS:
+        st.session_state["idioma_ultron"] = "Español"
+    if st.session_state.get("idioma_traduccion") not in IDIOMAS_SOPORTADOS:
+        st.session_state["idioma_traduccion"] = "Inglés"
+    if st.session_state.get("perfil_voz") not in PERFILES_VOZ:
+        st.session_state["perfil_voz"] = "Auto masculina"
