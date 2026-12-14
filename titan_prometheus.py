@@ -551,12 +551,35 @@ def activar_voz_para_texto(texto: str, idioma: str) -> None:
     st.session_state.voz_locale_pendiente = locale
 
 
-def registrar_mensaje_asistente(emisor: str, motor: str, texto: str, traduccion: str = "", consulta_origen: str = "", evitar_duplicado_presentacion: bool = False) -> bool:
-    if evitar_duplicado_presentacion and texto in TEXTOS_PRESENTACION:
+def registrar_mensaje_asistente(
+    emisor: str,
+    motor: str,
+    texto: str,
+    traduccion: str = "",
+    consulta_origen: str = "",
+    evitar_duplicado_presentacion: bool = False,
+) -> bool:
+    saludos_posibles = {cfg["saludo"].format(emisor=emisor) for cfg in IDIOMAS_SOPORTADOS.values()}
+    es_protocolo = texto in TEXTOS_PRESENTACION or evitar_duplicado_presentacion
+
+    if es_protocolo:
+        for m in reversed(st.session_state.mensajes):
+            if m.get("rol") == "asistente" and m.get("texto") == texto:
+                return False
+
+    if texto in saludos_posibles:
         for m in reversed(st.session_state.mensajes[-4:]):
             if m.get("rol") == "asistente" and m.get("texto") == texto:
                 return False
-    st.session_state.mensajes.append({"rol": "asistente", "emisor": emisor, "motor": motor, "texto": texto, "traduccion": traduccion, "consulta_origen": consulta_origen})
+
+    st.session_state.mensajes.append({
+        "rol": "asistente",
+        "emisor": emisor,
+        "motor": motor,
+        "texto": texto,
+        "traduccion": traduccion,
+        "consulta_origen": consulta_origen,
+    })
     return True
 
 
