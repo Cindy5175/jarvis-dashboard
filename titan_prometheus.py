@@ -24,13 +24,10 @@ PROTOCOLO_ULTRON = (
 
 FRASES_PRESENTACION = {
     "presentate",
-    "preséntate",
+    "presentate por favor",
     "dime quien eres",
-    "dime quién eres",
     "quien eres",
-    "quién eres",
     "quien sos",
-    "quién sos",
 }
 
 IDIOMAS_SOPORTADOS = {
@@ -69,8 +66,8 @@ MODOS_ULTRON = [
 PERFILES_VOZ = ["Auto masculina", "Cualquiera del idioma"]
 
 SALUDOS_SIMPLES = {
-    "hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches",
-    "ey", "hey", "qué tal", "que tal", "hello", "hi", "oi", "olá", "ola",
+    "hola", "buenas", "buenos dias", "buenas tardes", "buenas noches",
+    "ey", "hey", "que tal", "hello", "hi", "oi", "ola",
 }
 
 TICKERS_CARTERA = ["VOO", "O", "MCD", "MS", "PG", "JNJ", "KO"]
@@ -94,6 +91,17 @@ ACABADOS_ESTILO = {
     "Rojo Metálico": {"borde": "#ef4444", "fondo_banner": "#7f1d1d", "texto_acento": "#f87171", "boton": "#dc2626"},
     "Titanio Oscuro": {"borde": "#94a3b8", "fondo_banner": "#1e293b", "texto_acento": "#e2e8f0", "boton": "#475569"},
 }
+
+
+def normalizar_texto_orden(texto: str) -> str:
+    limpia = (texto or "").lower()
+    reemplazos = {
+        "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n",
+    }
+    for orig, dest in reemplazos.items():
+        limpia = limpia.replace(orig, dest)
+    limpia = re.sub(r"[^\w\s]", " ", limpia)
+    return re.sub(r"\s+", " ", limpia).strip()
 
 
 def obtener_secreto(nombre: str, defecto: str = "") -> str:
@@ -199,7 +207,7 @@ def consultar_precio_ticker(ticker: str) -> str:
 
 def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str:
     limpia = orden.strip()
-    clave_norm = limpia.lower().rstrip("!¡.¿?")
+    clave_norm = normalizar_texto_orden(limpia)
     if not limpia or clave_norm in SALUDOS_SIMPLES or clave_norm in FRASES_PRESENTACION:
         return ""
 
@@ -231,7 +239,7 @@ def inicializar_estado() -> None:
         "traductor_activo": False,
         "idioma_traduccion": "Inglés",
         "enciclopedia_activa": True,
-        "voz_grave": True,
+        "voz_grave": False,
         "perfil_voz": "Auto masculina",
         "voz_navegador_pendiente": None,
         "voz_locale_pendiente": "es-CL",
@@ -276,7 +284,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
     trad_tag = "TRAD: " + st.session_state.idioma_traduccion.upper() if st.session_state.traductor_activo else "TRAD: OFF"
     enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
-    voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
+    voz_tag = "ACTIVA" if st.session_state.voz_grave else "ESCRITO"
     idioma_tag = st.session_state.idioma_ultron.upper()
     motor_tag = st.session_state.ultimo_motor.upper()
 
@@ -284,7 +292,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     fondo = estilo["fondo_banner"]
     acento = estilo["texto_acento"]
 
-    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · VOZ: " + voz_tag
+    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · MODO: " + voz_tag
     hdr_html = (
         "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
         "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
@@ -342,7 +350,7 @@ def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL",
 
 def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str) -> str:
     cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
-    limpio = orden.strip().lower().rstrip("!¡.¿?")
+    limpio = normalizar_texto_orden(orden)
     if limpio in SALUDOS_SIMPLES:
         return cfg["saludo"]
     return cfg["sin_motor"].format(orden=orden, modo=modo)
@@ -515,15 +523,6 @@ def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> 
     return consultar_sin_llave(prompt_trad, limpio) or ""
 
 
-def activar_voz_para_texto(texto: str, idioma: str) -> None:
-    locale = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["locale_voz"]
-    if not st.session_state.voz_grave:
-        st.session_state.voz_navegador_pendiente = None
-        return
-    st.session_state.voz_navegador_pendiente = texto
-    st.session_state.voz_locale_pendiente = locale
-
-
 def registrar_mensaje_asistente(
     motor: str,
     texto: str,
@@ -554,7 +553,7 @@ def ejecutar_orden_usuario(orden: str, solicitar_presentacion: bool = False) -> 
         "traduccion": "",
         "consulta_origen": "",
     })
-    limpia = texto_orden.lower().rstrip("!¡.¿?")
+    limpia = normalizar_texto_orden(texto_orden)
     if solicitar_presentacion or limpia in FRASES_PRESENTACION:
         respuesta = PROTOCOLO_ULTRON
         motor = "Sistema"
@@ -570,7 +569,7 @@ def ejecutar_orden_usuario(orden: str, solicitar_presentacion: bool = False) -> 
         else ""
     )
     registrar_mensaje_asistente(motor, respuesta, traduccion, texto_orden)
-    activar_voz_para_texto(respuesta, idioma)
+    st.session_state.voz_navegador_pendiente = None
 
 
 def render_bloqueo_acceso() -> None:
@@ -626,7 +625,7 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
                 index=idiomas_lista.index(st.session_state.idioma_traduccion),
             )
 
-        st.session_state.voz_grave = st.toggle("Voz activa", value=st.session_state.voz_grave)
+        st.session_state.voz_grave = st.toggle("Voz automática al responder", value=st.session_state.voz_grave)
         st.session_state.perfil_voz = st.selectbox(
             "Perfil de voz",
             PERFILES_VOZ,
@@ -707,7 +706,7 @@ def main() -> None:
                         if st.button("🔊 Escuchar", key="voz_msg_" + str(i)):
                             reproducir_voz_navegador(
                                 texto_msg,
-                                st.session_state.voz_grave,
+                                True,
                                 IDIOMAS_SOPORTADOS[st.session_state.idioma_ultron]["locale_voz"],
                                 st.session_state.perfil_voz,
                             )
@@ -719,16 +718,6 @@ def main() -> None:
 
         with col_reg:
             render_registro_operativo()
-
-        texto_voz = st.session_state.get("voz_navegador_pendiente")
-        if texto_voz:
-            st.session_state.voz_navegador_pendiente = None
-            reproducir_voz_navegador(
-                texto_voz,
-                st.session_state.voz_grave,
-                st.session_state.get("voz_locale_pendiente", "es-CL"),
-                st.session_state.perfil_voz,
-            )
     except Exception as exc:
         st.error("Error en la ejecución del núcleo: " + str(exc))
 
