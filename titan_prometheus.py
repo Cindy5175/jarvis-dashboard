@@ -684,3 +684,94 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
 def render_registro_operativo() -> None:
     tab_notas, tab_misiones = st.tabs(["📝 Registro y notas", "🎯 Misiones"])
     with tab_notas:
+        with st.form("form_nota", clear_on_submit=True):
+            nueva_nota = st.text_input("Guardar nota rápida")
+            if st.form_submit_button("Guardar nota") and nueva_nota.strip():
+                st.session_state.notas.append(nueva_nota.strip())
+        for idx, nota in enumerate(st.session_state.notas):
+            c1, c2 = st.columns([6, 1])
+            c1.write("• " + nota)
+            if c2.button("✕", key="del_nota_" + str(idx)):
+                st.session_state.notas.pop(idx)
+                st.rerun()
+
+    with tab_misiones:
+        with st.form("form_mision", clear_on_submit=True):
+            nueva_mision = st.text_input("Nueva misión o rotación")
+            if st.form_submit_button("Agregar misión") and nueva_mision.strip():
+                st.session_state.misiones.append({"texto": nueva_mision.strip(), "hecha": False})
+        for idx, m in enumerate(st.session_state.misiones):
+            c1, c2 = st.columns([6, 1])
+            marcada = c1.checkbox(m["texto"], value=m["hecha"], key="mision_chk_" + str(idx))
+            st.session_state.misiones[idx]["hecha"] = marcada
+            if c2.button("✕", key="del_mision_" + str(idx)):
+                st.session_state.misiones.pop(idx)
+                st.rerun()
+
+
+def main() -> None:
+    try:
+        inicializar_estado()
+        estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
+        aplicar_colores_acabado(estilo)
+
+        if not st.session_state.acceso_ok:
+            render_bloqueo_acceso()
+            return
+
+        online, latencia_ms = verificar_estado_red()
+        estado_enlace = "ENLACE ONLINE" if online else "MODO CONTINGENCIA"
+
+        render_sidebar(estado_enlace, latencia_ms)
+        render_cabecera(estilo, estado_enlace)
+
+        col_chat, col_reg = st.columns([2.2, 1])
+
+        with col_chat:
+            ultimo_texto_asistente = ""
+            for i, msg in enumerate(st.session_state.mensajes):
+                rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
+                texto_msg = msg.get("texto", "")
+                if rol_ui == "assistant" and texto_msg in TEXTOS_PRESENTACION and texto_msg == ultimo_texto_asistente:
+                    continue
+                if rol_ui == "assistant":
+                    ultimo_texto_asistente = texto_msg
+                with st.chat_message(rol_ui):
+                    if rol_ui == "assistant":
+                        st.caption(str(msg.get("emisor", "U.L.T.R.O.N")) + " · " + str(msg.get("motor", "IA")))
+                    st.write(texto_msg)
+                    if msg.get("traduccion"):
+                        st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
+                        st.write(msg["traduccion"])
+                    if rol_ui == "assistant" and texto_msg:
+                        if st.button("🔊 Escuchar", key="voz_msg_" + str(i)):
+                            reproducir_voz_navegador(
+                                texto_msg,
+                                st.session_state.voz_grave,
+                                IDIOMAS_SOPORTADOS[st.session_state.idioma_ultron]["locale_voz"],
+                                st.session_state.perfil_voz,
+                            )
+
+            orden = st.chat_input("Escribe una orden para " + str(st.session_state.nucleo_activo) + "...")
+            if orden:
+                ejecutar_orden_usuario(orden)
+                st.rerun()
+
+        with col_reg:
+            render_registro_operativo()
+
+        texto_voz = st.session_state.get("voz_navegador_pendiente")
+        if texto_voz:
+            st.session_state.voz_navegador_pendiente = None
+            reproducir_voz_navegador(
+                texto_voz,
+                st.session_state.voz_grave,
+                st.session_state.get("voz_locale_pendiente", "es-CL"),
+                st.session_state.perfil_voz,
+            )
+    except Exception as exc:
+        st.error("Error en la ejecución del núcleo: " + str(exc))
+
+
+if __name__ == "__main__":
+    main()
