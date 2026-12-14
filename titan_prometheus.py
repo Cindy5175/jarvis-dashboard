@@ -260,7 +260,191 @@ def inicializar_estado() -> None:
         if clave not in st.session_state:
             st.session_state[clave] = valor
 
-nucleo_actual = st.session_state.get("nucleo_activo", "U.L.T.R.O.N")
+    nucleo_actual = st.session_state.get("nucleo_activo", "U.L.T.R.O.N")
     if nucleo_actual not in NUCLEOS_DISPONIBLES:
         nucleo_actual = "U.L.T.R.O.N"
     st.session_state["nucleo_activo"] = nucleo_actual
+
+    modo_actual = st.session_state.get("modo_ultron", MODOS_ULTRON[0])
+    if modo_actual not in MODOS_ULTRON:
+        modo_actual = MODOS_ULTRON[0]
+    st.session_state["modo_ultron"] = modo_actual
+
+    idioma_actual = st.session_state.get("idioma_ultron", "Español")
+    if idioma_actual not in IDIOMAS_SOPORTADOS:
+        idioma_actual = "Español"
+    st.session_state["idioma_ultron"] = idioma_actual
+
+    trad_actual = st.session_state.get("idioma_traduccion", "Inglés")
+    if trad_actual not in IDIOMAS_SOPORTADOS:
+        trad_actual = "Inglés"
+    st.session_state["idioma_traduccion"] = trad_actual
+
+    perfil_actual = st.session_state.get("perfil_voz", "Auto masculina")
+    if perfil_actual not in PERFILES_VOZ:
+        perfil_actual = "Auto masculina"
+    st.session_state["perfil_voz"] = perfil_actual
+
+
+def aplicar_colores_acabado(estilo: dict) -> None:
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+    boton = estilo["boton"]
+    css_linea = (
+        f"<style>"
+        f".stButton>button{{border:1px solid {borde}!important;background-color:{fondo}!important;color:#f8fafc!important;}}"
+        f".stButton>button:hover{{background-color:{boton}!important;border-color:{acento}!important;}}"
+        f"[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{{color:{acento}!important;}}"
+        f"[data-testid='stChatInput'] textarea{{border-color:{borde}!important;}}"
+        f"</style>"
+    )
+    st.markdown(css_linea, unsafe_allow_html=True)
+
+
+def render_cabecera(estilo: dict, estado_enlace: str) -> None:
+    ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
+    trad_tag = f"TRAD: {st.session_state.idioma_traduccion.upper()}" if st.session_state.traductor_activo else "TRAD: OFF"
+    enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
+    voz_tag = "ACTIVA" if st.session_state.voz_grave else "SILENCIO"
+    idioma_tag = st.session_state.idioma_ultron.upper()
+    nucleo_tag = st.session_state.nucleo_activo
+    motor_tag = st.session_state.ultimo_motor.upper()
+
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+
+    meta_fija = f"{estado_enlace} · MOTOR: {motor_tag} · {idioma_tag} · {enc_tag} · {trad_tag} · VOZ: {voz_tag}"
+    hdr_html = (
+        f"<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
+        f"<div style='border:1px solid {borde};background-color:{fondo};border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
+        f"<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA · {nucleo_tag}</div>"
+        f"<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:{acento};margin-top:4px;'>"
+        f"BUIN · {ahora} · {meta_fija}</div></div>"
+        f"<script>(function(){{try{{var el=document.getElementById('ultron-clock-line');if(!el)return;"
+        f"var fmt=new Intl.DateTimeFormat('es-CL',{{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}});"
+        f"function upd(){{try{{var p=fmt.formatToParts(new Date());var m={{}};for(var i=0;i<p.length;i++){{m[p[i].type]=p[i].value;}}"
+        f"el.textContent='BUIN · '+m.day+'-'+m.month+'-'+m.year+' · '+m.hour+':'+m.minute+':'+m.second+' · {meta_fija}';}}catch(e){{}}}}"
+        f"upd();if(window.__ultronTimer)clearInterval(window.__ultronTimer);window.__ultronTimer=setInterval(upd,1000);}}catch(e){{}}}})();</script>"
+        f"</body></html>"
+    )
+    components.html(hdr_html, height=78, scrolling=False)
+
+
+def preparar_texto_voz(texto: str) -> str:
+    limpio = re.sub(r"\[[^\]]*\]", " ", texto or "")
+    limpio = limpio.replace("U.L.T.R.O.N", "Ultrón").replace("ZIPA", "Zipa").replace("«", "").replace("»", "")
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    return limpio[:900]
+
+
+def reproducir_voz_navegador(texto: str, voz_grave: bool, locale: str = "es-CL", perfil_voz: str = "Auto masculina") -> None:
+    limpio = preparar_texto_voz(texto)
+    if not limpio:
+        return
+    prefijo_lang = (locale or "es-CL").split("-")[0].lower()
+    pitch = 0.68 if voz_grave else 1.05
+    rate = 0.94 if voz_grave else 1.04
+    buscar_masculina = perfil_voz == "Auto masculina"
+    payload = json.dumps({
+        "texto": limpio,
+        "locale": locale,
+        "prefijo": prefijo_lang,
+        "pitch": pitch,
+        "rate": rate,
+        "masculina": buscar_masculina,
+    })
+    html = (
+        "<!DOCTYPE html><html><body><script>(function(){try{if(!('speechSynthesis' in window))return;"
+        f"var cfg={payload};window.speechSynthesis.cancel();"
+        "var u=new SpeechSynthesisUtterance(cfg.texto);u.lang=cfg.locale;u.pitch=cfg.pitch;u.rate=cfg.rate;"
+        "function pickVoice(){var v=window.speechSynthesis.getVoices()||[];"
+        "var porLang=v.filter(function(x){return x.lang&&x.lang.toLowerCase().indexOf(cfg.prefijo)===0;});"
+        "var pool=porLang.length?porLang:v;"
+        "if(cfg.masculina){for(var i=0;i<pool.length;i++){if(/(male|jorge|diego|carlos|enrique|pablo|mateo|alex|daniel|raul|jordi)/i.test(pool[i].name||''))return pool[i];}}"
+        "return pool[0]||null;}"
+        "function speakNow(){var chosen=pickVoice();if(chosen)u.voice=chosen;window.speechSynthesis.speak(u);}"
+        "if((window.speechSynthesis.getVoices()||[]).length>0){speakNow();}else{window.speechSynthesis.onvoiceschanged=speakNow;setTimeout(speakNow,250);}"
+        "}catch(e){}})();</script></body></html>"
+    )
+    components.html(html, height=1)
+
+
+def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str, emisor: str) -> str:
+    cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
+    limpio = orden.strip().lower().rstrip("!¡.¿?")
+    if limpio in SALUDOS_SIMPLES:
+        return cfg["saludo"].format(emisor=emisor)
+    return cfg["sin_motor"].format(orden=orden, emisor=emisor, modo=modo)
+
+
+def construir_prompt_cerebro(modo: str, idioma: str, emisor: str, contexto_extra: str = "") -> str:
+    base_nucleo = PROMPTS_NUCLEO.get(emisor, PROMPTS_NUCLEO["U.L.T.R.O.N"])
+    base_modo = PROMPTS_MODOS.get(modo, "")
+    nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
+    regla_contexto = " Usa los datos verificados entregados sin inventar cifras ni fechas." if contexto_extra else ""
+    return f"{base_nucleo} {base_modo}{regla_contexto} Responde de forma directa y en {nombre_idioma}."
+
+
+def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GROQ_API_KEY")
+    if not api_key:
+        return None
+    modelos = [obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile"), "llama-3.1-8b-instant"]
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"model": modelo, "messages": mensajes, "temperature": temperatura},
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                contenido = resp.json()["choices"][0]["message"]["content"].strip()
+                if contenido:
+                    return contenido
+        except Exception:
+            continue
+    return None
+
+
+def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    modelos = [obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash"), "gemini-2.0-flash"]
+    contents = []
+    for item in historial[-14:]:
+        rol_gemini = "model" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
+    contents.append({"role": "user", "parts": [{"text": orden}]})
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}",
+                headers={"Content-Type": "application/json"},
+                json={
+                    "system_instruction": {"parts": [{"text": system_prompt}]},
+                    "contents": contents,
+                    "generationConfig": {"temperature": temperatura},
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                candidatos = resp.json().get("candidates", [])
+                if candidatos:
+                    partes = candidatos[0].get("content", {}).
