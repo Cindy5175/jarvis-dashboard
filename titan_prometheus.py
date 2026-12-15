@@ -179,11 +179,11 @@ def render_resto_nucleo():
 st.set_page_config(page_title="U.L.T.R.O.N", layout="wide")
 st.title("U.L.T.R.O.N")
 
-with st.expander("1. Localización de Vehículos", expanded=True):
+with st.expander("1. Localización de Vehículos", expanded=False):
     render_modulo_vehiculos()
 
-with st.expander("2. Localización de Personas", expanded=True):
+with st.expander("2. Localización de Personas", expanded=False):
     render_modulo_personas()
 
-with st.expander("3. Resto del Núcleo (Wikipedia, Web, Mercados)", expanded=True):
+with st.expander("3. Resto del Núcleo (Wikipedia, Web, Mercados)", expanded=False):
     render_resto_nucleo()
