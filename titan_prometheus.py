@@ -26,8 +26,6 @@ def render_bloqueo_acceso() -> None:
     or _obtener_secreto("lajefa")
     or CLAVE_ACCESO_DEFECTO
 )
- 
-
     st.markdown("### 🔒 Control de Acceso · Nodo Buin")
     with st.form("form_acceso_ultron", clear_on_submit=True):
         clave_ingresada = st.text_input("Clave de acceso", type="password")
