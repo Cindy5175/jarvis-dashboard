@@ -21,18 +21,19 @@ def render_bloqueo_acceso() -> None:
     if st.session_state.acceso_ok:
         return
 
-  clave_esperada = (
-    _obtener_secreto("ACCESO_CLAVE")
-    or _obtener_secreto("lajefa")
-    or CLAVE_ACCESO_DEFECTO
-)
+    clave_esperada = (
+        _obtener_secreto("ACCESO_CLAVE")
+        or _obtener_secreto("lajefa")
+        or CLAVE_ACCESO_DEFECTO
+    )
+
     st.markdown("### 🔒 Control de Acceso · Nodo Buin")
     with st.form("form_acceso_ultron", clear_on_submit=True):
         clave_ingresada = st.text_input("Clave de acceso", type="password")
         enviar = st.form_submit_button("Activar enlace")
 
         if enviar:
-            if clave_ingresada == clave_esperada:
+            if clave_ingresada.strip().lower() == clave_esperada.strip().lower():
                 st.session_state.acceso_ok = True
                 st.rerun()
             else:
