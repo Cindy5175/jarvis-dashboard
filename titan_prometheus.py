@@ -21,10 +21,11 @@ def render_bloqueo_acceso() -> None:
     if st.session_state.acceso_ok:
         return
 
+    # Prioriza "la jefa" o lo definido por defecto para evitar bloqueos por secretos antiguos
     clave_esperada = (
-        _obtener_secreto("ACCESO_CLAVE")
+        CLAVE_ACCESO_DEFECTO
+        or _obtener_secreto("ACCESO_CLAVE")
         or _obtener_secreto("lajefa")
-        or CLAVE_ACCESO_DEFECTO
     )
 
     st.markdown("### 🔒 Control de Acceso · Nodo Buin")
