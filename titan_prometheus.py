@@ -2,46 +2,6 @@ import streamlit as st
 import numpy as np
 from PIL import Image, ImageDraw
 
-CLAVE_ACCESO_DEFECTO = "la jefa"
-
-
-def _obtener_secreto(nombre: str) -> str:
-    try:
-        if nombre in st.secrets:
-            return str(st.secrets[nombre])
-    except Exception:
-        pass
-    return ""
-
-
-def render_bloqueo_acceso() -> None:
-    if "acceso_ok" not in st.session_state:
-        st.session_state.acceso_ok = False
-
-    if st.session_state.acceso_ok:
-        return
-
-    # Prioriza "la jefa" o lo definido por defecto para evitar bloqueos por secretos antiguos
-    clave_esperada = (
-        CLAVE_ACCESO_DEFECTO
-        or _obtener_secreto("ACCESO_CLAVE")
-        or _obtener_secreto("lajefa")
-    )
-
-    st.markdown("### 🔒 Control de Acceso · Nodo Buin")
-    with st.form("form_acceso_ultron", clear_on_submit=True):
-        clave_ingresada = st.text_input("Clave de acceso", type="password")
-        enviar = st.form_submit_button("Activar enlace")
-
-        if enviar:
-            if clave_ingresada.strip().lower() == clave_esperada.strip().lower():
-                st.session_state.acceso_ok = True
-                st.rerun()
-            else:
-                st.error("Clave incorrecta.")
-
-    st.stop()
-
 
 def _abrir_imagen_rgb(archivo) -> Image.Image:
     imagen = Image.open(archivo)
@@ -218,8 +178,6 @@ def render_resto_nucleo():
 # =========================================================
 st.set_page_config(page_title="U.L.T.R.O.N", layout="wide")
 st.title("U.L.T.R.O.N")
-
-render_bloqueo_acceso()
 
 with st.expander("1. Localización de Vehículos", expanded=False):
     render_modulo_vehiculos()
