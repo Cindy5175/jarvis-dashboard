@@ -1,6 +1,6 @@
 streamlit
 wikipedia
-duckduckgo-search
+ddgs
 yfinance
 numpy
 opencv-python-headless
