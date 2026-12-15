@@ -5,4 +5,3 @@ yfinance
 numpy
 opencv-python-headless
 ultralytics
-
