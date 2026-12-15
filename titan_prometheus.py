@@ -521,7 +521,7 @@ def ejecutar_orden_usuario(orden: str, solicitar_presentacion: bool = False) -> 
 
 
 def render_bloqueo_acceso() -> None:
-    clave_esperada = obtener_secreto("ACCESO_CLAVE") or obtener_secreto("lajefa") or CLAVE_ACCESO_DEFECTO
+    clave_esperada = obtener_secreto("ACCESO_CLAVE") or obtener_secreto("ULTRON_PASS") or CLAVE_ACCESO_DEFECTO
     st.markdown("### 🔐 Control de Acceso · Nodo Buin")
     with st.form("form_acceso_ultron", clear_on_submit=True):
         clave_ingresada = st.text_input("Clave de acceso", type="password")
