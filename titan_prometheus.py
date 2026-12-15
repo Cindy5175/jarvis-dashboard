@@ -1,61 +1,58 @@
 import streamlit as st
 import numpy as np
+from PIL import Image, ImageDraw
 
 
-def _decodificar_imagen(archivo):
-    import cv2
-
-    file_bytes = np.asarray(bytearray(archivo.read()), dtype=np.uint8)
-    return cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+def _abrir_imagen_rgb(archivo) -> Image.Image:
+    imagen = Image.open(archivo)
+    return imagen.convert("RGB")
 
 
-def _detectar_por_clase(imagen_bgr: np.ndarray, clases_objetivo: list[str], conf: float = 0.25):
-    import cv2
-    from ultralytics import YOLO
+def _detectar_por_clase(imagen_rgb: Image.Image, clases_objetivo: list[str], conf: float = 0.25):
+    try:
+        from ultralytics import YOLO
+    except Exception as e:
+        return imagen_rgb, [], f"No se pudo cargar ultralytics: {e}"
 
-    if "ultron_yolo_model" not in st.session_state:
-        st.session_state.ultron_yolo_model = YOLO("yolo11n.pt")
+    try:
+        if "ultron_yolo_model" not in st.session_state:
+            st.session_state.ultron_yolo_model = YOLO("yolo11n.pt")
 
-    model = st.session_state.ultron_yolo_model
-    results = model.predict(imagen_bgr, conf=conf, imgsz=640, verbose=False)
-    anotada = imagen_bgr.copy()
-    detecciones = []
+        model = st.session_state.ultron_yolo_model
+        arr = np.array(imagen_rgb)
+        results = model.predict(arr, conf=conf, imgsz=640, verbose=False)
 
-    if results and results[0].boxes is not None:
-        boxes = results[0].boxes.xyxy.cpu().numpy()
-        cls_ids = results[0].boxes.cls.int().cpu().tolist()
-        confs = results[0].boxes.conf.cpu().tolist()
-        names = results[0].names
+        anotada = imagen_rgb.copy()
+        draw = ImageDraw.Draw(anotada)
+        detecciones = []
 
-        for box, cls_id, score in zip(boxes, cls_ids, confs):
-            etiqueta = names.get(cls_id, str(cls_id))
-            if etiqueta in clases_objetivo:
-                x1, y1, x2, y2 = map(int, box)
-                detecciones.append({
-                    "clase": etiqueta,
-                    "confianza": round(float(score), 2),
-                    "bbox": [x1, y1, x2, y2],
-                })
-                cv2.rectangle(anotada, (x1, y1), (x2, y2), (0, 220, 255), 2)
-                cv2.putText(
-                    anotada,
-                    f"{etiqueta} {score:.2f}",
-                    (x1, max(20, y1 - 8)),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.55,
-                    (0, 220, 255),
-                    2,
-                )
+        if results and results[0].boxes is not None:
+            boxes = results[0].boxes.xyxy.cpu().numpy()
+            cls_ids = results[0].boxes.cls.int().cpu().tolist()
+            confs = results[0].boxes.conf.cpu().tolist()
+            names = results[0].names
 
-    return anotada, detecciones
+            for box, cls_id, score in zip(boxes, cls_ids, confs):
+                etiqueta = names.get(cls_id, str(cls_id))
+                if etiqueta in clases_objetivo:
+                    x1, y1, x2, y2 = map(int, box)
+                    detecciones.append({
+                        "clase": etiqueta,
+                        "confianza": round(float(score), 2),
+                        "bbox": [x1, y1, x2, y2],
+                    })
+                    draw.rectangle([x1, y1, x2, y2], outline=(0, 220, 255), width=3)
+                    draw.text((x1, max(4, y1 - 14)), f"{etiqueta} {score:.2f}", fill=(0, 220, 255))
+
+        return anotada, detecciones, None
+    except Exception as e:
+        return imagen_rgb, [], f"Error al procesar la imagen: {e}"
 
 
 # =========================================================
 # 1. MÓDULO DE LOCALIZACIÓN DE VEHÍCULOS
 # =========================================================
 def render_modulo_vehiculos():
-    import cv2
-
     st.subheader("1. Localización de Vehículos")
     conf_v = st.slider("Confianza vehículos", 0.1, 0.9, 0.25, 0.05, key="conf_vehiculos")
     img_v = st.file_uploader(
@@ -65,11 +62,13 @@ def render_modulo_vehiculos():
     )
 
     if img_v is not None:
-        frame = _decodificar_imagen(img_v)
+        frame = _abrir_imagen_rgb(img_v)
         clases_vehiculos = ["car", "motorcycle", "bus", "truck"]
-        anotada, dets = _detectar_por_clase(frame, clases_vehiculos, conf=conf_v)
+        anotada, dets, error = _detectar_por_clase(frame, clases_vehiculos, conf=conf_v)
+        if error:
+            st.warning(error)
         st.image(
-            cv2.cvtColor(anotada, cv2.COLOR_BGR2RGB),
+            anotada,
             caption=f"Vehículos detectados: {len(dets)}",
             use_container_width=True,
         )
@@ -80,8 +79,6 @@ def render_modulo_vehiculos():
 # 2. MÓDULO DE LOCALIZACIÓN DE PERSONAS
 # =========================================================
 def render_modulo_personas():
-    import cv2
-
     st.subheader("2. Localización de Personas")
     conf_p = st.slider("Confianza personas", 0.1, 0.9, 0.25, 0.05, key="conf_personas")
     img_p = st.file_uploader(
@@ -91,10 +88,12 @@ def render_modulo_personas():
     )
 
     if img_p is not None:
-        frame = _decodificar_imagen(img_p)
-        anotada, dets = _detectar_por_clase(frame, ["person"], conf=conf_p)
+        frame = _abrir_imagen_rgb(img_p)
+        anotada, dets, error = _detectar_por_clase(frame, ["person"], conf=conf_p)
+        if error:
+            st.warning(error)
         st.image(
-            cv2.cvtColor(anotada, cv2.COLOR_BGR2RGB),
+            anotada,
             caption=f"Personas detectadas: {len(dets)}",
             use_container_width=True,
         )
@@ -188,4 +187,3 @@ with st.expander("2. Localización de Personas", expanded=True):
 
 with st.expander("3. Resto del Núcleo (Wikipedia, Web, Mercados)", expanded=True):
     render_resto_nucleo()
-
