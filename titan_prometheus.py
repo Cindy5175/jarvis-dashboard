@@ -1,5 +1,4 @@
 import wikipedia
-from ddgs import DDGS
 import yfinance as yf
 
 
@@ -13,6 +12,8 @@ def buscar_wikipedia(consulta: str, oraciones: int = 3) -> str:
 
 def buscar_web(consulta: str, max_resultados: int = 4) -> list:
     try:
+        from ddgs import DDGS
+
         resultados = []
         with DDGS() as ddgs:
             for r in ddgs.text(consulta, max_results=max_resultados):
@@ -40,7 +41,6 @@ def consultar_activo(ticker: str) -> dict:
 
 
 def cargar_modulo_ultron(modulo: str, **kwargs):
-    """Carga bajo demanda los módulos de visión de U.L.T.R.O.N sin afectar el núcleo."""
     if modulo == "tracking":
         from modules.vision_tracking import VisionTrackerModule
         return VisionTrackerModule(**kwargs)
@@ -49,4 +49,4 @@ def cargar_modulo_ultron(modulo: str, **kwargs):
         from modules.vehicle_speed import VehicleSpeedEstimator
         return VehicleSpeedEstimator(**kwargs)
 
-    raise ValueError(f"Módulo de U.L.T.R.O.N no reconocido: {modulo}")
+    raise ValueError(f"Módulo no reconocido: {modulo}")
