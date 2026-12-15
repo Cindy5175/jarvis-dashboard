@@ -39,14 +39,14 @@ def consultar_activo(ticker: str) -> dict:
         return {"ticker": ticker.upper(), "error": str(e)}
 
 
-def ejecutar_vision_opcional(modo: str, frame=None, **kwargs):
-    if modo == "tracking":
+def cargar_modulo_ultron(modulo: str, **kwargs):
+    """Carga bajo demanda los módulos de visión de U.L.T.R.O.N sin afectar el núcleo."""
+    if modulo == "tracking":
         from modules.vision_tracking import VisionTrackerModule
-        tracker = VisionTrackerModule(**kwargs)
-        return tracker.process_frame(frame) if frame is not None else tracker
+        return VisionTrackerModule(**kwargs)
 
-    if modo == "speed":
+    if modulo == "speed":
         from modules.vehicle_speed import VehicleSpeedEstimator
         return VehicleSpeedEstimator(**kwargs)
 
-    raise ValueError(f"Modo no soportado: {modo}")
+    raise ValueError(f"Módulo de U.L.T.R.O.N no reconocido: {modulo}")
