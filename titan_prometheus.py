@@ -134,3 +134,119 @@ def verificar_estado_red() -> tuple[bool, int | None]:
             continue
     return False, None
 
+
+@st.cache_data(ttl=120, show_spinner=False)
+def buscar_wikipedia(consulta: str, idioma_cod: str = "es") -> str:
+    termino = quote(consulta.strip())
+    if not termino:
+        return ""
+    for lang in (idioma_cod, "es", "en"):
+        url = "https://" + lang + ".wikipedia.org/api/rest_v1/page/summary/" + termino
+        try:
+            resp = requests.get(url, headers={"User-Agent": "ULTRON-NodoBuin/1.0"}, timeout=4)
+            if resp.status_code == 200:
+                data = resp.json()
+                extracto = (data.get("extract") or "").strip()
+                titulo = (data.get("title") or consulta).strip()
+                if extracto and data.get("type") != "disambiguation":
+                    return "[Wikipedia (" + lang + ") · " + titulo + "]: " + extracto[:900]
+        except Exception:
+            continue
+    return ""
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
+    limpia = re.sub(r"\s+", " ", consulta).strip()
+    if not limpia:
+        return ""
+    try:
+        from duckduckgo_search import DDGS
+        lineas = []
+        with DDGS() as ddgs:
+            for item in ddgs.text(limpia, max_results=max_resultados):
+                titulo = (item.get("title") or "").strip()
+                cuerpo = (item.get("body") or "").strip()
+                enlace = (item.get("href") or "").strip()
+                if titulo or cuerpo:
+                    lineas.append("- " + titulo + ": " + cuerpo + " (" + enlace + ")")
+        return "\n".join(lineas)
+    except Exception:
+        return ""
+
+
+@st.cache_data(ttl=90, show_spinner=False)
+def consultar_precio_ticker(ticker: str) -> str:
+    simbolo = quote(ticker.strip().upper())
+    if not simbolo:
+        return ""
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + simbolo + "?interval=1d&range=5d"
+    try:
+        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        if resp.status_code == 200:
+            meta = (resp.json().get("chart", {}).get("result") or [{}])[0].get("meta", {})
+            precio = meta.get("regularMarketPrice")
+            prev_close = meta.get("chartPreviousClose") or meta.get("previousClose")
+            moneda = meta.get("currency", "USD")
+            if precio is not None:
+                var_txt = ""
+                if prev_close:
+                    diff = ((float(precio) - float(prev_close)) / float(prev_close)) * 100
+                    var_txt = " (" + ("+" if diff >= 0 else "") + f"{diff:.2f}%)"
+                return simbolo + ": " + f"{float(precio):.2f}" + " " + str(moneda) + var_txt
+    except Exception:
+        pass
+    return ""
+
+
+def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str:
+    limpia = orden.strip()
+    clave_norm = normalizar_texto_orden(limpia)
+    if not limpia or clave_norm in SALUDOS_SIMPLES or clave_norm in FRASES_PRESENTACION:
+        return ""
+
+    partes = []
+    tokens = {t.upper().strip(".,:;!?()[]{}") for t in limpia.split()}
+    tickers_detectados = [t for t in TICKERS_CARTERA if t in tokens]
+    if tickers_detectados:
+        cotizaciones = [c for c in (consultar_precio_ticker(t) for t in tickers_detectados) if c]
+        if cotizaciones:
+            partes.append("[Yahoo Finance]:\n" + "\n".join("- " + c for c in cotizaciones))
+
+    wiki = buscar_wikipedia(limpia, idioma_cod=idioma_cod)
+    if wiki:
+        partes.append(wiki)
+
+    web = buscar_web_duckduckgo(limpia, max_resultados=4)
+    if web:
+        partes.append("[DuckDuckGo]:\n" + web)
+
+    return "\n\n".join(partes)
+
+
+def inicializar_estado() -> None:
+    defaults = {
+        "acceso_ok": False,
+        "acabado": "Verde Metálico",
+        "modo_ultron": MODOS_ULTRON[0],
+        "idioma_ultron": "Español",
+        "traductor_activo": False,
+        "idioma_traduccion": "Inglés",
+        "enciclopedia_activa": True,
+        "ultimo_motor": "IA",
+        "mensajes": [],
+        "notas": [],
+        "misiones": [],
+    }
+    for clave, valor in defaults.items():
+        if clave not in st.session_state:
+            st.session_state[clave] = valor
+
+    if not isinstance(st.session_state.get("mensajes"), list):
+        st.session_state["mensajes"] = []
+    if st.session_state.get("modo_ultron") not in MODOS_ULTRON:
+        st.session_state["modo_ultron"] = MODOS_ULTRON[0]
+    if st.session_state.get("idioma_ultron") not in IDIOMAS_SOPORTADOS:
+        st.session_state["idioma_ultron"] = "Español"
+    if st.session_state.get("idioma_traduccion") not in IDIOMAS_SOPORTADOS:
+        st
