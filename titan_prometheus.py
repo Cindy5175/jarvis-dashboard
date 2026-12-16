@@ -783,11 +783,12 @@ def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temp
     return None
 
 
-def consultar_nvidia(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
-    api_key = obtener_secreto("NVIDIA_API_KEY")
+def consultar_nvidia(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> tuple[str | None, str]:
+    api_key = (obtener_secreto("NVIDIA_API_KEY") or "").strip()
     if not api_key:
-        return None
-    modelo = obtener_secreto("NVIDIA_MODEL", "meta/llama-3.1-70b-instruct")
+        return None, "NVIDIA: falta NVIDIA_API_KEY"
+
+    modelo = (obtener_secreto("NVIDIA_MODEL") or "meta/llama-3.1-70b-instruct").strip()
     mensajes = [{"role": "system", "content": system_prompt}]
     for item in historial[-14:]:
         rol_api = "assistant" if item.get("rol") == "asistente" else "user"
@@ -795,20 +796,31 @@ def consultar_nvidia(system_prompt: str, historial: list[dict], orden: str, temp
         if texto:
             mensajes.append({"role": rol_api, "content": texto})
     mensajes.append({"role": "user", "content": orden})
+
     try:
         resp = requests.post(
             "https://integrate.api.nvidia.com/v1/chat/completions",
-            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
-            json={"model": modelo, "messages": mensajes, "temperature": temperatura},
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": modelo,
+                "messages": mensajes,
+                "temperature": temperatura,
+            },
             timeout=20,
         )
         if resp.status_code == 200:
-            contenido = resp.json()["choices"][0]["message"]["content"].strip()
+            data = resp.json()
+            contenido = (data.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
             if contenido:
-                return contenido
-    except Exception:
-        return None
-    return None
+                return contenido, ""
+            return None, f"NVIDIA ({modelo}): respuesta vacía"
+        return None, f"NVIDIA HTTP {resp.status_code} ({modelo}): {resp.text[:180]}"
+    except Exception as exc:
+        return None, f"NVIDIA error ({modelo}): {exc}"
+
 
 
 def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
@@ -838,28 +850,19 @@ def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
     return None
 
 
-def responder_ia(orden: str, modo: str, idioma: str, historial: list[dict]) -> tuple[str, str]:
-    idioma_cod = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["codigo"]
-    contexto_extra = recolectar_contexto_enciclopedico(orden, idioma_cod) if st.session_state.get("enciclopedia_activa", True) else ""
-    system_prompt = construir_prompt_cerebro(modo, idioma, contexto_extra)
-    orden_enriquecida = orden + "\n\n--- CONTEXTO ---\n" + contexto_extra if contexto_extra else orden
-    temperatura = 0.35 if contexto_extra else (0.4 if modo != "Contraste Dramático" else 0.25)
+def responder_ia(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> tuple[str, str]:
+    respuesta, detalle_nvidia = consultar_nvidia(system_prompt, historial, orden, temperatura)
+    if respuesta:
+        return respuesta, "NVIDIA"
 
-    for fn, tag in (
-        (consultar_groq, "Groq"),
-        (consultar_gemini, "Gemini"),
-        (consultar_openai, "OpenAI"),
-        (consultar_nvidia, "NVIDIA"),
-        (lambda s, h, o, t: consultar_sin_llave(s, o), "Libre"),
-    ):
-        salida = fn(system_prompt, historial, orden_enriquecida, temperatura)
-        if salida:
-            etiqueta = tag + "+Enc" if contexto_extra else tag
-            return salida, etiqueta
+    # Si tienes otros motores (Groq, Gemini, OpenAI, etc.), puedes llamarlos aquí abajo.
+    # Si ninguno responde, devolvemos el detalle real para no quedar a ciegas:
+    aviso = detalle_nvidia or "Ningún motor devolvió respuesta"
+    return (
+        f"Recibí tu consulta «{orden}», pero no se pudo completar con NVIDIA.\n"
+        f"Diagnóstico: `{aviso}`"
+    ), "Sin enlace"
 
-    if contexto_extra:
-        return "Datos recuperados:\n\n" + contexto_extra, "Enciclopedia"
-    return respuesta_coherente_contingencia(orden, modo, idioma), "Sin enlace"
 
 
 def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
