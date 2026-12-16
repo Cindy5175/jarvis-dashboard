@@ -681,14 +681,15 @@ def main() -> None:
                 ultimo_texto_asistente = (msg.get("texto") or "").strip()
                 break
 
-        col_voz, col_chat, col_reg = st.columns([0.45, 2.15, 1])
+         col_voz, col_chat, col_reg = st.columns([0.65, 2.0, 1])
 
         with col_voz:
-            estado_voz_txt = "🔊 Voz ON" if st.session_state.voz_activa else "🔇 Voz OFF"
+            estado_voz_txt = "🔊 ON" if st.session_state.voz_activa else "🔇 OFF"
             if st.button(estado_voz_txt, key="btn_toggle_voz", use_container_width=True):
                 st.session_state.voz_activa = not st.session_state.voz_activa
                 st.rerun()
             render_control_voz_lateral(estilo, ultimo_texto_asistente)
+ 
 
         with col_chat:
             for msg in st.session_state.mensajes:
