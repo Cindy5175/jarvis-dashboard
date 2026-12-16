@@ -1,4 +1,5 @@
 from datetime import datetime
+import html
 import os
 import re
 from urllib.parse import quote
@@ -32,18 +33,21 @@ FRASES_PRESENTACION = {
 IDIOMAS_SOPORTADOS = {
     "Español": {
         "codigo": "es",
+        "voz_locale": "es-CL",
         "nombre_prompt": "español",
         "saludo": "Aquí estoy, jefa. U.L.T.R.O.N activo desde Nodo Buin.",
         "sin_motor": "Recibí tu consulta «{orden}» (modo {modo}), pero no respondió ningún motor externo. Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets.",
     },
     "Inglés": {
         "codigo": "en",
+        "voz_locale": "en-US",
         "nombre_prompt": "inglés (English)",
         "saludo": "Here, boss. U.L.T.R.O.N active from Buin Node.",
         "sin_motor": 'I received "{orden}" ({modo} mode), but no external engine replied right now. Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets.',
     },
     "Portugués": {
         "codigo": "pt",
+        "voz_locale": "pt-BR",
         "nombre_prompt": "português (Português)",
         "saludo": "Aqui, chefe. U.L.T.R.O.N ativo a partir do Nó Buin.",
         "sin_motor": 'Recebi "{orden}" ({modo} mode), mas nenhum motor externo respondeu agora. Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets.',
@@ -233,6 +237,7 @@ def inicializar_estado() -> None:
         "traductor_activo": False,
         "idioma_traduccion": "Inglés",
         "enciclopedia_activa": True,
+        "voz_activa": False,
         "ultimo_motor": "IA",
         "mensajes": [],
         "notas": [],
@@ -272,6 +277,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
     trad_tag = "TRAD: " + st.session_state.idioma_traduccion.upper() if st.session_state.traductor_activo else "TRAD: OFF"
     enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
+    voz_tag = "VOZ: ON" if st.session_state.voz_activa else "VOZ: OFF"
     idioma_tag = st.session_state.idioma_ultron.upper()
     motor_tag = st.session_state.ultimo_motor.upper()
 
@@ -279,7 +285,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     fondo = estilo["fondo_banner"]
     acento = estilo["texto_acento"]
 
-    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · SOLO TEXTO"
+    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · " + voz_tag
     hdr_html = (
         "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
         "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
@@ -294,6 +300,48 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
         "</body></html>"
     )
     components.html(hdr_html, height=78, scrolling=False)
+
+
+def render_control_voz_lateral(estilo: dict, ultimo_texto_asistente: str) -> None:
+    idioma_cfg = IDIOMAS_SOPORTADOS.get(st.session_state.idioma_ultron, IDIOMAS_SOPORTADOS["Español"])
+    locale_voz = idioma_cfg["voz_locale"]
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+    texto_leer = html.escape(ultimo_texto_asistente[:700] if (st.session_state.voz_activa and ultimo_texto_asistente) else "")
+
+    voz_html = (
+        "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
+        "<div style='display:flex;gap:6px;align-items:center;'>"
+        "<button id='btn-dictar' type='button' style='flex:1;cursor:pointer;border:1px solid " + borde + ";"
+        "background:" + fondo + ";color:#f8fafc;border-radius:8px;padding:7px 8px;font-size:0.78rem;font-weight:700;'>"
+        "🎤 Dictar</button>"
+        "<button id='btn-leer' type='button' style='cursor:pointer;border:1px solid " + borde + ";"
+        "background:#0f172a;color:" + acento + ";border-radius:8px;padding:7px 8px;font-size:0.78rem;font-weight:700;' title='Leer última respuesta'>"
+        "🔊</button>"
+        "</div>"
+        "<div id='voz-estado' style='font-size:0.7rem;color:" + acento + ";margin-top:4px;min-height:14px;'></div>"
+        "<script>(function(){"
+        "var stEl=document.getElementById('voz-estado');"
+        "var btnDictar=document.getElementById('btn-dictar');"
+        "var btnLeer=document.getElementById('btn-leer');"
+        "var locale='" + locale_voz + "';"
+        "var ultimaResp=\"" + texto_leer.replace('"', '\\"').replace("\n", " ") + "\";"
+        "function hablar(txt){try{if(!('speechSynthesis' in window)||!txt)return;"
+        "window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(txt);u.lang=locale;window.speechSynthesis.speak(u);}catch(e){}}"
+        "if(ultimaResp){setTimeout(function(){hablar(ultimaResp);},150);}"
+        "if(btnLeer){btnLeer.onclick=function(){if(ultimaResp){hablar(ultimaResp);}else{stEl.textContent='Sin respuesta para leer';}};}"
+        "var SR=window.SpeechRecognition||window.webkitSpeechRecognition;"
+        "if(btnDictar){if(!SR){stEl.textContent='Micrófono no soportado aquí';btnDictar.disabled=true;}else{"
+        "btnDictar.onclick=function(){"
+        "try{var rec=new SR();rec.lang=locale;rec.interimResults=false;rec.maxAlternatives=1;"
+        "stEl.textContent='Escuchando...';rec.onresult=function(ev){var said=(ev.results[0]&&ev.results[0][0]&&ev.results[0][0].transcript)||'';"
+        "stEl.textContent=said?'Texto: '+said:'No se escuchó';};"
+        "rec.onerror=function(){stEl.textContent='Error de micrófono';};"
+        "rec.onend=function(){};rec.start();}catch(e){stEl.textContent='Activa permiso de micro';}"
+        "};}}})();</script></body></html>"
+    )
+    components.html(voz_html, height=56, scrolling=False)
 
 
 def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str) -> str:
@@ -627,7 +675,20 @@ def main() -> None:
         render_sidebar(estado_enlace, latencia_ms)
         render_cabecera(estilo, estado_enlace)
 
-        col_chat, col_reg = st.columns([2.2, 1])
+        ultimo_texto_asistente = ""
+        for msg in reversed(st.session_state.mensajes):
+            if msg.get("rol") == "asistente" and (msg.get("texto") or "").strip():
+                ultimo_texto_asistente = (msg.get("texto") or "").strip()
+                break
+
+        col_voz, col_chat, col_reg = st.columns([0.45, 2.15, 1])
+
+        with col_voz:
+            estado_voz_txt = "🔊 Voz ON" if st.session_state.voz_activa else "🔇 Voz OFF"
+            if st.button(estado_voz_txt, key="btn_toggle_voz", use_container_width=True):
+                st.session_state.voz_activa = not st.session_state.voz_activa
+                st.rerun()
+            render_control_voz_lateral(estilo, ultimo_texto_asistente)
 
         with col_chat:
             for msg in st.session_state.mensajes:
