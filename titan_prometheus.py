@@ -249,4 +249,410 @@ def inicializar_estado() -> None:
     if st.session_state.get("idioma_ultron") not in IDIOMAS_SOPORTADOS:
         st.session_state["idioma_ultron"] = "Español"
     if st.session_state.get("idioma_traduccion") not in IDIOMAS_SOPORTADOS:
-        st
+        st.session_state["idioma_traduccion"] = "Inglés"
+
+
+def aplicar_colores_acabado(estilo: dict) -> None:
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+    boton = estilo["boton"]
+    css_linea = (
+        "<style>"
+        ".stButton>button{border:1px solid " + borde + "!important;background-color:" + fondo + "!important;color:#f8fafc!important;}"
+        ".stButton>button:hover{background-color:" + boton + "!important;border-color:" + acento + "!important;}"
+        "[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{color:" + acento + "!important;}"
+        "[data-testid='stChatInput'] textarea{border-color:" + borde + "!important;}"
+        "</style>"
+    )
+    st.markdown(css_linea, unsafe_allow_html=True)
+
+
+def render_cabecera(estilo: dict, estado_enlace: str) -> None:
+    ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
+    trad_tag = "TRAD: " + st.session_state.idioma_traduccion.upper() if st.session_state.traductor_activo else "TRAD: OFF"
+    enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
+    idioma_tag = st.session_state.idioma_ultron.upper()
+    motor_tag = st.session_state.ultimo_motor.upper()
+
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+
+    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · SOLO TEXTO"
+    hdr_html = (
+        "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
+        "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
+        "<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA</div>"
+        "<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:" + acento + ";margin-top:4px;'>"
+        "BUIN · " + ahora + " · " + meta_fija + "</div></div>"
+        "<script>(function(){try{var el=document.getElementById('ultron-clock-line');if(!el)return;"
+        "var fmt=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});"
+        "function upd(){try{var p=fmt.formatToParts(new Date());var m={};for(var i=0;i<p.length;i++){m[p[i].type]=p[i].value;}"
+        "el.textContent='BUIN · '+m.day+'-'+m.month+'-'+m.year+' · '+m.hour+':'+m.minute+':'+m.second+' · " + meta_fija + "';}catch(e){}}"
+        "upd();if(window.__ultronTimer)clearInterval(window.__ultronTimer);window.__ultronTimer=setInterval(upd,1000);}catch(e){}})();</script>"
+        "</body></html>"
+    )
+    components.html(hdr_html, height=78, scrolling=False)
+
+
+def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str) -> str:
+    cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
+    limpio = normalizar_texto_orden(orden)
+    if limpio in SALUDOS_SIMPLES:
+        return cfg["saludo"]
+    return cfg["sin_motor"].format(orden=orden, modo=modo)
+
+
+def construir_prompt_cerebro(modo: str, idioma: str, contexto_extra: str = "") -> str:
+    base_modo = PROMPTS_MODOS.get(modo, "")
+    nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
+    regla_contexto = " Usa los datos verificados entregados sin inventar cifras ni fechas." if contexto_extra else ""
+    return PROMPT_ULTRON + " " + base_modo + regla_contexto + " Responde de forma directa y en " + nombre_idioma + "."
+
+
+def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GROQ_API_KEY")
+    if not api_key:
+        return None
+    modelos = [obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile"), "llama-3.1-8b-instant"]
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+                json={"model": modelo, "messages": mensajes, "temperature": temperatura},
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                contenido = resp.json()["choices"][0]["message"]["content"].strip()
+                if contenido:
+                    return contenido
+        except Exception:
+            continue
+    return None
+
+
+def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    modelos = [obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash"), "gemini-2.0-flash"]
+    contents = []
+    for item in historial[-14:]:
+        rol_gemini = "model" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
+    contents.append({"role": "user", "parts": [{"text": orden}]})
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://generativelanguage.googleapis.com/v1beta/models/" + modelo + ":generateContent?key=" + api_key,
+                headers={"Content-Type": "application/json"},
+                json={
+                    "system_instruction": {"parts": [{"text": system_prompt}]},
+                    "contents": contents,
+                    "generationConfig": {"temperature": temperatura},
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                candidatos = resp.json().get("candidates", [])
+                if candidatos:
+                    partes = candidatos[0].get("content", {}).get("parts", [])
+                    texto_salida = "".join(p.get("text", "") for p in partes).strip()
+                    if texto_salida:
+                        return texto_salida
+        except Exception:
+            continue
+    return None
+
+
+def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("OPENAI_API_KEY")
+    if not api_key:
+        return None
+    modelo = obtener_secreto("OPENAI_MODEL", "gpt-4o-mini")
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+    try:
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+            json={"model": modelo, "messages": mensajes, "temperature": temperatura},
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            contenido = resp.json()["choices"][0]["message"]["content"].strip()
+            if contenido:
+                return contenido
+    except Exception:
+        return None
+    return None
+
+
+def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
+    prompt_completo = (system_prompt + "\n\nConsulta: " + orden).strip()
+    try:
+        resp = requests.post(
+            "https://text.pollinations.ai/",
+            headers={"Content-Type": "application/json"},
+            json={"messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": orden}], "model": "openai"},
+            timeout=16,
+        )
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+    try:
+        url = "https://text.pollinations.ai/" + quote(prompt_completo[:900]) + "?model=openai"
+        resp = requests.get(url, timeout=16)
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+    return None
+
+
+def responder_ia(orden: str, modo: str, idioma: str, historial: list[dict]) -> tuple[str, str]:
+    idioma_cod = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["codigo"]
+    contexto_extra = recolectar_contexto_enciclopedico(orden, idioma_cod) if st.session_state.get("enciclopedia_activa", True) else ""
+    system_prompt = construir_prompt_cerebro(modo, idioma, contexto_extra)
+    orden_enriquecida = orden + "\n\n--- CONTEXTO ---\n" + contexto_extra if contexto_extra else orden
+    temperatura = 0.35 if contexto_extra else (0.4 if modo != "Contraste Dramático" else 0.25)
+
+    for fn, tag in (
+        (consultar_groq, "Groq"),
+        (consultar_gemini, "Gemini"),
+        (consultar_openai, "OpenAI"),
+        (lambda s, h, o, t: consultar_sin_llave(s, o), "Libre"),
+    ):
+        salida = fn(system_prompt, historial, orden_enriquecida, temperatura)
+        if salida:
+            etiqueta = tag + "+Enc" if contexto_extra else tag
+            return salida, etiqueta
+
+    if contexto_extra:
+        return "Datos recuperados:\n\n" + contexto_extra, "Enciclopedia"
+    return respuesta_coherente_contingencia(orden, modo, idioma), "Sin enlace"
+
+
+def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
+    limpio = (texto or "").strip()
+    if not limpio or (idioma_origen and idioma_origen == idioma_destino):
+        return ""
+    nombre_destino = IDIOMAS_SOPORTADOS.get(idioma_destino, IDIOMAS_SOPORTADOS["Inglés"])["nombre_prompt"]
+    prompt_trad = "Traduce al " + nombre_destino + " con precisión y naturalidad. Devuelve solo la traducción:\n\n" + limpio
+    for fn in (consultar_groq, consultar_gemini, consultar_openai):
+        trad = fn(prompt_trad, [], limpio, 0.2)
+        if trad:
+            return trad
+    return consultar_sin_llave(prompt_trad, limpio) or ""
+
+
+def registrar_mensaje_asistente(
+    motor: str,
+    texto: str,
+    traduccion: str = "",
+    consulta_origen: str = "",
+) -> None:
+    st.session_state.mensajes.append({
+        "rol": "asistente",
+        "emisor": "U.L.T.R.O.N",
+        "motor": motor,
+        "texto": texto,
+        "traduccion": traduccion,
+        "consulta_origen": consulta_origen,
+    })
+
+
+def ejecutar_orden_usuario(orden: str, solicitar_presentacion: bool = False) -> None:
+    texto_orden = (orden or "").strip()
+    if not texto_orden:
+        return
+    modo = st.session_state.modo_ultron
+    idioma = st.session_state.idioma_ultron
+    st.session_state.mensajes.append({
+        "rol": "usuario",
+        "emisor": "Jefa",
+        "motor": "",
+        "texto": texto_orden,
+        "traduccion": "",
+        "consulta_origen": "",
+    })
+    limpia = normalizar_texto_orden(texto_orden)
+    if solicitar_presentacion or limpia in FRASES_PRESENTACION:
+        respuesta = PROTOCOLO_ULTRON
+        motor = "Sistema"
+    elif limpia in SALUDOS_SIMPLES:
+        respuesta = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["saludo"]
+        motor = "Sistema"
+    else:
+        respuesta, motor = responder_ia(texto_orden, modo, idioma, st.session_state.mensajes[:-1])
+    st.session_state.ultimo_motor = motor
+    traduccion = (
+        traducir_texto(respuesta, st.session_state.idioma_traduccion, idioma)
+        if st.session_state.traductor_activo
+        else ""
+    )
+    registrar_mensaje_asistente(motor, respuesta, traduccion, texto_orden)
+
+
+def render_bloqueo_acceso() -> None:
+    clave_esperada = obtener_secreto("ACCESO_CLAVE") or obtener_secreto("ULTRON_PASS") or CLAVE_ACCESO_DEFECTO
+    st.markdown("### 🔐 Control de Acceso · Nodo Buin")
+    with st.form("form_acceso_ultron", clear_on_submit=True):
+        clave_ingresada = st.text_input("Clave de acceso", type="password").strip()
+        if st.form_submit_button("Activar enlace"):
+            if clave_ingresada == clave_esperada:
+                st.session_state.acceso_ok = True
+                st.rerun()
+            else:
+                st.error("Clave incorrecta.")
+
+
+def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
+    with st.sidebar:
+        st.markdown("#### ⚙️ Control del Núcleo")
+        _, _, nombre_nodo = obtener_coordenadas_nodo()
+        lat_txt = " (" + str(latencia_ms) + " ms)" if latencia_ms is not None else ""
+        st.caption(nombre_nodo + " · " + estado_enlace + lat_txt)
+
+        st.session_state.modo_ultron = st.selectbox(
+            "Modo de análisis",
+            MODOS_ULTRON,
+            index=MODOS_ULTRON.index(st.session_state.modo_ultron),
+        )
+        idiomas_lista = list(IDIOMAS_SOPORTADOS.keys())
+        st.session_state.idioma_ultron = st.selectbox(
+            "Idioma",
+            idiomas_lista,
+            index=idiomas_lista.index(st.session_state.idioma_ultron),
+        )
+        st.session_state.acabado = st.selectbox(
+            "Acabado visual",
+            list(ACABADOS_ESTILO.keys()),
+            index=list(ACABADOS_ESTILO.keys()).index(st.session_state.acabado),
+        )
+
+        st.markdown("#### 📚 Enciclopedia & Idioma")
+        st.session_state.enciclopedia_activa = st.toggle(
+            "Enciclopedia con circuitos (Wiki + Web)",
+            value=st.session_state.enciclopedia_activa,
+        )
+        st.session_state.traductor_activo = st.toggle(
+            "Traducción automática",
+            value=st.session_state.traductor_activo,
+        )
+        if st.session_state.traductor_activo:
+            st.session_state.idioma_traduccion = st.selectbox(
+                "Idioma destino",
+                idiomas_lista,
+                index=idiomas_lista.index(st.session_state.idioma_traduccion),
+            )
+
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("Quién eres", use_container_width=True):
+                ejecutar_orden_usuario("¿Quién eres?", solicitar_presentacion=True)
+                st.rerun()
+        with col2:
+            if st.button("Limpiar chat", use_container_width=True):
+                st.session_state.mensajes = []
+                st.rerun()
+
+
+def render_registro_operativo() -> None:
+    tab_notas, tab_misiones = st.tabs(["📝 Registro y notas", "🎯 Misiones"])
+    with tab_notas:
+        with st.form("form_nota", clear_on_submit=True):
+            nueva_nota = st.text_input("Guardar nota rápida")
+            if st.form_submit_button("Guardar nota") and nueva_nota.strip():
+                st.session_state.notas.append(nueva_nota.strip())
+        for idx, nota in enumerate(st.session_state.notas):
+            c1, c2 = st.columns([6, 1])
+            c1.write("• " + nota)
+            if c2.button("✕", key="del_nota_" + str(idx)):
+                st.session_state.notas.pop(idx)
+                st.rerun()
+
+    with tab_misiones:
+        with st.form("form_mision", clear_on_submit=True):
+            nueva_mision = st.text_input("Nueva misión o rotación")
+            if st.form_submit_button("Agregar misión") and nueva_mision.strip():
+                st.session_state.misiones.append({"texto": nueva_mision.strip(), "hecha": False})
+        for idx, m in enumerate(st.session_state.misiones):
+            c1, c2 = st.columns([6, 1])
+            marcada = c1.checkbox(m["texto"], value=m["hecha"], key="mision_chk_" + str(idx))
+            st.session_state.misiones[idx]["hecha"] = marcada
+            if c2.button("✕", key="del_mision_" + str(idx)):
+                st.session_state.misiones.pop(idx)
+                st.rerun()
+
+
+def main() -> None:
+    try:
+        inicializar_estado()
+        estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Verde Metálico"])
+        aplicar_colores_acabado(estilo)
+
+        if not st.session_state.acceso_ok:
+            render_bloqueo_acceso()
+            return
+
+        online, latencia_ms = verificar_estado_red()
+        estado_enlace = "ENLACE ONLINE" if online else "MODO CONTINGENCIA"
+
+        render_sidebar(estado_enlace, latencia_ms)
+        render_cabecera(estilo, estado_enlace)
+
+        col_chat, col_reg = st.columns([2.2, 1])
+
+        with col_chat:
+            for msg in st.session_state.mensajes:
+                rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
+                texto_msg = (msg.get("texto") or "").strip()
+                if not texto_msg:
+                    continue
+                with st.chat_message(rol_ui):
+                    if rol_ui == "assistant":
+                        st.caption("U.L.T.R.O.N · " + str(msg.get("motor", "IA")))
+                    st.write(texto_msg)
+                    if msg.get("traduccion"):
+                        st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
+                        st.write(msg["traduccion"])
+
+            orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
+            if orden:
+                ejecutar_orden_usuario(orden)
+                st.rerun()
+
+        with col_reg:
+            render_registro_operativo()
+    except Exception as exc:
+        st.error("Error en la ejecución del núcleo: " + str(exc))
+
+
+if __name__ == "__main__":
+    main()
