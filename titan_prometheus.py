@@ -456,10 +456,10 @@ def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temp
         return None
     return None
 
-
 def consultar_nvidia(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
     api_key = obtener_secreto("NVIDIA_API_KEY")
     if not api_key:
+        st.warning("NVIDIA: falta NVIDIA_API_KEY")
         return None
     modelo = obtener_secreto("NVIDIA_MODEL", "meta/llama-3.1-70b-instruct")
     mensajes = [{"role": "system", "content": system_prompt}]
@@ -480,9 +480,11 @@ def consultar_nvidia(system_prompt: str, historial: list[dict], orden: str, temp
             contenido = resp.json()["choices"][0]["message"]["content"].strip()
             if contenido:
                 return contenido
-    except Exception:
-        return None
+        st.warning(f"NVIDIA HTTP {resp.status_code} ({modelo}): {resp.text[:240]}")
+    except Exception as exc:
+        st.warning(f"NVIDIA excepción ({modelo}): {exc}")
     return None
+
 
 
 def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
