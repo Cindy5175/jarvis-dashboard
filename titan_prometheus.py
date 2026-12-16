@@ -83,4 +83,6 @@ PROMPTS_MODOS = {
 ACABADOS_ESTILO = {
     "Verde Metálico": {"borde": "#10b981", "fondo_banner": "#064e3b", "texto_acento": "#34d399", "boton": "#059669"},
     "Rojo Metálico": {"borde": "#ef4444", "fondo_banner": "#7f1d1d", "texto_acento": "#f87171", "boton": "#dc2626"},
-    "Titanio Oscuro": {"borde": "#94a3b8", "fondo_banner": "#1e293b", "texto_acento":
+    "Titanio Oscuro": {"borde": "#94a3b8", "fondo_banner": "#1e293b", "texto_acento": "#e2e8f0", "boton": "#475569"},
+}
+
