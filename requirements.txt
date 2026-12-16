@@ -1,7 +1,6 @@
 streamlit
-wikipedia
-ddgs
-yfinance
-numpy
-opencv-python-headless
-ultralytics
+requests
+openai
+streamlit
+requests
+duckduckgo-search
