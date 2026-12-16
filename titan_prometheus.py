@@ -128,4 +128,9 @@ def verificar_estado_red() -> tuple[bool, int | None]:
             inicio = datetime.now()
             resp = requests.get(url, timeout=2.5)
             latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
-            if resp.status_code < 500
+            if resp.status_code < 500:
+                return True, latencia_ms
+        except Exception:
+            continue
+    return False, None
+
