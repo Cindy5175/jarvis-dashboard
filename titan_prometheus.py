@@ -169,6 +169,7 @@ def obtener_coordenadas_nodo() -> tuple[str, str, str]:
     return lat, lon, nombre
 
 
+
 @st.cache_data(ttl=30, show_spinner=False)
 def verificar_estado_red() -> tuple[bool, int | None]:
     for url in ("https://api.github.com", "https://httpbin.org/status/200"):
