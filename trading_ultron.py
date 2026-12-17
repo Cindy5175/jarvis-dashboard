@@ -75,7 +75,7 @@ def obtener_precios_mercado() -> dict:
 
 def aplicar_estilo_terminal() -> None:
     css = (
-        "<style>"
+        "</style>"
         ".stApp{background-color:#0d1015;color:#e2e8f0;}"
         "div[data-testid='stSidebar']{background-color:#13171f;border-right:1px solid #262d3d;}"
         "div[data-testid='metric-container']{background-color:#151922;border:1px solid #272e3f;"
@@ -98,4 +98,5 @@ def aplicar_estilo_terminal() -> None:
         ".stButton>button{border-radius:7px;font-weight:700;}"
         "</style>"
     )
-    st.markdown(css, unsafe_allow_html=True)
+     st.markdown(css, unsafe_allow_html=True)
+
