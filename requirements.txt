@@ -1,6 +1,2 @@
 streamlit
-requests
 openai
-streamlit
-requests
-duckduckgo-search
