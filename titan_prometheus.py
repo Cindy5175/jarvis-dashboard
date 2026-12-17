@@ -303,7 +303,6 @@ def construir_prompt_cerebro(modo: str, idioma: str, contexto_extra: str = "") -
     api_key = obtener_secreto("GROQ_API_KEY")
     if not api_key:
         return None
-
     modelos = [obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile"), "llama-3.1-8b-instant"]
     mensajes = [{"role": "system", "content": system_prompt}]
     for item in historial[-14:]:
