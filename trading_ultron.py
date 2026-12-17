@@ -74,44 +74,28 @@ def obtener_precios_mercado() -> dict:
 
 
 def aplicar_estilo_terminal() -> None:
-    st.markdown(
-        """
-        <style>
-        .stApp {
-            background-color: #0d1015;
-            color: #e2e8f0;
-        }
-        div[data-testid="stSidebar"] {
-            background-color: #13171f;
-            border-right: 1px solid #262d3d;
-        }
-        div[data-testid="metric-container"] {
-            background-color: #151922;
-            border: 1px solid #272e3f;
-            border-left: 3px solid #ef4444;
-            border-radius: 8px;
-            padding: 10px 14px;
-        }
-        .panel-card {
-            background-color: #151922;
-            border: 1px solid #272e3f;
-            border-radius: 10px;
-            padding: 14px 16px;
-            margin-bottom: 12px;
-        }
-        .banner-trading {
-            background: linear-gradient(90deg, #1b1418 0%, #151922 65%, #1c1215 100%);
-            border: 1px solid #3b2329;
-            border-left: 4px solid #ef4444;
-            border-radius: 10px;
-            padding: 12px 18px;
-            margin-bottom: 14px;
-        }
-        .badge-ok {
-            display: inline-block;
-            background-color: #064e3b;
-            color: #34d399;
-            border: 1px solid #10b981;
-            border-radius: 6px;
-            padding: 3px 9px;
-            font-size
+    css = (
+        "<style>"
+        ".stApp{background-color:#0d1015;color:#e2e8f0;}"
+        "div[data-testid='stSidebar']{background-color:#13171f;border-right:1px solid #262d3d;}"
+        "div[data-testid='metric-container']{background-color:#151922;border:1px solid #272e3f;"
+        "border-left:3px solid #ef4444;border-radius:8px;padding:10px 14px;}"
+        ".panel-card{background-color:#151922;border:1px solid #272e3f;border-radius:10px;"
+        "padding:14px 16px;margin-bottom:12px;}"
+        ".banner-trading{background:linear-gradient(90deg,#1b1418 0%,#151922 65%,#1c1215 100%);"
+        "border:1px solid #3b2329;border-left:4px solid #ef4444;border-radius:10px;"
+        "padding:12px 18px;margin-bottom:14px;}"
+        ".badge-ok{display:inline-block;background-color:#064e3b;color:#34d399;"
+        "border:1px solid #10b981;border-radius:6px;padding:3px 9px;font-size:0.75rem;"
+        "font-weight:700;margin-right:6px;}"
+        ".badge-warn{display:inline-block;background-color:#451a03;color:#fbbf24;"
+        "border:1px solid #d97706;border-radius:6px;padding:3px 9px;font-size:0.75rem;"
+        "font-weight:700;margin-right:6px;}"
+        ".exec-box-buy{background-color:#0b241d;border:1px solid #134e3a;border-radius:8px;"
+        "padding:10px 12px;margin-bottom:8px;}"
+        ".exec-box-swap{background-color:#1b1730;border:1px solid #382e69;border-radius:8px;"
+        "padding:10px 12px;margin-bottom:8px;}"
+        ".stButton>button{border-radius:7px;font-weight:700;}"
+        "</style>"
+    )
+    st.markdown(css, unsafe_allow_html=True)
