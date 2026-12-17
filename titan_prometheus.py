@@ -283,7 +283,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
 
     borde = estilo["borde"]
     fondo = estilo["fondo_
-        borde = estilo["borde"]
+    borde = estilo["borde"]
     fondo = estilo["fondo_banner"]
     acento = estilo["texto_acento"]
 
