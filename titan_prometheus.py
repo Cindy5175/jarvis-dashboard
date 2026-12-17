@@ -1,6 +1,7 @@
 import streamlit as st
 from openai import OpenAI
 
+# 1. Configuración de la página
 st.set_page_config(
     page_title="Ultrón IA - Dashboard",
     page_icon="🔴",
@@ -8,11 +9,9 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# 1. Obtener credenciales directas de secrets
+# 2. Configuración segura de credenciales y modelo
 key = st.secrets.get("GROQ_API_KEY", "").strip()
 base_url = "https://api.groq.com/openai/v1"
-
-# Modelo por defecto seguro para Groq
 modelo_defecto = st.secrets.get("MODELO_DEFECTO", "llama-3.3-70b-specdec").strip()
 
 if not key:
@@ -24,7 +23,7 @@ if not key:
     st.error("Por favor agrega GROQ_API_KEY o OPENAI_API_KEY en Secrets.")
     st.stop()
 
-# 2. Cliente de IA
+# Cliente de IA
 if base_url:
     client = OpenAI(base_url=base_url, api_key=key)
     proveedor = "Groq"
@@ -32,7 +31,7 @@ else:
     client = OpenAI(api_key=key)
     proveedor = "OpenAI"
 
-# 3. Barra Lateral
+# 3. Barra Lateral (Módulos de Control)
 st.sidebar.markdown("### 🔴 ULTRÓN ONLINE")
 st.sidebar.success(f"Conectado vía {proveedor}")
 st.sidebar.caption(f"Modelo: `{modelo_defecto}`")
@@ -78,9 +77,23 @@ for m in st.session_state.messages:
         st.markdown(m["content"])
 
 prompt = st.chat_input("Ingresa comando para Ultrón...")
+
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
+        with st.spinner("Procesando comando..."):
+            historial = [{"role": msg["role"], "content": msg["content"]} for msg in st.session_state.messages]
+            try:
+                comp = client.chat.completions.create(
+                    model=modelo_defecto,
+                    messages=historial,
+                    temperature=0.7
+                )
+                res = comp.choices[0].message.content
+                st.markdown(res)
+                st.session_state.messages.append({"role": "assistant", "content": res})
+            except Exception as e:
+                st.error(f"Error de consulta: {e}")
