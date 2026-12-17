@@ -163,4 +163,8 @@ def obtener_hora_buin() -> datetime:
 
 
 def obtener_coordenadas_nodo() -> tuple[str, str, str]:
-    lat = obtener_secreto("
+    lat = obtener_secreto("NODO_LAT", "-33.7330")
+    lon = obtener_secreto("NODO_LON", "-70.7400")
+    nombre = obtener_secreto("NODO_NOMBRE", "Nodo Buin · RM, Chile")
+    return lat, lon, nombre
+
