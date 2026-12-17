@@ -694,7 +694,9 @@ def main() -> None:
 
         col_chat, col_reg = st.columns([2.2, 1])
 
-             with col_chat:
+               col_chat, col_reg = st.columns([2.2, 1])
+
+        with col_chat:
             for idx, msg in enumerate(st.session_state.mensajes):
                 rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
                 texto_msg = (msg.get("texto") or "").strip()
@@ -714,7 +716,6 @@ def main() -> None:
             if orden:
                 ejecutar_orden_usuario(orden)
                 st.rerun()
-
 
         with col_reg:
             render_registro_operativo()
