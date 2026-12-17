@@ -1,4 +1,6 @@
+import base64
 from datetime import datetime
+import json
 import os
 import re
 from urllib.parse import quote
@@ -21,6 +23,7 @@ st.set_page_config(
 
 TZ_BUIN = ZoneInfo("America/Santiago")
 CLAVE_ACCESO_DEFECTO = "lajefa"
+VOZ_HOMBRE_DEFECTO = "onwK4e9ZLuTAKqWW03F9"
 
 PROTOCOLO_ULTRON = (
     "Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. Respuesta directa y clara para la jefa."
@@ -37,18 +40,21 @@ FRASES_PRESENTACION = {
 IDIOMAS_SOPORTADOS = {
     "Español": {
         "codigo": "es",
+        "locale_voz": "es-CL",
         "nombre_prompt": "español",
         "saludo": "Aquí estoy, jefa. U.L.T.R.O.N activo desde Nodo Buin.",
         "sin_motor": "Recibí tu consulta «{orden}» (modo {modo}), pero no respondió ningún motor externo. Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets.",
     },
     "Inglés": {
         "codigo": "en",
+        "locale_voz": "en-US",
         "nombre_prompt": "inglés (English)",
         "saludo": "Here, boss. U.L.T.R.O.N active from Buin Node.",
         "sin_motor": 'I received "{orden}" ({modo} mode), but no external engine replied right now. Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets.',
     },
     "Portugués": {
         "codigo": "pt",
+        "locale_voz": "pt-BR",
         "nombre_prompt": "português (Português)",
         "saludo": "Aqui, chefe. U.L.T.R.O.N ativo a partir do Nó Buin.",
         "sin_motor": 'Recebi "{orden}" ({modo} mode), mas nenhum motor externo respondeu agora. Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets.',
@@ -267,6 +273,91 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
     return "\n\n".join(partes)
 
 
+def preparar_texto_voz(texto: str, max_chars: int = 450) -> str:
+    limpio = re.sub(r"[*`#_~>|]+", " ", texto or "")
+    limpio = re.sub(r"https?://\S+", " ", limpio)
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    if len(limpio) > max_chars:
+        limpio = limpio[:max_chars].rsplit(" ", 1)[0].strip() + "."
+    return limpio
+
+
+def sintetizar_voz_elevenlabs(texto: str) -> bytes | None:
+    api_key = obtener_secreto("ELEVENLABS_API_KEY")
+    if not api_key:
+        return None
+    voz_id = obtener_secreto("ELEVENLABS_VOICE_ID", VOZ_HOMBRE_DEFECTO) or VOZ_HOMBRE_DEFECTO
+    modelo_id = obtener_secreto("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2")
+    texto_voz = preparar_texto_voz(texto, max_chars=450)
+    if not texto_voz:
+        return None
+    try:
+        resp = requests.post(
+            "https://api.elevenlabs.io/v1/text-to-speech/" + quote(voz_id),
+            headers={
+                "xi-api-key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg",
+            },
+            json={
+                "text": texto_voz,
+                "model_id": modelo_id,
+                "voice_settings": {
+                    "stability": 0.62,
+                    "similarity_boost": 0.80,
+                    "style": 0.15,
+                    "use_speaker_boost": True,
+                },
+            },
+            timeout=18,
+        )
+        if resp.status_code == 200 and resp.content:
+            return resp.content
+    except Exception:
+        return None
+    return None
+
+
+def reproducir_voz_navegador(texto: str, locale: str, nonce: int) -> None:
+    texto_voz = preparar_texto_voz(texto, max_chars=500)
+    if not texto_voz:
+        return
+    payload_txt = json.dumps(texto_voz, ensure_ascii=False)
+    payload_loc = json.dumps(locale, ensure_ascii=False)
+    html_voz = (
+        "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;'>"
+        "<script>(function(){try{if(!('speechSynthesis' in window))return;"
+        "window.speechSynthesis.cancel();"
+        "var utter=new SpeechSynthesisUtterance(" + payload_txt + ");"
+        "utter.lang=" + payload_loc + ";utter.pitch=0.78;utter.rate=0.96;utter.volume=1.0;"
+        "var maleHints=['male','hombre','jorge','diego','carlos','antonio','mateo','pablo','raul','ricardo','daniel','david','alex','jorge'];"
+        "function pickMale(){var voices=window.speechSynthesis.getVoices()||[];"
+        "var langPrefix=(" + payload_loc + ").split('-')[0].toLowerCase();"
+        "var sameLang=voices.filter(function(v){return (v.lang||'').toLowerCase().startsWith(langPrefix);});"
+        "for(var i=0;i<sameLang.length;i++){var n=(sameLang[i].name||'').toLowerCase();"
+        "for(var h=0;h<maleHints.length;h++){if(n.indexOf(maleHints[h])!==-1)return sameLang[i];}}"
+        "return sameLang[0]||voices[0]||null;}"
+        "var v=pickMale();if(v)utter.voice=v;"
+        "window.speechSynthesis.speak(utter);}catch(e){}})();</script>"
+        "</body></html>"
+    )
+    components.html(html_voz, height=0, scrolling=False)
+    st.caption("🎙️ Voz masculina del navegador · #" + str(nonce))
+
+
+def emitir_voz_hombre(texto: str, idioma: str, nonce: int) -> None:
+    audio_mp3 = sintetizar_voz_elevenlabs(texto)
+    if audio_mp3:
+        b64 = base64.b64encode(audio_mp3).decode("ascii")
+        st.markdown(
+            f'<audio autoplay controls style="width:100%;height:32px;margin-top:4px;"><source src="data:audio/mpeg;base64,{b64}" type="audio/mpeg"></audio>',
+            unsafe_allow_html=True,
+        )
+        return
+    locale = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["locale_voz"]
+    reproducir_voz_navegador(texto, locale, nonce)
+
+
 def inicializar_estado() -> None:
     defaults = {
         "acceso_ok": False,
@@ -276,6 +367,10 @@ def inicializar_estado() -> None:
         "traductor_activo": False,
         "idioma_traduccion": "Inglés",
         "enciclopedia_activa": True,
+        "voz_hombre_activa": False,
+        "voz_auto_respuesta": False,
+        "msg_voz_idx": None,
+        "voz_nonce": 0,
         "ultimo_motor": "IA",
         "mensajes": [],
         "notas": [],
@@ -321,6 +416,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
     trad_tag = "TRAD: " + st.session_state.idioma_traduccion.upper() if st.session_state.traductor_activo else "TRAD: OFF"
     enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
+    voz_tag = "VOZ M: ON" if st.session_state.voz_hombre_activa else "VOZ M: OFF"
     idioma_tag = st.session_state.idioma_ultron.upper()
     motor_tag = st.session_state.ultimo_motor.upper()
 
@@ -328,7 +424,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     fondo = estilo["fondo_banner"]
     acento = estilo["texto_acento"]
 
-    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · SOLO TEXTO"
+    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · " + voz_tag
     hdr_html = (
         "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
         "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
@@ -476,233 +572,4 @@ def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
         url = "https://text.pollinations.ai/" + quote(prompt_completo[:900]) + "?model=openai"
         resp = requests.get(url, timeout=16)
         if resp.status_code == 200:
-            texto = (resp.text or "").strip()
-            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
-                return texto
-    except Exception:
-        pass
-    return None
-
-
-def responder_ia(orden: str, modo: str, idioma: str, historial: list[dict]) -> tuple[str, str]:
-    idioma_cod = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["codigo"]
-    contexto_extra = recolectar_contexto_enciclopedico(orden, idioma_cod) if st.session_state.get("enciclopedia_activa", True) else ""
-    system_prompt = construir_prompt_cerebro(modo, idioma, contexto_extra)
-    orden_enriquecida = orden + "\n\n--- CONTEXTO ---\n" + contexto_extra if contexto_extra else orden
-    temperatura = 0.35 if contexto_extra else (0.4 if modo != "Contraste Dramático" else 0.25)
-
-    for fn, tag in (
-        (consultar_groq, "Groq"),
-        (consultar_gemini, "Gemini"),
-        (consultar_openai, "OpenAI"),
-        (lambda s, h, o, t: consultar_sin_llave(s, o), "Libre"),
-    ):
-        salida = fn(system_prompt, historial, orden_enriquecida, temperatura)
-        if salida:
-            etiqueta = tag + "+Enc" if contexto_extra else tag
-            return salida, etiqueta
-
-    if contexto_extra:
-        return "Datos recuperados:\n\n" + contexto_extra, "Enciclopedia"
-    return respuesta_coherente_contingencia(orden, modo, idioma), "Sin enlace"
-
-
-def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
-    limpio = (texto or "").strip()
-    if not limpio or (idioma_origen and idioma_origen == idioma_destino):
-        return ""
-    nombre_destino = IDIOMAS_SOPORTADOS.get(idioma_destino, IDIOMAS_SOPORTADOS["Inglés"])["nombre_prompt"]
-    prompt_trad = "Traduce al " + nombre_destino + " con precisión y naturalidad. Devuelve solo la traducción:\n\n" + limpio
-    for fn in (consultar_groq, consultar_gemini, consultar_openai):
-        trad = fn(prompt_trad, [], limpio, 0.2)
-        if trad:
-            return trad
-    return consultar_sin_llave(prompt_trad, limpio) or ""
-
-
-def registrar_mensaje_asistente(
-    motor: str,
-    texto: str,
-    traduccion: str = "",
-    consulta_origen: str = "",
-) -> None:
-    st.session_state.mensajes.append({
-        "rol": "asistente",
-        "emisor": "U.L.T.R.O.N",
-        "motor": motor,
-        "texto": texto,
-        "traduccion": traduccion,
-        "consulta_origen": consulta_origen,
-    })
-
-
-def ejecutar_orden_usuario(orden: str, solicitar_presentacion: bool = False) -> None:
-    texto_orden = (orden or "").strip()
-    if not texto_orden:
-        return
-    modo = st.session_state.modo_ultron
-    idioma = st.session_state.idioma_ultron
-    st.session_state.mensajes.append({
-        "rol": "usuario",
-        "emisor": "Jefa",
-        "motor": "",
-        "texto": texto_orden,
-        "traduccion": "",
-        "consulta_origen": "",
-    })
-    limpia = normalizar_texto_orden(texto_orden)
-    if solicitar_presentacion or limpia in FRASES_PRESENTACION:
-        respuesta = PROTOCOLO_ULTRON
-        motor = "Sistema"
-    elif limpia in SALUDOS_SIMPLES:
-        respuesta = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["saludo"]
-        motor = "Sistema"
-    else:
-        respuesta, motor = responder_ia(texto_orden, modo, idioma, st.session_state.mensajes[:-1])
-    st.session_state.ultimo_motor = motor
-    traduccion = (
-        traducir_texto(respuesta, st.session_state.idioma_traduccion, idioma)
-        if st.session_state.traductor_activo
-        else ""
-    )
-    registrar_mensaje_asistente(motor, respuesta, traduccion, texto_orden)
-
-
-def render_bloqueo_acceso() -> None:
-    clave_esperada = obtener_secreto("ACCESO_CLAVE") or obtener_secreto("ULTRON_PASS") or CLAVE_ACCESO_DEFECTO
-    st.markdown("### 🔐 Control de Acceso · Nodo Buin")
-    with st.form("form_acceso_ultron", clear_on_submit=True):
-        clave_ingresada = st.text_input("Clave de acceso", type="password")
-        if st.form_submit_button("Activar enlace"):
-            if clave_ingresada == clave_esperada:
-                st.session_state.acceso_ok = True
-                st.rerun()
-            else:
-                st.error("Clave incorrecta.")
-
-
-def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
-    with st.sidebar:
-        st.markdown("#### ⚙️ Control del Núcleo")
-        _, _, nombre_nodo = obtener_coordenadas_nodo()
-        lat_txt = " (" + str(latencia_ms) + " ms)" if latencia_ms is not None else ""
-        st.caption(nombre_nodo + " · " + estado_enlace + lat_txt)
-
-        st.session_state.modo_ultron = st.selectbox(
-            "Modo de análisis",
-            MODOS_ULTRON,
-            index=MODOS_ULTRON.index(st.session_state.modo_ultron),
-        )
-        idiomas_lista = list(IDIOMAS_SOPORTADOS.keys())
-        st.session_state.idioma_ultron = st.selectbox(
-            "Idioma",
-            idiomas_lista,
-            index=idiomas_lista.index(st.session_state.idioma_ultron),
-        )
-        acabados_lista = list(ACABADOS_ESTILO.keys())
-        st.session_state.acabado = st.selectbox(
-            "Acabado visual",
-            acabados_lista,
-            index=acabados_lista.index(st.session_state.acabado),
-        )
-
-        st.markdown("#### 📚 Enciclopedia & Idioma")
-        st.session_state.enciclopedia_activa = st.toggle(
-            "Enciclopedia con circuitos (Wiki + Web)",
-            value=st.session_state.enciclopedia_activa,
-        )
-        st.session_state.traductor_activo = st.toggle(
-            "Traducción automática",
-            value=st.session_state.traductor_activo,
-        )
-        if st.session_state.traductor_activo:
-            st.session_state.idioma_traduccion = st.selectbox(
-                "Idioma destino",
-                idiomas_lista,
-                index=idiomas_lista.index(st.session_state.idioma_traduccion),
-            )
-
-        col1, col2 = st.columns(2)
-        with col1:
-            if st.button("Quién eres", use_container_width=True):
-                ejecutar_orden_usuario("¿Quién eres?", solicitar_presentacion=True)
-                st.rerun()
-        with col2:
-            if st.button("Limpiar chat", use_container_width=True):
-                st.session_state.mensajes = []
-                st.rerun()
-
-
-def render_registro_operativo() -> None:
-    tab_notas, tab_misiones = st.tabs(["📝 Registro y notas", "🎯 Misiones"])
-    with tab_notas:
-        with st.form("form_nota", clear_on_submit=True):
-            nueva_nota = st.text_input("Guardar nota rápida")
-            if st.form_submit_button("Guardar nota") and nueva_nota.strip():
-                st.session_state.notas.append(nueva_nota.strip())
-        for idx, nota in enumerate(st.session_state.notas):
-            c1, c2 = st.columns([6, 1])
-            c1.write("• " + nota)
-            if c2.button("✕", key="del_nota_" + str(idx)):
-                st.session_state.notas.pop(idx)
-                st.rerun()
-
-    with tab_misiones:
-        with st.form("form_mision", clear_on_submit=True):
-            nueva_mision = st.text_input("Nueva misión o rotación")
-            if st.form_submit_button("Agregar misión") and nueva_mision.strip():
-                st.session_state.misiones.append({"texto": nueva_mision.strip(), "hecha": False})
-        for idx, m in enumerate(st.session_state.misiones):
-            c1, c2 = st.columns([6, 1])
-            marcada = c1.checkbox(m["texto"], value=m["hecha"], key="mision_chk_" + str(idx))
-            st.session_state.misiones[idx]["hecha"] = marcada
-            if c2.button("✕", key="del_mision_" + str(idx)):
-                st.session_state.misiones.pop(idx)
-                st.rerun()
-
-
-def main() -> None:
-    try:
-        inicializar_estado()
-        estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Rojo Oscuro"])
-        aplicar_colores_acabado(estilo)
-
-        if not st.session_state.acceso_ok:
-            render_bloqueo_acceso()
-            return
-
-        online, latencia_ms = verificar_estado_red()
-        estado_enlace = "ENLACE ONLINE" if online else "MODO CONTINGENCIA"
-
-        render_sidebar(estado_enlace, latencia_ms)
-        render_cabecera(estilo, estado_enlace)
-
-        col_chat, col_reg = st.columns([2.2, 1])
-
-        with col_chat:
-            for msg in st.session_state.mensajes:
-                rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
-                texto_msg = (msg.get("texto") or "").strip()
-                if not texto_msg:
-                    continue
-                with st.chat_message(rol_ui):
-                    if rol_ui == "assistant":
-                        st.caption("U.L.T.R.O.N · " + str(msg.get("motor", "IA")))
-                    st.write(texto_msg)
-                    if msg.get("traduccion"):
-                        st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
-                        st.write(msg["traduccion"])
-
-            orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
-            if orden:
-                ejecutar_orden_usuario(orden)
-                st.rerun()
-
-        with col_reg:
-            render_registro_operativo()
-    except Exception as exc:
-        st.error("Error en la ejecución del núcleo: " + str(exc))
-
-
-if __name__ == "__main__":
-    main()
+            texto
