@@ -225,8 +225,8 @@ def main() -> None:
         with m3:
             st.markdown(f'<div class="kpi-card"><div class="kpi-title">Precisión Estimada</div><div class="kpi-val" style="color:#38bdf8;">{datos["precision"]:.1f}%</div><div class="kpi-sub">Modo: {st.session_state.modo_ia}</div></div>', unsafe_allow_html=True)
         with m4:
-            st.markdown(f'<div class="kpi-card"><div class="kpi-title">Nivel de Detalle</div><div class="kpi-val" style="color:#a78bfa;">{datos["sensibilidad"]}%</div><div class="kpi-sub">{"Simulado" if st.session_state.modo_demo else "Sin carga externa"}</div></div>', unsafe_allow_html=True)
-
+        st.markdown(f'<div class="kpi-card"><div class="kpi-title">Nivel de Detalle</div><div class="kpi-val" style="color:#a78bfa;">{st.session_state.sensibilidad}%</div><div class="kpi-sub">{"Simulado" if st.session_state.modo_demo else "Sin carga externa"}</div></div>', unsafe_allow_html=True)
+ 
         col_izq, col_der = st.columns([1.85, 1.05])
         with col_izq:
             st.markdown('<div class="card-panel">', unsafe_allow_html=True)
