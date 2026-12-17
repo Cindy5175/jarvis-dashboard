@@ -263,4 +263,62 @@ def main() -> None:
         paleta = TEMAS_COLOR.get(st.session_state.tema_color, TEMAS_COLOR["Rojo / Oscuro (Ultron)"])
         acento = paleta["accent"]
 
-        activo = st.session_state.nucleo_activo and not st.session_state
+        activo = st.session_state.nucleo_activo and not st.session_state.bloqueo_seguridad
+        estado_txt = "ACTIVO" if activo else "STANDBY"
+        estado_badge = "badge-ok" if activo else "badge-warn"
+        demo_badge = '<span class="badge-warn" style="margin-left:6px;vertical-align:middle;">DEMO VISUAL</span>' if st.session_state.modo_demo else ""
+
+        st.markdown(
+            f'<div class="banner-box">'
+            f'<div style="font-size:1.16rem;font-weight:800;color:#f8fafc;">'
+            f'<span style="color:{acento};">🔴</span> ULTRON IA — NODO BUIN'
+            f'<span class="{estado_badge}" style="margin-left:8px;vertical-align:middle;">NÚCLEO {estado_txt}</span>'
+            f'{demo_badge}'
+            f'</div>'
+            f'<div style="font-size:0.78rem;color:#cbd5e1;margin-top:4px;">'
+            f'Asistente & Centro de Control Independiente · Sin Tarjeta Gráfica Requerida · Buin, Chile'
+            f'</div></div>',
+            unsafe_allow_html=True,
+        )
+
+        m1, m2, m3, m4 = st.columns(4)
+        with m1:
+            st.markdown(
+                f'<div class="kpi-card"><div class="kpi-title">Módulos Activos</div>'
+                f'<div class="kpi-val">{datos["modulos_activos"]}</div>'
+                f'<div class="kpi-sub">Arquitectura Ligera</div></div>',
+                unsafe_allow_html=True,
+            )
+        with m2:
+            st.markdown(
+                f'<div class="kpi-card"><div class="kpi-title">Comandos (24h)</div>'
+                f'<div class="kpi-val-pos">{datos["tareas_24h"]}</div>'
+                f'<div class="kpi-sub">Sesión Actual</div></div>',
+                unsafe_allow_html=True,
+            )
+        with m3:
+            st.markdown(
+                f'<div class="kpi-card"><div class="kpi-title">Precisión Estimada</div>'
+                f'<div class="kpi-val" style="color:#38bdf8;">{datos["precision"]:.1f}%</div>'
+                f'<div class="kpi-sub">Modo: {st.session_state.modo_ia}</div></div>',
+                unsafe_allow_html=True,
+            )
+        with m4:
+            st.markdown(
+                f'<div class="kpi-card"><div class="kpi-title">Nivel de Detalle</div>'
+                f'<div class="kpi-val" style="color:#a78bfa;">{st.session_state.sensibilidad}%</div>'
+                f'<div class="kpi-sub">{"Simulado" if st.session_state.modo_demo else "Sin carga externa"}</div></div>',
+                unsafe_allow_html=True,
+            )
+
+        col_izq, col_der = st.columns([1.85, 1.05])
+
+        with col_izq:
+            st.markdown('<div class="card-panel">', unsafe_allow_html=True)
+            st.markdown("#### 📈 TELEMETRÍA DEL NÚCLEO · ULTRON IA")
+            st.line_chart(datos["serie"]["Carga Cognitiva (%)"], height=255)
+            st.caption(f"Modo: {st.session_state.modo_ia} · Detalle: {st.session_state.sensibilidad}% · Estado: {estado_txt}")
+            st.markdown("</div>", unsafe_allow_html=True)
+
+        with col_der:
+            st.markdown('<div class="card-panel">', unsafe_allow
