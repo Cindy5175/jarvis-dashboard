@@ -3,14 +3,14 @@ import json
 import os
 import re
 from urllib.parse import quote
+import requests
 import streamlit as st
 import streamlit.components.v1 as components
-import requests
 
 VOZ_HOMBRE_DEFECTO = "onwK4e9ZLuTAKqWW03F9"
 
 
-def _obtener_secreto_voz(nombre: str, defecto: str = "") -> str:
+def _secreto(nombre: str, defecto: str = "") -> str:
     try:
         if nombre in st.secrets and st.secrets[nombre] is not None:
             return str(st.secrets[nombre]).strip().strip('"').strip("'")
@@ -19,7 +19,7 @@ def _obtener_secreto_voz(nombre: str, defecto: str = "") -> str:
     return str(os.getenv(nombre, defecto) or "").strip().strip('"').strip("'")
 
 
-def preparar_texto_voz(texto: str, max_chars: int = 450) -> str:
+def _limpiar_texto(texto: str, max_chars: int = 450) -> str:
     limpio = re.sub(r"[*`#_~>|]+", " ", texto or "")
     limpio = re.sub(r"https?://\S+", " ", limpio)
     limpio = re.sub(r"\s+", " ", limpio).strip()
@@ -28,17 +28,16 @@ def preparar_texto_voz(texto: str, max_chars: int = 450) -> str:
     return limpio
 
 
-def sintetizar_voz_elevenlabs(texto: str) -> bytes | None:
-    api_key = _obtener_secreto_voz("ELEVENLABS_API_KEY")
+def _audio_elevenlabs(texto: str) -> bytes | None:
+    api_key = _secreto("ELEVENLABS_API_KEY")
     if not api_key:
         return None
-    voz_id = _obtener_secreto_voz("ELEVENLABS_VOICE_ID", VOZ_HOMBRE_DEFECTO) or VOZ_HOMBRE_DEFECTO
-    modelo_id = _obtener_secreto_voz("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2")
-    texto_voz = preparar_texto_voz(texto, max_chars=450)
-    if not texto_voz:
+    voz_id = _secreto("ELEVENLABS_VOICE_ID", VOZ_HOMBRE_DEFECTO) or VOZ_HOMBRE_DEFECTO
+    modelo = _secreto("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2")
+    if not texto:
         return None
     try:
-        resp = requests.post(
+        r = requests.post(
             "https://api.elevenlabs.io/v1/text-to-speech/" + quote(voz_id),
             headers={
                 "xi-api-key": api_key,
@@ -46,8 +45,8 @@ def sintetizar_voz_elevenlabs(texto: str) -> bytes | None:
                 "Accept": "audio/mpeg",
             },
             json={
-                "text": texto_voz,
-                "model_id": modelo_id,
+                "text": texto,
+                "model_id": modelo,
                 "voice_settings": {
                     "stability": 0.62,
                     "similarity_boost": 0.80,
@@ -57,62 +56,64 @@ def sintetizar_voz_elevenlabs(texto: str) -> bytes | None:
             },
             timeout=18,
         )
-        if resp.status_code == 200 and resp.content:
-            return resp.content
+        if r.status_code == 200 and r.content:
+            return r.content
     except Exception:
         return None
     return None
 
 
-def reproducir_voz_navegador(texto: str, locale: str, nonce: int) -> None:
-    texto_voz = preparar_texto_voz(texto, max_chars=500)
-    if not texto_voz:
-        return
-    payload_txt = json.dumps(texto_voz, ensure_ascii=False)
-    payload_loc = json.dumps(locale, ensure_ascii=False)
-    html_voz = (
-        "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;'>"
-        "<script>(function(){try{if(!('speechSynthesis' in window))return;"
+def _voz_navegador(texto: str, locale: str, nonce: int) -> None:
+    p_txt = json.dumps(texto, ensure_ascii=False)
+    p_loc = json.dumps(locale, ensure_ascii=False)
+    html = (
+        "<!DOCTYPE html><html><body><script>(function(){try{"
+        "if(!('speechSynthesis' in window))return;"
         "window.speechSynthesis.cancel();"
-        "var utter=new SpeechSynthesisUtterance(" + payload_txt + ");"
-        "utter.lang=" + payload_loc + ";utter.pitch=0.78;utter.rate=0.96;utter.volume=1.0;"
-        "var maleHints=['male','hombre','jorge','diego','carlos','antonio','mateo','pablo','raul','ricardo','daniel','david','alex'];"
-        "function pickMale(){var voices=window.speechSynthesis.getVoices()||[];"
-        "var langPrefix=(" + payload_loc + ").split('-')[0].toLowerCase();"
-        "var sameLang=voices.filter(function(v){return (v.lang||'').toLowerCase().startsWith(langPrefix);});"
-        "for(var i=0;i<sameLang.length;i++){var n=(sameLang[i].name||'').toLowerCase();"
-        "for(var h=0;h<maleHints.length;h++){if(n.indexOf(maleHints[h])!==-1)return sameLang[i];}}"
-        "return sameLang[0]||voices[0]||null;}"
-        "var v=pickMale();if(v)utter.voice=v;"
-        "window.speechSynthesis.speak(utter);}catch(e){}})();</script>"
-        "</body></html>"
+        "var u=new SpeechSynthesisUtterance(" + p_txt + ");"
+        "u.lang=" + p_loc + ";u.pitch=0.78;u.rate=0.96;u.volume=1.0;"
+        "var hints=['male','hombre','jorge','diego','carlos','antonio','mateo','pablo','raul','ricardo','daniel','david','alex'];"
+        "var voices=window.speechSynthesis.getVoices()||[];"
+        "var pref=(" + p_loc + ").split('-')[0].toLowerCase();"
+        "var pool=voices.filter(function(v){return (v.lang||'').toLowerCase().startsWith(pref);});"
+        "var chosen=null;"
+        "for(var i=0;i<pool.length;i++){var n=(pool[i].name||'').toLowerCase();"
+        "for(var h=0;h<hints.length;h++){if(n.indexOf(hints[h])!==-1){chosen=pool[i];break;}}if(chosen)break;}"
+        "if(chosen)u.voice=chosen;else if(pool[0])u.voice=pool[0];"
+        "window.speechSynthesis.speak(u);}catch(e){}})();</script></body></html>"
     )
-    components.html(html_voz, height=0, scrolling=False)
+    components.html(html, height=0, scrolling=False)
     st.caption("🎙️ Voz masculina del navegador · #" + str(nonce))
 
 
-def emitir_voz_hombre(texto: str, locale: str, nonce: int) -> None:
-    audio_mp3 = sintetizar_voz_elevenlabs(texto)
-    if audio_mp3:
-        b64 = base64.b64encode(audio_mp3).decode("ascii")
+def render_voz_sidebar() -> None:
+    st.markdown("#### 🎙️ Voz Masculina")
+    st.session_state["voz_hombre_activa"] = st.toggle(
+        "Habilitar voz de hombre",
+        value=bool(st.session_state.get("voz_hombre_activa", False)),
+    )
+    if st.session_state["voz_hombre_activa"]:
+        st.session_state["voz_auto_respuesta"] = st.toggle(
+            "Leer respuestas automáticamente",
+            value=bool(st.session_state.get("voz_auto_respuesta", False)),
+        )
+        motor = "ElevenLabs" if _secreto("ELEVENLABS_API_KEY") else "Voz masculina del navegador"
+        st.caption("Motor: " + motor)
+
+
+def hablar_respuesta(texto: str, locale: str = "es-CL", nonce: int = 1) -> None:
+    if not st.session_state.get("voz_hombre_activa"):
+        return
+    limpio = _limpiar_texto(texto)
+    if not limpio:
+        return
+    mp3 = _audio_elevenlabs(limpio)
+    if mp3:
+        b64 = base64.b64encode(mp3).decode("ascii")
         st.markdown(
-            f'<audio autoplay controls style="width:100%;height:32px;margin-top:4px;"><source src="data:audio/mpeg;base64,{b64}" type="audio/mpeg"></audio>',
+            '<audio autoplay controls style="width:100%;height:32px;margin-top:4px;">'
+            '<source src="data:audio/mpeg;base64,' + b64 + '" type="audio/mpeg"></audio>',
             unsafe_allow_html=True,
         )
         return
-    reproducir_voz_navegador(texto, locale, nonce)
-
-
-def render_controles_voz_sidebar() -> None:
-    st.markdown("#### 🎙️ Voz Masculina")
-    st.session_state.voz_hombre_activa = st.toggle(
-        "Habilitar voz de hombre",
-        value=st.session_state.get("voz_hombre_activa", False),
-    )
-    if st.session_state.voz_hombre_activa:
-        st.session_state.voz_auto_respuesta = st.toggle(
-            "Leer respuestas automáticamente",
-            value=st.session_state.get("voz_auto_respuesta", False),
-        )
-        tiene_el = bool(_obtener_secreto_voz("ELEVENLABS_API_KEY"))
-        st.caption("Motor: ElevenLabs" if tiene_el else "Motor: Voz masculina del navegador")
+    _voz_navegador(limpio, locale, nonce)
