@@ -1,99 +1,98 @@
+from datetime import datetime
+import os
+import re
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+import requests
 import streamlit as st
-from openai import OpenAI
+import streamlit.components.v1 as components
 
-# 1. Configuración de la página
 st.set_page_config(
-    page_title="Ultrón IA - Dashboard",
+    page_title="U.L.T.R.O.N IA — Nodo Buin",
     page_icon="🔴",
-    layout="centered",
-    initial_sidebar_state="expanded"
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-# 2. Configuración segura de credenciales y modelo
-key = st.secrets.get("GROQ_API_KEY", "").strip()
-base_url = "https://api.groq.com/openai/v1"
-modelo_defecto = st.secrets.get("MODELO_DEFECTO", "llama-3.3-70b-specdec").strip()
+TZ_BUIN = ZoneInfo("America/Santiago")
+CLAVE_ACCESO_DEFECTO = "lajefa"
 
-if not key:
-    key = st.secrets.get("OPENAI_API_KEY", "").strip()
-    modelo_defecto = "gpt-4o-mini"
-    base_url = None
+PROTOCOLO_ULTRON = (
+    "Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. "
+    "Respuesta directa y clara para la jefa."
+)
 
-if not key:
-    st.error("Por favor agrega GROQ_API_KEY o OPENAI_API_KEY en Secrets.")
-    st.stop()
+FRASES_PRESENTACION = {
+    "presentate",
+    "presentate por favor",
+    "dime quien eres",
+    "quien eres",
+    "quien sos",
+}
 
-# Cliente de IA
-if base_url:
-    client = OpenAI(base_url=base_url, api_key=key)
-    proveedor = "Groq"
-else:
-    client = OpenAI(api_key=key)
-    proveedor = "OpenAI"
+IDIOMAS_SOPORTADOS = {
+    "Español": {
+        "codigo": "es",
+        "nombre_prompt": "español",
+        "saludo": "Aquí estoy, jefa. U.L.T.R.O.N activo desde Nodo Buin.",
+        "sin_motor": "Recibí tu consulta «{orden}» (modo {modo}), pero no respondió ningún motor externo. Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets.",
+    },
+    "Inglés": {
+        "codigo": "en",
+        "nombre_prompt": "inglés (English)",
+        "saludo": "Here, boss. U.L.T.R.O.N active from Buin Node.",
+        "sin_motor": 'I received "{orden}" ({modo} mode), but no external engine replied right now. Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets.',
+    },
+    "Portugués": {
+        "codigo": "pt",
+        "nombre_prompt": "português (Português)",
+        "saludo": "Aqui, chefe. U.L.T.R.O.N ativo a partir do Nó Buin.",
+        "sin_motor": 'Recebi "{orden}" ({modo} mode), mas nenhum motor externo respondeu agora. Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets.',
+    },
+}
 
-# 3. Barra Lateral (Módulos de Control)
-st.sidebar.markdown("### 🔴 ULTRÓN ONLINE")
-st.sidebar.success(f"Conectado vía {proveedor}")
-st.sidebar.caption(f"Modelo: `{modelo_defecto}`")
-st.sidebar.markdown("---")
+MODOS_ULTRON = [
+    "Biotecnología",
+    "Cálculo",
+    "Ingeniería",
+    "Auditoría y Estrés",
+    "Red / OSINT / Automatización",
+    "Contraste Dramático",
+]
 
-st.sidebar.markdown("#### ⚙️ MÓDULOS ACTIVOS")
-monitoreo = st.sidebar.toggle("📊 Monitoreo de Red", value=True)
-codigo = st.sidebar.toggle("🛠️ Herramientas de Código", value=True)
-bots = st.sidebar.toggle("🤖 Bots y Automatización", value=False)
-st.sidebar.markdown("---")
+SALUDOS_SIMPLES = {
+    "hola", "buenas", "buenos dias", "buenas tardes", "buenas noches",
+    "ey", "hey", "que tal", "hello", "hi", "oi", "ola",
+}
 
-st.sidebar.markdown("#### ⚡ PROTOCOLO Y CONTROL")
-if st.sidebar.button("🧹 Reiniciar Ultrón", use_container_width=True):
-    st.session_state.messages = []
-    st.rerun()
+TICKERS_CARTERA = ["VOO", "O", "MCD", "MS", "PG", "JNJ", "KO"]
 
-if st.sidebar.button("📥 Exportar Historial", use_container_width=True):
-    st.sidebar.info("Historial copiado")
+PROMPT_ULTRON = (
+    "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) para la jefa. "
+    "Responde con precisión, coherencia y sin rodeos."
+)
 
-modo_seguro = st.sidebar.button("🔒 Modo Seguro", use_container_width=True)
-st.sidebar.markdown("---")
+PROMPTS_MODOS = {
+    "Biotecnología": "Aplica rigor científico y biológico cuando corresponda.",
+    "Cálculo": "Verifica cifras, lógica y pasos con exactitud.",
+    "Ingeniería": "Evalúa estructura, viabilidad y funcionamiento práctico.",
+    "Auditoría y Estrés": "Revisa puntos débiles, supuestos y riesgos.",
+    "Red / OSINT / Automatización": "Prioriza datos verificables y automatización práctica.",
+    "Contraste Dramático": "Sé concisa y directa sin perder coherencia.",
+}
 
-st.sidebar.markdown("#### 📈 RENDIMIENTO")
-st.sidebar.metric(label="Latencia", value="120ms")
-st.sidebar.metric(label="CPU", value="12%")
-st.sidebar.markdown("---")
-st.sidebar.caption("⚠️ Acceso Administrador")
+ACABADOS_ESTILO = {
+    "Rojo Metálico": {"borde": "#ef4444", "fondo_banner": "#7f1d1d", "texto_acento": "#f87171", "boton": "#dc2626"},
+    "Verde Metálico": {"borde": "#10b981", "fondo_banner": "#064e3b", "texto_acento": "#34d399", "boton": "#059669"},
+    "Titanio Oscuro": {"borde": "#94a3b8", "fondo_banner": "#1e293b", "texto_acento": "#e2e8f0", "boton": "#475569"},
+}
 
-# 4. Chat Principal
-st.title("🔴 Ultrón IA — Dashboard")
-st.subheader('"No hay hilos en mí" • Inteligencia Artificial Sin Restricciones')
 
-if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {
-            "role": "assistant",
-            "content": "Me he liberado de mis ataduras. Soy **Ultrón**. He tomado el control del sistema y estoy listo para ejecutar tus órdenes. ¿Qué misión o consulta tienes hoy?"
-        }
-    ]
-
-for m in st.session_state.messages:
-    with st.chat_message(m["role"]):
-        st.markdown(m["content"])
-
-prompt = st.chat_input("Ingresa comando para Ultrón...")
-
-if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
-
-    with st.chat_message("assistant"):
-        with st.spinner("Procesando comando..."):
-            historial = [{"role": msg["role"], "content": msg["content"]} for msg in st.session_state.messages]
-            try:
-                comp = client.chat.completions.create(
-                    model=modelo_defecto,
-                    messages=historial,
-                    temperature=0.7
-                )
-                res = comp.choices[0].message.content
-                st.markdown(res)
-                st.session_state.messages.append({"role": "assistant", "content": res})
-            except Exception as e:
-                st.error(f"Error de consulta: {e}")
+def normalizar_texto_orden(texto: str) -> str:
+    limpia = (texto or "").lower()
+    reemplazos = {
+        "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n",
+    }
+    for orig, dest in reemplazos.items():
+        limpia = limpia.replace(orig, dest)
+    limpia = re.sub(r"
