@@ -1,49 +1,130 @@
 from datetime import datetime
 import os
+import re
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
-import pandas as pd
+import requests
 import streamlit as st
+import streamlit.components.v1 as components
+
+try:
+    from duckduckgo_search import DDGS
+except Exception:
+    DDGS = None
 
 st.set_page_config(
     page_title="U.L.T.R.O.N IA — Nodo Buin",
-    page_icon="🔴",
+    page_icon="⚡",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 TZ_BUIN = ZoneInfo("America/Santiago")
-CLAVE_DEFECTO = "lajefa"
+CLAVE_ACCESO_DEFECTO = "lajefa"
 
-MODOS_IA = [
-    "Análisis & Estrategia",
-    "Monitoreo de Red & Alertas",
-    "Asistente Personal",
-    "Modo Silencioso",
+PROTOCOLO_ULTRON = (
+    "Soy U.L.T.R.O.N, operando desde el Nodo Buin en Chile. Respuesta directa y clara para la jefa."
+)
+
+FRASES_PRESENTACION = {
+    "presentate",
+    "presentate por favor",
+    "dime quien eres",
+    "quien eres",
+    "quien sos",
+}
+
+IDIOMAS_SOPORTADOS = {
+    "Español": {
+        "codigo": "es",
+        "nombre_prompt": "español",
+        "saludo": "Aquí estoy, jefa. U.L.T.R.O.N activo desde Nodo Buin.",
+        "sin_motor": "Recibí tu consulta «{orden}» (modo {modo}), pero no respondió ningún motor externo. Revisa GROQ_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY en Secrets.",
+    },
+    "Inglés": {
+        "codigo": "en",
+        "nombre_prompt": "inglés (English)",
+        "saludo": "Here, boss. U.L.T.R.O.N active from Buin Node.",
+        "sin_motor": 'I received "{orden}" ({modo} mode), but no external engine replied right now. Check GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Secrets.',
+    },
+    "Portugués": {
+        "codigo": "pt",
+        "nombre_prompt": "português (Português)",
+        "saludo": "Aqui, chefe. U.L.T.R.O.N ativo a partir do Nó Buin.",
+        "sin_motor": 'Recebi "{orden}" ({modo} mode), mas nenhum motor externo respondeu agora. Confira GROQ_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY nos Secrets.',
+    },
+}
+
+MODOS_ULTRON = [
+    "Biotecnología",
+    "Cálculo",
+    "Ingeniería",
+    "Auditoría y Estrés",
+    "Red / OSINT / Automatización",
+    "Contraste Dramático",
 ]
 
-TEMAS_COLOR = {
-    "Rojo / Oscuro (Ultron)": {
-        "accent": "#ef4444",
-        "accent_soft": "#f87171",
-        "banner_bg": "linear-gradient(90deg,#231115 0%,#141821 58%,#111924 100%)",
-        "banner_border": "#472028",
+SALUDOS_SIMPLES = {
+    "hola", "buenas", "buenos dias", "buenas tardes", "buenas noches",
+    "ey", "hey", "que tal", "hello", "hi", "oi", "ola",
+}
+
+TICKERS_CARTERA = ["VOO", "O", "MCD", "MS", "PG", "JNJ", "KO"]
+
+PROMPT_ULTRON = (
+    "Eres U.L.T.R.O.N operando en el Nodo Buin (Chile) para la jefa. "
+    "Responde con precisión, coherencia y sin rodeos."
+)
+
+PROMPTS_MODOS = {
+    "Biotecnología": "Aplica rigor científico y biológico cuando corresponda.",
+    "Cálculo": "Verifica cifras, lógica y pasos con exactitud.",
+    "Ingeniería": "Evalúa estructura, viabilidad y funcionamiento práctico.",
+    "Auditoría y Estrés": "Revisa puntos débiles, supuestos y riesgos.",
+    "Red / OSINT / Automatización": "Prioriza datos verificables y automatización práctica.",
+    "Contraste Dramático": "Sé concisa y directa sin perder coherencia.",
+}
+
+ACABADOS_ESTILO = {
+    "Rojo Oscuro": {
+        "borde": "#991b1b",
+        "fondo_banner": "#1f090d",
+        "texto_acento": "#f87171",
+        "boton": "#7f1d1d",
     },
     "Verde Esmeralda": {
-        "accent": "#10b981",
-        "accent_soft": "#34d399",
-        "banner_bg": "linear-gradient(90deg,#09221a 0%,#141821 58%,#101d24 100%)",
-        "banner_border": "#144b39",
+        "borde": "#10b981",
+        "fondo_banner": "#064e3b",
+        "texto_acento": "#34d399",
+        "boton": "#059669",
     },
     "Violeta / Ciber": {
-        "accent": "#8b5cf6",
-        "accent_soft": "#c4b5fd",
-        "banner_bg": "linear-gradient(90deg,#1c1230 0%,#141821 58%,#111827 100%)",
-        "banner_border": "#3b2669",
+        "borde": "#8b5cf6",
+        "fondo_banner": "#1c1230",
+        "texto_acento": "#c4b5fd",
+        "boton": "#6d28d9",
+    },
+    "Titanio Oscuro": {
+        "borde": "#94a3b8",
+        "fondo_banner": "#1e293b",
+        "texto_acento": "#e2e8f0",
+        "boton": "#475569",
     },
 }
 
 
-def secreto(nombre: str, defecto: str = "") -> str:
+def normalizar_texto_orden(texto: str) -> str:
+    limpia = (texto or "").lower()
+    reemplazos = {
+        "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n",
+    }
+    for orig, dest in reemplazos.items():
+        limpia = limpia.replace(orig, dest)
+    limpia = re.sub(r"[^\w\s]", " ", limpia)
+    return re.sub(r"\s+", " ", limpia).strip()
+
+
+def obtener_secreto(nombre: str, defecto: str = "") -> str:
     try:
         if nombre in st.secrets and st.secrets[nombre] is not None:
             return str(st.secrets[nombre]).strip().strip('"').strip("'")
@@ -52,297 +133,173 @@ def secreto(nombre: str, defecto: str = "") -> str:
     return str(os.getenv(nombre, defecto) or "").strip().strip('"').strip("'")
 
 
-def hora_buin() -> datetime:
+def obtener_hora_buin() -> datetime:
     try:
         return datetime.now(TZ_BUIN)
     except Exception:
         return datetime.now()
 
 
-def aplicar_estilo(tema_nombre: str) -> None:
-    paleta = TEMAS_COLOR.get(tema_nombre, TEMAS_COLOR["Rojo / Oscuro (Ultron)"])
-    acento = paleta["accent"]
-    banner_bg = paleta["banner_bg"]
-    banner_border = paleta["banner_border"]
-
-    css = (
-        "<style>"
-        ".stApp{background-color:#0b0e14;color:#e2e8f0;}"
-        "div[data-testid='stSidebar']{background-color:#11151d;border-right:1px solid #262e3d;}"
-        f".banner-box{{background:{banner_bg};border:1px solid {banner_border};border-left:4px solid {acento};border-radius:10px;padding:12px 16px;margin-bottom:12px;}}"
-        f".kpi-card{{background-color:#131720;border:1px solid #262e3d;border-top:3px solid {acento};border-radius:9px;padding:10px 12px;margin-bottom:10px;}}"
-        ".kpi-title{font-size:0.74rem;color:#94a3b8;font-weight:600;margin-bottom:4px;}"
-        ".kpi-val{font-size:1.08rem;font-weight:800;color:#f8fafc;line-height:1.2;}"
-        ".kpi-val-pos{font-size:1.08rem;font-weight:800;color:#34d399;line-height:1.2;}"
-        ".kpi-sub{font-size:0.72rem;color:#94a3b8;font-weight:600;margin-top:3px;}"
-        ".card-panel{background-color:#131720;border:1px solid #262e3d;border-radius:10px;padding:12px 14px;margin-bottom:10px;}"
-        ".badge-ok{display:inline-block;background-color:#064e3b;color:#34d399;border:1px solid #10b981;border-radius:6px;padding:2px 8px;font-size:0.7rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
-        ".badge-warn{display:inline-block;background-color:#451a03;color:#fbbf24;border:1px solid #d97706;border-radius:6px;padding:2px 8px;font-size:0.7rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
-        ".mod-a{background-color:#0a221b;border:1px solid #134e3a;border-left:3px solid #10b981;border-radius:8px;padding:9px 11px;margin-bottom:8px;}"
-        ".mod-b{background-color:#19152e;border:1px solid #382e69;border-left:3px solid #8b5cf6;border-radius:8px;padding:9px 11px;margin-bottom:8px;}"
-        ".stButton>button{border-radius:7px;font-weight:700;}"
-        "</style>"
-    )
-    st.markdown(css, unsafe_allow_html=True)
+def obtener_coordenadas_nodo() -> tuple[str, str, str]:
+    lat = obtener_secreto("NODO_LAT", "-33.7330")
+    lon = obtener_secreto("NODO_LON", "-70.7400")
+    nombre = obtener_secreto("NODO_NOMBRE", "Nodo Buin · RM, Chile")
+    return lat, lon, nombre
 
 
-def init_state() -> None:
+@st.cache_data(ttl=30, show_spinner=False)
+def verificar_estado_red() -> tuple[bool, int | None]:
+    for url in ("https://api.github.com", "https://httpbin.org/status/200"):
+        try:
+            inicio = datetime.now()
+            resp = requests.get(url, timeout=2.5)
+            latencia_ms = int((datetime.now() - inicio).total_seconds() * 1000)
+            if resp.status_code < 500:
+                return True, latencia_ms
+        except Exception:
+            continue
+    return False, None
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def buscar_wikipedia(consulta: str, idioma_cod: str = "es") -> str:
+    termino = quote(consulta.strip())
+    if not termino:
+        return ""
+    for lang in (idioma_cod, "es", "en"):
+        url = "https://" + lang + ".wikipedia.org/api/rest_v1/page/summary/" + termino
+        try:
+            resp = requests.get(url, headers={"User-Agent": "ULTRON-NodoBuin/1.0"}, timeout=4)
+            if resp.status_code == 200:
+                data = resp.json()
+                extracto = (data.get("extract") or "").strip()
+                titulo = (data.get("title") or consulta).strip()
+                if extracto and data.get("type") != "disambiguation":
+                    return "[Wikipedia (" + lang + ") · " + titulo + "]: " + extracto[:900]
+        except Exception:
+            continue
+    return ""
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def buscar_web_duckduckgo(consulta: str, max_resultados: int = 4) -> str:
+    if DDGS is None:
+        return ""
+    limpia = re.sub(r"\s+", " ", consulta).strip()
+    if not limpia:
+        return ""
+    try:
+        lineas = []
+        with DDGS() as ddgs:
+            for item in ddgs.text(limpia, max_results=max_resultados):
+                titulo = (item.get("title") or "").strip()
+                cuerpo = (item.get("body") or "").strip()
+                enlace = (item.get("href") or "").strip()
+                if titulo or cuerpo:
+                    lineas.append("- " + titulo + ": " + cuerpo + " (" + enlace + ")")
+        return "\n".join(lineas)
+    except Exception:
+        return ""
+
+
+@st.cache_data(ttl=90, show_spinner=False)
+def consultar_precio_ticker(ticker: str) -> str:
+    simbolo = quote(ticker.strip().upper())
+    if not simbolo:
+        return ""
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + simbolo + "?interval=1d&range=5d"
+    try:
+        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        if resp.status_code == 200:
+            meta = (resp.json().get("chart", {}).get("result") or [{}])[0].get("meta", {})
+            precio = meta.get("regularMarketPrice")
+            prev_close = meta.get("chartPreviousClose") or meta.get("previousClose")
+            moneda = meta.get("currency", "USD")
+            if precio is not None:
+                var_txt = ""
+                if prev_close:
+                    diff = ((float(precio) - float(prev_close)) / float(prev_close)) * 100
+                    var_txt = " (" + ("+" if diff >= 0 else "") + f"{diff:.2f}%)"
+                return simbolo + ": " + f"{float(precio):.2f}" + " " + str(moneda) + var_txt
+    except Exception:
+        pass
+    return ""
+
+
+def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str:
+    limpia = orden.strip()
+    clave_norm = normalizar_texto_orden(limpia)
+    if not limpia or clave_norm in SALUDOS_SIMPLES or clave_norm in FRASES_PRESENTACION:
+        return ""
+
+    partes = []
+    tokens = {t.upper().strip(".,:;!?()[]{}") for t in limpia.split()}
+    tickers_detectados = [t for t in TICKERS_CARTERA if t in tokens]
+    if tickers_detectados:
+        cotizaciones = [c for c in (consultar_precio_ticker(t) for t in tickers_detectados) if c]
+        if cotizaciones:
+            partes.append("[Yahoo Finance]:\n" + "\n".join("- " + c for c in cotizaciones))
+
+    wiki = buscar_wikipedia(limpia, idioma_cod=idioma_cod)
+    if wiki:
+        partes.append(wiki)
+
+    web = buscar_web_duckduckgo(limpia, max_resultados=4)
+    if web:
+        partes.append("[DuckDuckGo]:\n" + web)
+
+    return "\n\n".join(partes)
+
+
+def inicializar_estado() -> None:
     defaults = {
         "acceso_ok": False,
-        "nucleo_activo": False,
-        "bloqueo_seguridad": False,
-        "modo_demo": False,
-        "tema_color": "Rojo / Oscuro (Ultron)",
-        "modo_ia": MODOS_IA[0],
-        "sensibilidad": 50,
-        "logs_ia": [],
-        "notas_rapidas": "",
+        "acabado": "Rojo Oscuro",
+        "modo_ultron": MODOS_ULTRON[0],
+        "idioma_ultron": "Español",
+        "traductor_activo": False,
+        "idioma_traduccion": "Inglés",
+        "enciclopedia_activa": True,
+        "ultimo_motor": "IA",
+        "mensajes": [],
+        "notas": [],
+        "misiones": [],
     }
-    for k, v in defaults.items():
-        if k not in st.session_state:
-            st.session_state[k] = v
+    for clave, valor in defaults.items():
+        if clave not in st.session_state:
+            st.session_state[clave] = valor
+
+    if not isinstance(st.session_state.get("mensajes"), list):
+        st.session_state["mensajes"] = []
+    if not isinstance(st.session_state.get("notas"), list):
+        st.session_state["notas"] = []
+    if not isinstance(st.session_state.get("misiones"), list):
+        st.session_state["misiones"] = []
+    if st.session_state.get("acabado") not in ACABADOS_ESTILO:
+        st.session_state["acabado"] = "Rojo Oscuro"
+    if st.session_state.get("modo_ultron") not in MODOS_ULTRON:
+        st.session_state["modo_ultron"] = MODOS_ULTRON[0]
+    if st.session_state.get("idioma_ultron") not in IDIOMAS_SOPORTADOS:
+        st.session_state["idioma_ultron"] = "Español"
+    if st.session_state.get("idioma_traduccion") not in IDIOMAS_SOPORTADOS:
+        st.session_state["idioma_traduccion"] = "Inglés"
 
 
-def render_acceso() -> None:
-    clave = secreto("ACCESO_CLAVE") or secreto("ULTRON_PASS") or CLAVE_DEFECTO
-    st.title("🔴 U.L.T.R.O.N IA — Nodo Buin")
-    st.subheader("U.L.T.R.O.N IA · Control de Acceso")
-    with st.form("form_acceso_ultron", clear_on_submit=True):
-        ingresada = st.text_input("Clave de acceso", type="password")
-        if st.form_submit_button("Activar terminal"):
-            if ingresada == clave:
-                st.session_state.acceso_ok = True
-                st.rerun()
-            else:
-                st.error("Clave incorrecta.")
-
-
-def obtener_datos() -> dict:
-    activo = st.session_state.nucleo_activo and not st.session_state.bloqueo_seguridad
-    if st.session_state.modo_demo:
-        horas = ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:30"]
-        df = pd.DataFrame({"Carga Cognitiva (%)": [18, 24, 31, 27, 42, 36, 29, 22]}, index=horas)
-        df.index.name = "Hora"
-        return {
-            "tareas": 14,
-            "precision": 98.4,
-            "modulos": 4,
-            "ms": 120,
-            "serie": df,
-            "logs": [
-                {"Hora": "22:30:10", "Módulo": "U.L.T.R.O.N IA · NÚCLEO", "Acción": "DIAGNÓSTICO", "Detalle": "Integridad verificada", "Estado": "DEMO"},
-                {"Hora": "21:15:04", "Módulo": "U.L.T.R.O.N IA · MEMORIA", "Acción": "ÍNDICE", "Detalle": "Contexto local listo", "Estado": "DEMO"},
-                {"Hora": "19:40:22", "Módulo": "U.L.T.R.O.N IA · FILTROS", "Acción": "BLOQUEO", "Detalle": "Ruido externo descartado", "Estado": "DEMO"},
-            ],
-            "m1_sub": "U.L.T.R.O.N IA · Núcleo Principal",
-            "m1_txt": "Operativo · Sin tarjeta gráfica dedicada",
-            "m1_pie": "Vista previa (DEMO)",
-            "m2_sub": "U.L.T.R.O.N IA · Escudo de Filtros",
-            "m2_txt": "Autogestión activa · $0 comprometidos",
-            "m2_pie": "Vista previa (DEMO)",
-            "subprocesos": ["Núcleo IA", "Memoria", "Filtros", "Bitácora"],
-        }
-
-    df_cero = pd.DataFrame({"Carga Cognitiva (%)": [0, 0]}, index=["00:00", "Ahora"])
-    df_cero.index.name = "Hora"
-    return {
-        "tareas": len(st.session_state.logs_ia),
-        "precision": 0.0,
-        "modulos": 1 if activo else 0,
-        "ms": 0,
-        "serie": df_cero,
-        "logs": st.session_state.logs_ia,
-        "m1_sub": "U.L.T.R.O.N IA · Núcleo Principal",
-        "m1_txt": "En espera · Sin actividad externa",
-        "m1_pie": "Listo para recibir instrucciones",
-        "m2_sub": "U.L.T.R.O.N IA · Escudo de Filtros",
-        "m2_txt": "Control local activo · $0 comprometidos",
-        "m2_pie": "Protección sin pagos externos",
-        "subprocesos": ["Núcleo IA", "Memoria", "Filtros", "Bitácora"],
-    }
-
-
-def procesar_comando(cmd: str) -> None:
-    txt = (cmd or "").strip()
-    if not txt:
-        return
-    if st.session_state.bloqueo_seguridad:
-        st.warning("Bloqueo de seguridad activo. Libéralo en la barra lateral.")
-        return
-    ahora_str = hora_buin().strftime("%H:%M:%S")
-    modulo = "U.L.T.R.O.N IA · MEMORIA" if any(w in txt.upper() for w in ("MEMORIA", "NOTA", "GUARD")) else "U.L.T.R.O.N IA · NÚCLEO"
-    st.session_state.logs_ia.insert(
-        0,
-        {
-            "Hora": ahora_str,
-            "Módulo": modulo,
-            "Acción": "COMANDO",
-            "Detalle": txt[:80],
-            "Estado": "REGISTRADO",
-        },
+def aplicar_colores_acabado(estilo: dict) -> None:
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+    boton = estilo["boton"]
+    css_linea = (
+        "<style>"
+        ".stButton>button{border:1px solid " + borde + "!important;background-color:" + fondo + "!important;color:#f8fafc!important;}"
+        ".stButton>button:hover{background-color:" + boton + "!important;border-color:" + acento + "!important;}"
+        "[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{color:" + acento + "!important;}"
+        "[data-testid='stChatInput'] textarea{border-color:" + borde + "!important;}"
+        "</style>"
     )
+    st.markdown(css_linea, unsafe_allow_html=True)
 
 
-def render_sidebar(datos: dict) -> None:
-    activo = st.session_state.nucleo_activo and not st.session_state.bloqueo_seguridad
-    with st.sidebar:
-        st.markdown("### 🔴 U.L.T.R.O.N IA — CONTROL")
-        st.caption("U.L.T.R.O.N IA · NODO LOCAL · BUIN, CHILE")
-        st.divider()
-
-        st.markdown("#### 🔌 U.L.T.R.O.N IA · ESTADO DEL SISTEMA")
-        n_cls = "badge-ok" if activo else "badge-warn"
-        n_txt = "ACTIVO" if activo else "STANDBY"
-        st.markdown(f'<span class="badge-ok">ONLINE</span><span class="{n_cls}">NÚCLEO: {n_txt}</span>', unsafe_allow_html=True)
-        modo_txt = "Vista Demo Visual" if st.session_state.modo_demo else "Modo Limpio (0)"
-        st.caption(f"Respuesta: {datos['ms']}ms · {modo_txt}")
-        st.divider()
-
-        st.markdown("#### ⚙️ U.L.T.R.O.N IA · PARÁMETROS")
-        st.session_state.modo_demo = st.toggle("👁️ Vista Demo Visual", value=st.session_state.modo_demo)
-        opciones_tema = list(TEMAS_COLOR.keys())
-        st.session_state.tema_color = st.selectbox(
-            "🎨 Tema / Colores",
-            opciones_tema,
-            index=opciones_tema.index(st.session_state.tema_color) if st.session_state.tema_color in opciones_tema else 0,
-        )
-        if st.session_state.bloqueo_seguridad:
-            st.session_state.nucleo_activo = False
-            st.toggle("NÚCLEO U.L.T.R.O.N IA", value=False, disabled=True)
-        else:
-            st.session_state.nucleo_activo = st.toggle("NÚCLEO U.L.T.R.O.N IA", value=st.session_state.nucleo_activo)
-        st.session_state.modo_ia = st.selectbox("Modo de Operación", MODOS_IA, index=MODOS_IA.index(st.session_state.modo_ia))
-        st.session_state.sensibilidad = st.slider("Nivel de Detalle (%)", 0, 100, int(st.session_state.sensibilidad), 5)
-        st.divider()
-
-        if not st.session_state.bloqueo_seguridad:
-            if st.button("🛑 BLOQUEO DE SEGURIDAD", type="primary", use_container_width=True):
-                st.session_state.bloqueo_seguridad = True
-                st.session_state.nucleo_activo = False
-                st.rerun()
-        else:
-            st.error("BLOQUEO DE SEGURIDAD ACTIVO")
-            if st.button("🟢 REACTIVAR NÚCLEO", use_container_width=True):
-                st.session_state.bloqueo_seguridad = False
-                st.rerun()
-
-
-def main() -> None:
-    try:
-        init_state()
-        aplicar_estilo(st.session_state.get("tema_color", "Rojo / Oscuro (Ultron)"))
-        if not st.session_state.acceso_ok:
-            render_acceso()
-            return
-
-        datos = obtener_datos()
-        render_sidebar(datos)
-        acento = TEMAS_COLOR.get(st.session_state.tema_color, TEMAS_COLOR["Rojo / Oscuro (Ultron)"])["accent"]
-        activo = st.session_state.nucleo_activo and not st.session_state.bloqueo_seguridad
-        estado_txt = "ACTIVO" if activo else "STANDBY"
-        estado_badge = "badge-ok" if activo else "badge-warn"
-        demo_badge = '<span class="badge-warn" style="margin-left:6px;vertical-align:middle;">DEMO VISUAL</span>' if st.session_state.modo_demo else ""
-
-        st.markdown(
-            f'<div class="banner-box">'
-            f'<div style="font-size:1.16rem;font-weight:800;color:#f8fafc;">'
-            f'<span style="color:{acento};">🔴</span> U.L.T.R.O.N IA — NODO BUIN'
-            f'<span class="{estado_badge}" style="margin-left:8px;vertical-align:middle;">NÚCLEO {estado_txt}</span>{demo_badge}'
-            f'</div>'
-            f'<div style="font-size:0.78rem;color:#cbd5e1;margin-top:4px;">'
-            f'U.L.T.R.O.N IA · Centro de Control Independiente · Sin Tarjeta Gráfica Requerida · Buin, Chile'
-            f'</div></div>',
-            unsafe_allow_html=True,
-        )
-
-        m1, m2, m3, m4 = st.columns(4)
-        with m1:
-            st.markdown(
-                f'<div class="kpi-card"><div class="kpi-title">U.L.T.R.O.N IA · Módulos</div>'
-                f'<div class="kpi-val">{datos["modulos"]}</div>'
-                f'<div class="kpi-sub">Arquitectura Ligera</div></div>',
-                unsafe_allow_html=True,
-            )
-        with m2:
-            st.markdown(
-                f'<div class="kpi-card"><div class="kpi-title">U.L.T.R.O.N IA · Comandos</div>'
-                f'<div class="kpi-val-pos">{datos["tareas"]}</div>'
-                f'<div class="kpi-sub">Sesión Actual</div></div>',
-                unsafe_allow_html=True,
-            )
-        with m3:
-            st.markdown(
-                f'<div class="kpi-card"><div class="kpi-title">U.L.T.R.O.N IA · Precisión</div>'
-                f'<div class="kpi-val" style="color:#38bdf8;">{datos["precision"]:.1f}%</div>'
-                f'<div class="kpi-sub">Modo: {st.session_state.modo_ia}</div></div>',
-                unsafe_allow_html=True,
-            )
-        with m4:
-            st.markdown(
-                f'<div class="kpi-card"><div class="kpi-title">U.L.T.R.O.N IA · Detalle</div>'
-                f'<div class="kpi-val" style="color:#a78bfa;">{st.session_state.sensibilidad}%</div>'
-                f'<div class="kpi-sub">{"Simulado" if st.session_state.modo_demo else "Sin carga externa"}</div></div>',
-                unsafe_allow_html=True,
-            )
-
-        col_izq, col_der = st.columns([1.85, 1.05])
-        with col_izq:
-            st.markdown('<div class="card-panel">', unsafe_allow_html=True)
-            st.markdown("#### 📈 U.L.T.R.O.N IA · TELEMETRÍA DEL NÚCLEO")
-            st.line_chart(datos["serie"]["Carga Cognitiva (%)"], height=255)
-            st.caption(f"U.L.T.R.O.N IA · Modo: {st.session_state.modo_ia} · Detalle: {st.session_state.sensibilidad}% · Estado: {estado_txt}")
-            st.markdown("</div>", unsafe_allow_html=True)
-
-        with col_der:
-            st.markdown('<div class="card-panel">', unsafe_allow_html=True)
-            st.markdown("#### ⚡ U.L.T.R.O.N IA · SUBSISTEMAS")
-            st.markdown(
-                f'<div class="mod-a"><div style="font-size:0.74rem;color:#34d399;font-weight:700;">{datos["m1_sub"]}</div>'
-                f'<div style="font-size:0.86rem;color:#f8fafc;font-weight:700;">{datos["m1_txt"]}</div>'
-                f'<div style="font-size:0.7rem;color:#a7f3d0;">{datos["m1_pie"]}</div></div>'
-                f'<div class="mod-b"><div style="font-size:0.74rem;color:#c4b5fd;font-weight:700;">{datos["m2_sub"]}</div>'
-                f'<div style="font-size:0.86rem;color:#f8fafc;font-weight:700;">{datos["m2_txt"]}</div>'
-                f'<div style="font-size:0.7rem;color:#ddd6fe;">{datos["m2_pie"]}</div></div>',
-                unsafe_allow_html=True,
-            )
-            st.markdown("**U.L.T.R.O.N IA · Subprocesos**")
-            df_sub = pd.DataFrame(
-                {
-                    "Subproceso": datos["subprocesos"],
-                    "Estado": ["Listo" if activo else "Espera" for _ in datos["subprocesos"]],
-                }
-            )
-            st.dataframe(df_sub, hide_index=True, use_container_width=True, height=145)
-            st.markdown("</div>", unsafe_allow_html=True)
-
-        st.markdown('<div class="card-panel">', unsafe_allow_html=True)
-        st.markdown("#### 🧩 U.L.T.R.O.N IA · MÓDULOS OPERATIVOS")
-        with st.expander("U.L.T.R.O.N IA · Módulo de Diagnóstico y Reglas"):
-            st.write("Reglas activas: sin pagos adelantados, sin terceros no verificados y control local desde Buin.")
-        with st.expander("U.L.T.R.O.N IA · Módulo de Memoria y Notas"):
-            st.session_state.notas_rapidas = st.text_area(
-                "Notas rápidas de U.L.T.R.O.N IA",
-                value=st.session_state.notas_rapidas,
-                height=90,
-            )
-        st.markdown("</div>", unsafe_allow_html=True)
-
-        st.markdown('<div class="card-panel">', unsafe_allow_html=True)
-        st.markdown("#### 📋 U.L.T.R.O.N IA · BITÁCORA DE COMANDOS")
-        if datos["logs"]:
-            st.dataframe(pd.DataFrame(datos["logs"]), hide_index=True, use_container_width=True, height=180)
-        else:
-            st.caption("Sin comandos registrados todavía.")
-        st.markdown("</div>", unsafe_allow_html=True)
-
-        orden_cmd = st.chat_input('U.L.T.R.O.N IA · Consola: "Escribe una instrucción o nota..."')
-        if orden_cmd:
-            procesar_comando(orden_cmd)
-            st.rerun()
-
-    except Exception as exc:
-        st.exception(exc)
-
-
-if __name__ == "__main__":
-    main()
+def render_cabecera(estilo: dict, estado_enlace: str) -> None:
+    ahora = obtener_hora_buin().strftime("%d-%m-%Y
