@@ -260,4 +260,5 @@ def render_sidebar(precios: dict) -> None:
         st.caption("⚠️ Ejecución en Vivo · Cuenta Jefa")
 
 
-def main()
+def main() -> None:
+
