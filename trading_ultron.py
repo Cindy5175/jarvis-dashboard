@@ -82,15 +82,4 @@ def aplicar_estilo() -> None:
         ".kpi-title{font-size:0.74rem;color:#94a3b8;font-weight:600;margin-bottom:4px;}"
         ".kpi-val{font-size:1.05rem;font-weight:800;color:#f8fafc;line-height:1.2;}"
         ".kpi-val-pos{font-size:1.05rem;font-weight:800;color:#34d399;line-height:1.2;}"
-        ".kpi-val-neg{font-size:1.05rem;font-weight:800;color:#f87171;line-height:1.2;}"
-        ".kpi-sub{font-size:0.74rem;color:#34d399;font-weight:600;margin-top:3px;}"
-        ".card-panel{background-color:#151922;border:1px solid #262e3d;border-radius:10px;padding:12px 14px;margin-bottom:10px;}"
-        ".badge-ok{display:inline-block;background-color:#064e3b;color:#34d399;border:1px solid #10b981;border-radius:6px;padding:2px 8px;font-size:0.72rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
-        ".badge-sim{display:inline-block;background-color:#451a03;color:#fbbf24;border:1px solid #d97706;border-radius:6px;padding:2px 8px;font-size:0.72rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
-        ".exec-buda{background-color:#0b241d;border:1px solid #134e3a;border-left:3px solid #10b981;border-radius:8px;padding:9px 11px;margin-bottom:8px;}"
-        ".exec-sol{background-color:#1b1730;border:1px solid #382e69;border-left:3px solid #8b5cf6;border-radius:8px;padding:9px 11px;margin-bottom:8px;}"
-        ".stButton>button{border-radius:7px;font-weight:700;}"
-        "</style>"
-    )
-    st.markdown(css, unsafe_allow_html=True)
-
+        ".kpi-val-neg{font-size:1.05rem;font-weight:800;color:#f87171;line-height:1
