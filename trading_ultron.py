@@ -75,20 +75,20 @@ def obtener_precios_mercado() -> dict:
 def aplicar_estilo() -> None:
     css = (
         "<style>"
-        ".stApp{background-color:#0d1015;color:#e2e8f0;}"
-        "div[data-testid='stSidebar']{background-color:#13171f;border-right:1px solid #262d3d;}"
-        ".banner-box{background:linear-gradient(90deg,#1e1216 0%,#151922 60%,#121b24 100%);border:1px solid #3c2229;border-left:4px solid #ef4444;border-radius:10px;padding:12px 16px;margin-bottom:12px;}"
-        ".kpi-card{background-color:#151922;border:1px solid #262e3d;border-top:3px solid #ef4444;border-radius:9px;padding:10px 12px;margin-bottom:8px;}"
+        ".stApp{background-color:#0b0e14;color:#e2e8f0;}"
+        "div[data-testid='stSidebar']{background-color:#11151d;border-right:1px solid #262e3d;}"
+        ".banner-box{background:linear-gradient(90deg,#231115 0%,#141821 58%,#111924 100%);border:1px solid #472028;border-left:4px solid #ef4444;border-radius:10px;padding:12px 16px;margin-bottom:12px;}"
+        ".kpi-card{background-color:#131720;border:1px solid #262e3d;border-top:3px solid #ef4444;border-radius:9px;padding:10px 12px;margin-bottom:10px;}"
         ".kpi-title{font-size:0.74rem;color:#94a3b8;font-weight:600;margin-bottom:4px;}"
-        ".kpi-val{font-size:1.05rem;font-weight:800;color:#f8fafc;line-height:1.2;}"
-        ".kpi-val-pos{font-size:1.05rem;font-weight:800;color:#34d399;line-height:1.2;}"
-        ".kpi-val-neg{font-size:1.05rem;font-weight:800;color:#f87171;line-height:1.2;}"
-        ".kpi-sub{font-size:0.74rem;color:#34d399;font-weight:600;margin-top:3px;}"
-        ".card-panel{background-color:#151922;border:1px solid #262e3d;border-radius:10px;padding:12px 14px;margin-bottom:10px;}"
-        ".badge-ok{display:inline-block;background-color:#064e3b;color:#34d399;border:1px solid #10b981;border-radius:6px;padding:2px 8px;font-size:0.72rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
-        ".badge-sim{display:inline-block;background-color:#451a03;color:#fbbf24;border:1px solid #d97706;border-radius:6px;padding:2px 8px;font-size:0.72rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
-        ".exec-buda{background-color:#0b241d;border:1px solid #134e3a;border-left:3px solid #10b981;border-radius:8px;padding:9px 11px;margin-bottom:8px;}"
-        ".exec-sol{background-color:#1b1730;border:1px solid #382e69;border-left:3px solid #8b5cf6;border-radius:8px;padding:9px 11px;margin-bottom:8px;}"
+        ".kpi-val{font-size:1.08rem;font-weight:800;color:#f8fafc;line-height:1.2;}"
+        ".kpi-val-pos{font-size:1.08rem;font-weight:800;color:#34d399;line-height:1.2;}"
+        ".kpi-val-neg{font-size:1.08rem;font-weight:800;color:#f87171;line-height:1.2;}"
+        ".kpi-sub{font-size:0.72rem;color:#94a3b8;font-weight:600;margin-top:3px;}"
+        ".card-panel{background-color:#131720;border:1px solid #262e3d;border-radius:10px;padding:12px 14px;margin-bottom:10px;}"
+        ".badge-ok{display:inline-block;background-color:#064e3b;color:#34d399;border:1px solid #10b981;border-radius:6px;padding:2px 8px;font-size:0.7rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
+        ".badge-warn{display:inline-block;background-color:#451a03;color:#fbbf24;border:1px solid #d97706;border-radius:6px;padding:2px 8px;font-size:0.7rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
+        ".exec-buda{background-color:#0a221b;border:1px solid #134e3a;border-left:3px solid #10b981;border-radius:8px;padding:9px 11px;margin-bottom:8px;}"
+        ".exec-sol{background-color:#19152e;border:1px solid #382e69;border-left:3px solid #8b5cf6;border-radius:8px;padding:9px 11px;margin-bottom:8px;}"
         ".stButton>button{border-radius:7px;font-weight:700;}"
         "</style>"
     )
@@ -100,29 +100,15 @@ def inicializar_estado() -> None:
         "acceso_ok": False,
         "bot_activo": False,
         "parada_emergencia": False,
+        "modo_demo": False,
         "estrategia": ESTRATEGIAS[0],
         "max_riesgo": 0.0,
         "stop_loss": 0.0,
-        "capital_clp": 0.0,
-        "beneficio_24h": 0.0,
-        "ordenes_24h": 0,
-        "ratio_acierto": 0.0,
-        "saldo_buda_clp": 0.0,
-        "saldo_sol": 0.0,
-        "serie_grafico": None,
-        "logs": [],
+        "logs_reales": [],
     }
     for k, v in defaults.items():
         if k not in st.session_state:
             st.session_state[k] = v
-
-    if st.session_state.serie_grafico is None:
-        df_vacio = pd.DataFrame(
-            {"Cartera CLP": [0.0, 0.0], "SOL (USD)": [0.0, 0.0]},
-            index=["00:00", "Ahora"],
-        )
-        df_vacio.index.name = "Hora"
-        st.session_state.serie_grafico = df_vacio
 
 
 def render_acceso() -> None:
@@ -139,12 +125,61 @@ def render_acceso() -> None:
                 st.error("Clave incorrecta.")
 
 
-def procesar_comando(comando: str, precios: dict) -> None:
+def obtener_datos_vista(precios: dict) -> dict:
+    if st.session_state.modo_demo:
+        horas = ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:30"]
+        df = pd.DataFrame(
+            {"Cartera CLP": [7820000, 7855000, 7840000, 7895000, 7920000, 7905000, 7950000, 7970200]},
+            index=horas,
+        )
+        df.index.name = "Hora"
+        return {
+            "capital_clp": 7970200.0,
+            "beneficio_24h": 142500.0,
+            "pct_24h": 1.82,
+            "ordenes_24h": 47,
+            "ratio_acierto": 68.1,
+            "saldo_buda_clp": 4850200.0,
+            "saldo_sol": 18.42,
+            "serie": df,
+            "logs": [
+                {"Hora": "23:04:12", "Red": "BUDA", "Acción": "COMPRA", "Par": "BTC/CLP", "Monto CLP": "$5,540,000", "Cantidad": "0.062 BTC", "Estado": "DEMO"},
+                {"Hora": "23:01:45", "Red": "SOLANA", "Acción": "SWAP", "Par": "SOL/USDC", "Monto CLP": "$1,180,000", "Cantidad": "1.20 SOL", "Estado": "DEMO"},
+                {"Hora": "22:45:09", "Red": "BUDA", "Acción": "VENTA", "Par": "ETH/CLP", "Monto CLP": "$2,550,000", "Cantidad": "0.85 ETH", "Estado": "DEMO"},
+            ],
+            "buda_linea": f"COMPRA 0.12 BTC · ${precios['btc_clp'] * 0.12:,.0f} CLP" if precios["btc_clp"] > 0 else "COMPRA 0.12 BTC · $0 CLP",
+            "buda_sub": "Vista previa (DEMO)",
+            "sol_linea": f"2.5 SOL → USDC (${2.5 * precios['sol_usd']:,.2f} USD)" if precios["sol_usd"] > 0 else "2.5 SOL → USDC ($0.00 USD)",
+            "sol_sub": "Vista previa (DEMO)",
+            "vol_ob": ["0.45 BTC", "1.10 BTC", "2.30 BTC"],
+        }
+
+    df_cero = pd.DataFrame({"Cartera CLP": [0.0, 0.0]}, index=["00:00", "Ahora"])
+    df_cero.index.name = "Hora"
+    return {
+        "capital_clp": 0.0,
+        "beneficio_24h": 0.0,
+        "pct_24h": 0.0,
+        "ordenes_24h": len(st.session_state.logs_reales),
+        "ratio_acierto": 0.0,
+        "saldo_buda_clp": 0.0,
+        "saldo_sol": 0.0,
+        "serie": df_cero,
+        "logs": st.session_state.logs_reales,
+        "buda_linea": "Sin operaciones · $0 CLP",
+        "buda_sub": "En espera de depósito",
+        "sol_linea": "0 SOL → USDC ($0.00 USD)",
+        "sol_sub": "En espera de depósito",
+        "vol_ob": ["0 BTC", "0 BTC", "0 BTC"],
+    }
+
+
+def procesar_comando(comando: str) -> None:
     txt = (comando or "").strip()
     if not txt:
         return
     if st.session_state.parada_emergencia:
-        st.warning("Parada de emergencia activa. Desactívala en la barra lateral para operar.")
+        st.warning("Parada de emergencia activa. Desactívala en la barra lateral.")
         return
 
     ahora_str = hora_buin().strftime("%H:%M:%S")
@@ -153,8 +188,7 @@ def procesar_comando(comando: str, precios: dict) -> None:
     accion = "SWAP" if "SWAP" in upper else ("VENTA" if "VENT" in upper or "SELL" in upper else "COMPRA")
     par = "SOL/USDC" if red == "SOLANA" else "BTC/CLP"
 
-    st.session_state.ordenes_24h += 1
-    st.session_state.logs.insert(
+    st.session_state.logs_reales.insert(
         0,
         {
             "Hora": ahora_str,
@@ -167,35 +201,29 @@ def procesar_comando(comando: str, precios: dict) -> None:
         },
     )
 
-    df_actual = st.session_state.serie_grafico.copy()
-    ultimo_clp = float(df_actual["Cartera CLP"].iloc[-1])
-    ultimo_sol = round(float(precios["sol_usd"]), 2)
-    nueva_fila = pd.DataFrame(
-        {"Cartera CLP": [ultimo_clp], "SOL (USD)": [ultimo_sol]},
-        index=[hora_buin().strftime("%H:%M")],
-    )
-    st.session_state.serie_grafico = pd.concat([df_actual, nueva_fila]).tail(12)
 
-
-def render_sidebar(precios: dict) -> None:
+def render_sidebar(precios: dict, datos: dict) -> None:
     with st.sidebar:
         st.markdown("### ⚡ T.R.A.D.I.N.G. EJECUCIÓN")
         st.caption("ENLACE VIVO · BUIN, CHILE")
         st.divider()
 
         st.markdown("#### 🔌 CONEXIÓN")
-        b_cls = "badge-ok" if precios["buda_ok"] else "badge-sim"
-        s_cls = "badge-ok" if precios["solana_ok"] else "badge-sim"
+        b_cls = "badge-ok" if precios["buda_ok"] else "badge-warn"
+        s_cls = "badge-ok" if precios["solana_ok"] else "badge-warn"
         st.markdown(
-            f'<span class="badge-ok">CONEXIÓN: ONLINE</span>'
-            f'<span class="{b_cls}">BUDA API: {"OK" if precios["buda_ok"] else "OFF"}</span>'
-            f'<span class="{s_cls}">SOLANA RPC: {"OK" if precios["solana_ok"] else "OFF"}</span>',
+            f'<span class="badge-ok">ONLINE</span>'
+            f'<span class="{b_cls}">BUDA: {"OK" if precios["buda_ok"] else "OFF"}</span>'
+            f'<span class="{s_cls}">SOLANA: {"OK" if precios["solana_ok"] else "OFF"}</span>',
             unsafe_allow_html=True,
         )
-        st.caption(f"Latencia: {precios['latencia_ms']}ms · Cuenta en $0")
+        modo_txt = "Modo Demo Visual" if st.session_state.modo_demo else "Cuenta en $0"
+        st.caption(f"Latencia: {precios['latencia_ms']}ms · {modo_txt}")
         st.divider()
 
         st.markdown("#### ⚙️ PARÁMETROS DE EJECUCIÓN")
+        st.session_state.modo_demo = st.toggle("👁️ Vista Demo Visual", value=st.session_state.modo_demo)
+
         if st.session_state.parada_emergencia:
             st.session_state.bot_activo = False
             st.toggle("BOT AUTOMÁTICO", value=False, disabled=True)
@@ -209,34 +237,20 @@ def render_sidebar(precios: dict) -> None:
         )
         c_r1, c_r2 = st.columns(2)
         with c_r1:
-            st.session_state.max_riesgo = st.number_input(
-                "Max Riesgo (%)",
-                min_value=0.0,
-                max_value=25.0,
-                value=float(st.session_state.max_riesgo),
-                step=0.1,
-            )
+            st.session_state.max_riesgo = st.number_input("Max Riesgo (%)", min_value=0.0, max_value=25.0, value=float(st.session_state.max_riesgo), step=0.1)
         with c_r2:
-            st.session_state.stop_loss = st.number_input(
-                "Stop Loss (%)",
-                min_value=0.0,
-                max_value=25.0,
-                value=float(st.session_state.stop_loss),
-                step=0.1,
-            )
+            st.session_state.stop_loss = st.number_input("Stop Loss (%)", min_value=0.0, max_value=25.0, value=float(st.session_state.stop_loss), step=0.1)
         st.divider()
 
         st.markdown("#### 💼 SALDOS EN CARTERA")
-        sol_usd_total = st.session_state.saldo_sol * precios["sol_usd"]
+        sol_usd_total = datos["saldo_sol"] * precios["sol_usd"]
         st.markdown(
-            f"""
-            <div class="card-panel">
-                <div style="font-size:0.9rem;font-weight:700;color:#34d399;">${st.session_state.saldo_buda_clp:,.0f} CLP</div>
-                <div style="font-size:0.75rem;color:#94a3b8;">Buda.com</div>
-                <div style="font-size:0.86rem;font-weight:700;color:#c4b5fd;margin-top:6px;">{st.session_state.saldo_sol:.2f} SOL</div>
-                <div style="font-size:0.75rem;color:#94a3b8;">${sol_usd_total:,.0f} USD · Solana</div>
-            </div>
-            """,
+            f'<div class="card-panel">'
+            f'<div style="font-size:0.9rem;font-weight:700;color:#34d399;">${datos["saldo_buda_clp"]:,.0f} CLP</div>'
+            f'<div style="font-size:0.74rem;color:#94a3b8;">Buda.com</div>'
+            f'<div style="font-size:0.86rem;font-weight:700;color:#c4b5fd;margin-top:6px;">{datos["saldo_sol"]:.2f} SOL</div>'
+            f'<div style="font-size:0.74rem;color:#94a3b8;">${sol_usd_total:,.0f} USD · Solana</div>'
+            f'</div>',
             unsafe_allow_html=True,
         )
 
@@ -249,10 +263,7 @@ def render_sidebar(precios: dict) -> None:
             st.error("PARADA DE EMERGENCIA ACTIVADA")
             if st.button("🟢 REANUDAR TERMINAL", use_container_width=True):
                 st.session_state.parada_emergencia = False
-                st.session_state.bot_activo = True
                 st.rerun()
-
-        st.caption("⚠️ Cuenta en $0 · Sin depósito activo")
 
 
 def main() -> None:
@@ -265,77 +276,57 @@ def main() -> None:
             return
 
         precios = obtener_precios_mercado()
-        render_sidebar(precios)
+        datos = obtener_datos_vista(precios)
+        render_sidebar(precios, datos)
 
         bot_ok = st.session_state.bot_activo and not st.session_state.parada_emergencia
         estado_bot = "ACTIVO" if bot_ok else "DETENIDO"
-        bot_badge_cls = "badge-ok" if bot_ok else "badge-sim"
+        bot_badge_cls = "badge-ok" if bot_ok else "badge-warn"
+        demo_badge = '<span class="badge-warn" style="margin-left:6px;vertical-align:middle;">DEMO VISUAL</span>' if st.session_state.modo_demo else ""
 
         st.markdown(
-            f"""
-            <div class="banner-box">
-                <div style="font-size:1.18rem;font-weight:800;color:#f8fafc;">
-                    <span style="color:#ef4444;">⚡</span> T.R.A.D.I.N.G. AUTOMÁTICO — NODO BUIN
-                    <span class="{bot_badge_cls}" style="margin-left:8px;vertical-align:middle;">BOT {estado_bot}</span>
-                </div>
-                <div style="font-size:0.78rem;color:#cbd5e1;margin-top:4px;">
-                    Ejecución Algorítmica Independiente · Buda.com (CLP) · Solana DeFi (Phantom / Jupiter) · Buin, Chile
-                </div>
-            </div>
-            """,
+            f'<div class="banner-box">'
+            f'<div style="font-size:1.16rem;font-weight:800;color:#f8fafc;">'
+            f'<span style="color:#ef4444;">⚡</span> T.R.A.D.I.N.G. AUTOMÁTICO — NODO BUIN'
+            f'<span class="{bot_badge_cls}" style="margin-left:8px;vertical-align:middle;">BOT {estado_bot}</span>'
+            f'{demo_badge}'
+            f'</div>'
+            f'<div style="font-size:0.78rem;color:#cbd5e1;margin-top:4px;">'
+            f'Ejecución Algorítmica Independiente · Buda.com (CLP) · Solana DeFi (Phantom / Jupiter) · Buin, Chile'
+            f'</div></div>',
             unsafe_allow_html=True,
         )
 
-        pct_24h = (
-            st.session_state.beneficio_24h
-            / max(st.session_state.capital_clp - st.session_state.beneficio_24h, 1)
-        ) * 100
-        ben_cls = "kpi-val-pos" if st.session_state.beneficio_24h >= 0 else "kpi-val-neg"
-        ben_sign = "+" if st.session_state.beneficio_24h > 0 else ""
+        ben_cls = "kpi-val-pos" if datos["beneficio_24h"] > 0 else ("kpi-val-neg" if datos["beneficio_24h"] < 0 else "kpi-val")
+        ben_sign = "+" if datos["beneficio_24h"] > 0 else ""
 
         m1, m2, m3, m4 = st.columns(4)
         with m1:
             st.markdown(
-                f"""
-                <div class="kpi-card">
-                    <div class="kpi-title">Capital Total</div>
-                    <div class="kpi-val">${st.session_state.capital_clp:,.0f}</div>
-                    <div class="kpi-sub" style="color:#94a3b8;">CLP Consolidado</div>
-                </div>
-                """,
+                f'<div class="kpi-card"><div class="kpi-title">Capital Total</div>'
+                f'<div class="kpi-val">${datos["capital_clp"]:,.0f}</div>'
+                f'<div class="kpi-sub">CLP Consolidado</div></div>',
                 unsafe_allow_html=True,
             )
         with m2:
             st.markdown(
-                f"""
-                <div class="kpi-card">
-                    <div class="kpi-title">Beneficio 24h</div>
-                    <div class="{ben_cls}">{ben_sign}${st.session_state.beneficio_24h:,.0f}</div>
-                    <div class="kpi-sub">{ben_sign}{pct_24h:.2f}% hoy</div>
-                </div>
-                """,
+                f'<div class="kpi-card"><div class="kpi-title">Beneficio 24h</div>'
+                f'<div class="{ben_cls}">{ben_sign}${datos["beneficio_24h"]:,.0f}</div>'
+                f'<div class="kpi-sub" style="color:{"#34d399" if datos["pct_24h"] > 0 else "#94a3b8"};">{ben_sign}{datos["pct_24h"]:.2f}% hoy</div></div>',
                 unsafe_allow_html=True,
             )
         with m3:
             st.markdown(
-                f"""
-                <div class="kpi-card">
-                    <div class="kpi-title">Órdenes (24h)</div>
-                    <div class="kpi-val" style="color:#38bdf8;">{st.session_state.ordenes_24h}</div>
-                    <div class="kpi-sub" style="color:#94a3b8;">Buda + Solana</div>
-                </div>
-                """,
+                f'<div class="kpi-card"><div class="kpi-title">Órdenes (24h)</div>'
+                f'<div class="kpi-val" style="color:#38bdf8;">{datos["ordenes_24h"]}</div>'
+                f'<div class="kpi-sub">Buda + Solana</div></div>',
                 unsafe_allow_html=True,
             )
         with m4:
             st.markdown(
-                f"""
-                <div class="kpi-card">
-                    <div class="kpi-title">Ratio Acierto</div>
-                    <div class="kpi-val" style="color:#a78bfa;">{st.session_state.ratio_acierto:.1f}%</div>
-                    <div class="kpi-sub" style="color:#94a3b8;">Sin operaciones</div>
-                </div>
-                """,
+                f'<div class="kpi-card"><div class="kpi-title">Ratio Acierto</div>'
+                f'<div class="kpi-val" style="color:#a78bfa;">{datos["ratio_acierto"]:.1f}%</div>'
+                f'<div class="kpi-sub">{"Simulado" if st.session_state.modo_demo else "Sin operaciones"}</div></div>',
                 unsafe_allow_html=True,
             )
 
@@ -344,30 +335,22 @@ def main() -> None:
         with col_izq:
             st.markdown('<div class="card-panel">', unsafe_allow_html=True)
             st.markdown("#### 📈 GRÁFICO EN TIEMPO REAL · CARTERA CLP & SOL/USD")
-            st.line_chart(st.session_state.serie_grafico["Cartera CLP"], height=255)
+            st.line_chart(datos["serie"]["Cartera CLP"], height=255)
             btc_txt = f"${precios['btc_clp']:,.0f} CLP" if precios["btc_clp"] > 0 else "$0 CLP"
             sol_txt = f"${precios['sol_usd']:,.2f} USD" if precios["sol_usd"] > 0 else "$0.00 USD"
-            st.caption(
-                f"BTC/CLP (Buda): {btc_txt} · SOL/USD: {sol_txt} · Estrategia: {st.session_state.estrategia}"
-            )
+            st.caption(f"BTC/CLP (Buda): {btc_txt} · SOL/USD: {sol_txt} · Estrategia: {st.session_state.estrategia}")
             st.markdown("</div>", unsafe_allow_html=True)
 
         with col_der:
             st.markdown('<div class="card-panel">', unsafe_allow_html=True)
             st.markdown("#### ⚡ EJECUCIÓN Y ÓRDENES EN VIVO")
             st.markdown(
-                """
-                <div class="exec-buda">
-                    <div style="font-size:0.74rem;color:#34d399;font-weight:700;">Última Operación Buda</div>
-                    <div style="font-size:0.86rem;color:#f8fafc;font-weight:700;">Sin operaciones · $0 CLP</div>
-                    <div style="font-size:0.7rem;color:#a7f3d0;">En espera de depósito</div>
-                </div>
-                <div class="exec-sol">
-                    <div style="font-size:0.74rem;color:#c4b5fd;font-weight:700;">Swap Solana (Jupiter)</div>
-                    <div style="font-size:0.86rem;color:#f8fafc;font-weight:700;">0 SOL → USDC ($0.00 USD)</div>
-                    <div style="font-size:0.7rem;color:#ddd6fe;">En espera de depósito</div>
-                </div>
-                """,
+                f'<div class="exec-buda"><div style="font-size:0.74rem;color:#34d399;font-weight:700;">Última Operación Buda</div>'
+                f'<div style="font-size:0.86rem;color:#f8fafc;font-weight:700;">{datos["buda_linea"]}</div>'
+                f'<div style="font-size:0.7rem;color:#a7f3d0;">{datos["buda_sub"]}</div></div>'
+                f'<div class="exec-sol"><div style="font-size:0.74rem;color:#c4b5fd;font-weight:700;">Swap Solana (Jupiter)</div>'
+                f'<div style="font-size:0.86rem;color:#f8fafc;font-weight:700;">{datos["sol_linea"]}</div>'
+                f'<div style="font-size:0.7rem;color:#ddd6fe;">{datos["sol_sub"]}</div></div>',
                 unsafe_allow_html=True,
             )
 
@@ -380,7 +363,7 @@ def main() -> None:
                     pd.DataFrame(
                         {
                             "Precio": [f"${base_b * 0.999:,.0f}", f"${base_b * 0.997:,.0f}", f"${base_b * 0.995:,.0f}"],
-                            "Vol": ["0 BTC", "0 BTC", "0 BTC"],
+                            "Vol": datos["vol_ob"],
                         }
                     ),
                     hide_index=True,
@@ -393,7 +376,7 @@ def main() -> None:
                     pd.DataFrame(
                         {
                             "Precio": [f"${base_b * 1.001:,.0f}", f"${base_b * 1.003:,.0f}", f"${base_b * 1.005:,.0f}"],
-                            "Vol": ["0 BTC", "0 BTC", "0 BTC"],
+                            "Vol": datos["vol_ob"],
                         }
                     ),
                     hide_index=True,
@@ -404,17 +387,15 @@ def main() -> None:
 
         st.markdown('<div class="card-panel">', unsafe_allow_html=True)
         st.markdown("#### 📋 REGISTRO DE OPERACIONES EN VIVO (LOGS)")
-        if st.session_state.logs:
-            st.dataframe(pd.DataFrame(st.session_state.logs), hide_index=True, use_container_width=True, height=180)
+        if datos["logs"]:
+            st.dataframe(pd.DataFrame(datos["logs"]), hide_index=True, use_container_width=True, height=180)
         else:
             st.caption("Sin operaciones registradas todavía.")
         st.markdown("</div>", unsafe_allow_html=True)
 
-        orden_cmd = st.chat_input(
-            'Consola de comandos trading: "Escribe orden de mercado..." (ej: compra btc, swap sol)'
-        )
+        orden_cmd = st.chat_input('Consola de comandos trading: "Escribe orden de mercado..." (ej: compra btc, swap sol)')
         if orden_cmd:
-            procesar_comando(orden_cmd, precios)
+            procesar_comando(orden_cmd)
             st.rerun()
 
     except Exception as exc:
