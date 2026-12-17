@@ -302,4 +302,5 @@ def aplicar_colores_acabado(estilo: dict) -> None:
 
 
 def render_cabecera(estilo: dict, estado_enlace: str) -> None:
-    ahora = obtener_hora_buin().strftime("%d-%m-%Y
+ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
+   
