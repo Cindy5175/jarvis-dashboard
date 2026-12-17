@@ -1,116 +1,107 @@
-import os
-import requests
 import streamlit as st
+from openai import OpenAI
 
-st.set_page_config(page_title="Prueba NVIDIA", layout="centered")
+# ==============================================================================
+# 1. CONFIGURACIÓN DE LA PÁGINA Y ESTILOS
+# ==============================================================================
+st.set_page_config(
+    page_title="Jarvis IA - Dashboard",
+    page_icon="🤖",
+    layout="centered",
+    initial_sidebar_state="expanded"
+)
 
-# Pon aquí tu clave "nvapi-..." si quieres probar directo, o déjalo "" para usar st.secrets / entorno
-CLAVE_DIRECTA = ""
-MODELO_DEFECTO = "meta/llama-3.1-70b-instruct"
-URL_NVIDIA = "https://integrate.api.nvidia.com/v1/chat/completions"
+# Estilos visuales personalizados
+st.markdown("""
+<style>
+    /* Estilo del contenedor principal */
+    .stApp {
+        background-color: #1a1c1e;
+        color: #e3e3e3;
+    }
+    /* Estilo para los mensajes */
+    .stChatMessage {
+        border-radius: 12px;
+        margin-bottom: 12px;
+        padding: 10px;
+    }
+    /* Título principal */
+    .main-title {
+        font-size: 2.2rem;
+        font-weight: 700;
+        color: #00d2ff;
+        margin-bottom: 5px;
+    }
+    .sub-title {
+        font-size: 1rem;
+        color: #8a9ba8;
+        margin-bottom: 25px;
+    }
+</style>
+""", unsafe_allow_html=True)
 
+# Encabezado de la aplicación
+st.markdown('<div class="main-title">🤖 Jarvis IA — Dashboard</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-title">Asistente Inteligente • Conectado y de Alta Velocidad</div>', unsafe_allow_html=True)
 
-def obtener_secreto(clave: str, defecto: str = "") -> str:
-    if clave == "NVIDIA_API_KEY" and CLAVE_DIRECTA.strip():
-        return CLAVE_DIRECTA.strip()
-    try:
-        if hasattr(st, "secrets") and clave in st.secrets:
-            val = st.secrets[clave]
-            if val is not None and str(val).strip():
-                return str(val).strip()
-    except Exception:
-        pass
-    val_env = os.environ.get(clave)
-    if val_env is not None and str(val_env).strip():
-        return str(val_env).strip()
-    return defecto
+# ==============================================================================
+# 2. INICIALIZACIÓN DEL CLIENTE DE IA (CONEXIÓN SEGURA)
+# ==============================================================================
+@st.cache_resource
+def inicializar_cliente_ia():
+    # Intento 1: Conectar mediante Groq (Llama 3.3 - Alta velocidad y gratuito)
+    if "GROQ_API_KEY" in st.secrets and st.secrets["GROQ_API_KEY"].strip():
+        try:
+            api_key = st.secrets["GROQ_API_KEY"]
+            modelo = st.secrets.get("MODELO_DEFECTO", "llama-3.3-70b-versatile")
+            cliente = OpenAI(
+                base_url="https://api.groq.com/openai/v1",
+                api_key=api_key
+            )
+            return cliente, modelo, "Groq (Llama 3.3)"
+        except Exception as e:
+            st.sidebar.warning(f"Error inicializando Groq: {e}")
 
+    # Intento 2: Conectar mediante OpenAI (GPT-4o-mini - Máxima estabilidad)
+    if "OPENAI_API_KEY" in st.secrets and st.secrets["OPENAI_API_KEY"].strip():
+        try:
+            api_key = st.secrets["OPENAI_API_KEY"]
+            modelo = st.secrets.get("MODELO_DEFECTO", "gpt-4o-mini")
+            cliente = OpenAI(api_key=api_key)
+            return cliente, modelo, "OpenAI (GPT-4o-mini)"
+        except Exception as e:
+            st.sidebar.warning(f"Error inicializando OpenAI: {e}")
 
-def consultar_nvidia(system_prompt: str, historial: list, orden: str, temperatura: float = 0.3) -> tuple[str | None, str]:
-    api_key = obtener_secreto("NVIDIA_API_KEY")
-    if not api_key:
-        return None, "Falta NVIDIA_API_KEY (ponla en CLAVE_DIRECTA o en Secrets)"
+    # Si no se encuentra ninguna clave válida
+    st.error("⚠️ No se detectaron credenciales válidas en Streamlit Secrets. Por favor agrega GROQ_API_KEY o OPENAI_API_KEY en la configuración de la app.")
+    st.stop()
 
-    modelo = obtener_secreto("NVIDIA_MODEL", MODELO_DEFECTO)
-    mensajes = [{"role": "system", "content": str(system_prompt or "Eres un asistente útil y directo.")}]
+# Conectar e informar en barra lateral
+try:
+    client, MODELO, proveedor = inicializar_cliente_ia()
+    st.sidebar.success(f"⚡ Conectado vía: {proveedor}")
+    st.sidebar.caption(f"Modelo activo: `{MODELO}`")
+except Exception as e:
+    st.error(f"Error crítico de conexión: {str(e)}")
+    st.stop()
 
-    for item in (historial or [])[-14:]:
-        if isinstance(item, dict):
-            rol_raw = str(item.get("rol") or item.get("role") or "user").strip().lower()
-            rol_api = "assistant" if rol_raw in ("asistente", "assistant") else "user"
-            texto = str(item.get("texto") or item.get("content") or "").strip()
-        else:
-            rol_api = "user"
-            texto = str(item or "").strip()
-        if texto:
-            mensajes.append({"role": rol_api, "content": texto})
+# Configuración y utilidades en la barra lateral
+st.sidebar.markdown("---")
+st.sidebar.subheader("Opciones de sesión")
+if st.sidebar.button("🧹 Limpiar historial", use_container_width=True):
+    st.session_state.messages = []
+    st.rerun()
 
-    orden_limpia = str(orden or "").strip()
-    if not orden_limpia:
-        return None, "La consulta está vacía"
-    mensajes.append({"role": "user", "content": orden_limpia})
+st.sidebar.markdown("---")
+st.sidebar.info(
+    "💡 Jarvis está listo para ayudarte con código, análisis, trading, bots en Solana o redacción."
+)
 
-    try:
-        resp = requests.post(
-            URL_NVIDIA,
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": modelo,
-                "messages": mensajes,
-                "temperature": float(temperatura),
-            },
-            timeout=25,
-        )
-        if resp.status_code == 200:
-            data = resp.json() if resp.text else {}
-            choices = data.get("choices") if isinstance(data, dict) else []
-            if choices and isinstance(choices[0], dict):
-                msg = choices[0].get("message") or {}
-                contenido = str(msg.get("content") or "").strip()
-                if contenido:
-                    return contenido, ""
-            return None, f"Respuesta vacía desde NVIDIA ({modelo})"
-        return None, f"NVIDIA HTTP {resp.status_code} ({modelo}): {resp.text[:220]}"
-    except Exception as exc:
-        return None, f"Error de conexión con NVIDIA ({modelo}): {exc}"
-
-
-def responder_ia(system_prompt: str, historial: list, orden: str, temperatura: float = 0.3) -> tuple[str, str]:
-    respuesta, detalle = consultar_nvidia(system_prompt, historial, orden, temperatura)
-    if respuesta:
-        return respuesta, "NVIDIA"
-    return f"No se pudo completar con NVIDIA.\nDetalle: {detalle}", "Sin enlace"
-
-
-# --- Interfaz mínima funcional ---
-st.title("Núcleo NVIDIA")
-
-if "historial" not in st.session_state:
-    st.session_state.historial = []
-
-for msg in st.session_state.historial:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-
-pregunta = st.chat_input("Escribe tu consulta...")
-if pregunta:
-    st.session_state.historial.append({"role": "user", "content": pregunta})
-    with st.chat_message("user"):
-        st.markdown(pregunta)
-
-    texto_respuesta, estado = responder_ia(
-        system_prompt="Responde de forma clara y directa en español.",
-        historial=st.session_state.historial[:-1],
-        orden=pregunta,
-        temperatura=0.3,
-    )
-
-    if estado == "NVIDIA":
-        st.session_state.historial.append({"role": "assistant", "content": texto_respuesta})
-        with st.chat_message("assistant"):
-            st.markdown(texto_respuesta)
-    else:
-        st.error(texto_respuesta)
+# ==============================================================================
+# 3. GESTIÓN DEL HISTORIAL DE CONVERSACIÓN
+# ==============================================================================
+if "messages" not in st.session_state:
+    st.session_state.messages = [
+        {
+            "role": "assistant",
+            "content": "¡Hola! Soy Jarvis. Ya estoy conectado y listo para ayudarte. ¿Qué consulta o proyecto tienes para hoy?"
