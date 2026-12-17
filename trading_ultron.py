@@ -99,9 +99,10 @@ def aplicar_estilo_terminal() -> None:
         "</style>"
      )
     st.markdown(css, unsafe_allow_html=True)
-
-if __name__ == "__main__":
+   if __name__ == "__main__":
     main()
+ 
+
 
 
 
