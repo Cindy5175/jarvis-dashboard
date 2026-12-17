@@ -303,5 +303,55 @@ def aplicar_colores_acabado(estilo: dict) -> None:
 
 def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
+    trad_tag = "TRAD: " + st.session_state.idioma_traduccion.upper() if st.session_state.traductor_activo else "TRAD: OFF"
+    enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
+    idioma_tag = st.session_state.idioma_ultron.upper()
+    motor_tag = st.session_state.ultimo_motor.upper()
 
-   
+    borde = estilo["borde"]
+    fondo = estilo["fondo_banner"]
+    acento = estilo["texto_acento"]
+
+    meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · SOLO TEXTO"
+    hdr_html = (
+        "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
+        "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
+        "<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA</div>"
+        "<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:" + acento + ";margin-top:4px;'>"
+        "BUIN · " + ahora + " · " + meta_fija + "</div></div>"
+        "<script>(function(){try{var el=document.getElementById('ultron-clock-line');if(!el)return;"
+        "var fmt=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});"
+        "function upd(){try{var p=fmt.formatToParts(new Date());var m={};for(var i=0;i<p.length;i++){m[p[i].type]=p[i].value;}"
+        "el.textContent='BUIN · '+m.day+'-'+m.month+'-'+m.year+' · '+m.hour+':'+m.minute+':'+m.second+' · " + meta_fija + "';}catch(e){}}"
+        "upd();if(window.__ultronTimer)clearInterval(window.__ultronTimer);window.__ultronTimer=setInterval(upd,1000);}catch(e){}})();</script>"
+        "</body></html>"
+    )
+    components.html(hdr_html, height=78, scrolling=False)
+
+
+def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str) -> str:
+    cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
+    limpio = normalizar_texto_orden(orden)
+    if limpio in SALUDOS_SIMPLES:
+        return cfg["saludo"]
+    return cfg["sin_motor"].format(orden=orden, modo=modo)
+
+
+def construir_prompt_cerebro(modo: str, idioma: str, contexto_extra: str = "") -> str:
+    base_modo = PROMPTS_MODOS.get(modo, "")
+    nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
+    regla_contexto = " Usa los datos verificados entregados sin inventar cifras ni fechas." if contexto_extra else ""
+    return PROMPT_ULTRON + " " + base_modo + regla_contexto + " Responde de forma directa y en " + nombre_idioma + "."
+
+
+def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GROQ_API_KEY")
+    if not api_key:
+        return None
+    modelos = [obtener_secreto("GROQ_MODEL", "llama-3.3-70b-versatile"), "llama-3.1-8b-instant"]
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"
