@@ -303,7 +303,6 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     )
     components.html(hdr_html, height=78, scrolling=False)
 
-
 def render_reproductor_voz(texto: str, locale: str, idx: int) -> None:
     limpio = re.sub(r"[#*_`>]+", " ", texto or "")
     limpio = re.sub(r"\s+", " ", limpio).strip()[:1200]
