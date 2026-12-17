@@ -261,4 +261,97 @@ def render_sidebar(precios: dict) -> None:
 
 
 def main() -> None:
+    try:
+        inicializar_estado()
 
+        if not st.session_state.acceso_ok:
+            render_acceso()
+            return
+
+        precios = obtener_precios_mercado()
+        render_sidebar(precios)
+
+        estado_bot = (
+            "ACTIVO"
+            if (st.session_state.bot_activo and not st.session_state.parada_emergencia)
+            else "DETENIDO"
+        )
+        st.title("⚡ T.R.A.D.I.N.G. AUTOMÁTICO — NODO BUIN")
+        st.caption(
+            f"Ejecución Algorítmica Independiente · Buda.com (CLP) · Solana DeFi (Phantom / Jupiter) · Bot: {estado_bot} · Buin, Chile"
+        )
+
+        pct_24h = (
+            st.session_state.beneficio_24h
+            / max(st.session_state.capital_clp - st.session_state.beneficio_24h, 1)
+        ) * 100
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Capital Total", f"${st.session_state.capital_clp:,.0f} CLP")
+        m2.metric("Beneficio 24h", f"+${st.session_state.beneficio_24h:,.0f} CLP", f"+{pct_24h:.2f}%")
+        m3.metric("Órdenes Ejecutadas (24h)", str(st.session_state.ordenes_24h))
+        m4.metric("Ratio de Acierto", f"{st.session_state.ratio_acierto:.1f}%")
+
+        col_izq, col_der = st.columns([1.85, 1.05])
+
+        with col_izq:
+            st.subheader("📈 GRÁFICO EN TIEMPO REAL · CARTERA CLP & SOL/USD")
+            st.line_chart(st.session_state.serie_grafico["Cartera CLP"], height=260)
+            st.caption(
+                f"BTC/CLP (Buda): ${precios['btc_clp']:,.0f} CLP · SOL/USD: ${precios['sol_usd']:,.2f} USD · Estrategia: {st.session_state.estrategia}"
+            )
+
+        with col_der:
+            st.subheader("⚡ EJECUCIÓN Y ÓRDENES EN VIVO")
+            st.info(
+                f"**Última Operación Buda:** COMPRA 0.12 BTC · ${precios['btc_clp'] * 0.12:,.0f} CLP (Completada · Fee: 0.10%)"
+            )
+            st.success(
+                f"**Swap Solana (Jupiter):** 2.5 SOL → USDC (${2.5 * precios['sol_usd']:,.2f} USD) (Confirmado · Slippage 0.3%)"
+            )
+
+            st.markdown("**Live Order Book (Buda BTC/CLP)**")
+            ob_col1, ob_col2 = st.columns(2)
+            base_b = precios["btc_clp"]
+            with ob_col1:
+                st.caption("Compras (CLP)")
+                st.dataframe(
+                    pd.DataFrame(
+                        {
+                            "Precio": [f"${base_b * 0.999:,.0f}", f"${base_b * 0.997:,.0f}", f"${base_b * 0.995:,.0f}"],
+                            "Vol": ["0.45 BTC", "1.10 BTC", "2.30 BTC"],
+                        }
+                    ),
+                    hide_index=True,
+                    use_container_width=True,
+                    height=140,
+                )
+            with ob_col2:
+                st.caption("Ventas (CLP)")
+                st.dataframe(
+                    pd.DataFrame(
+                        {
+                            "Precio": [f"${base_b * 1.001:,.0f}", f"${base_b * 1.003:,.0f}", f"${base_b * 1.005:,.0f}"],
+                            "Vol": ["0.38 BTC", "0.92 BTC", "1.85 BTC"],
+                        }
+                    ),
+                    hide_index=True,
+                    use_container_width=True,
+                    height=140,
+                )
+
+        st.subheader("📋 REGISTRO DE OPERACIONES EN VIVO (LOGS)")
+        st.dataframe(pd.DataFrame(st.session_state.logs), hide_index=True, use_container_width=True, height=180)
+
+        orden_cmd = st.chat_input(
+            'Consola de comandos trading: "Escribe orden de mercado..." (ej: compra btc, swap sol)'
+        )
+        if orden_cmd:
+            procesar_comando(orden_cmd, precios)
+            st.rerun()
+
+    except Exception as exc:
+        st.exception(exc)
+
+
+if __name__ == "__main__":
+    main()
