@@ -49,7 +49,7 @@ st.markdown('<div class="sub-title">Asistente Inteligente • Conectado y de Alt
 # ==============================================================================
 @st.cache_resource
 def inicializar_cliente_ia():
-    # Intento 1: Conectar mediante Groq (Llama 3.3 - Alta velocidad y gratuito)
+    # Intento 1: Conectar mediante Groq (Llama 3.3)
     if "GROQ_API_KEY" in st.secrets and st.secrets["GROQ_API_KEY"].strip():
         try:
             api_key = st.secrets["GROQ_API_KEY"]
@@ -62,7 +62,7 @@ def inicializar_cliente_ia():
         except Exception as e:
             st.sidebar.warning(f"Error inicializando Groq: {e}")
 
-    # Intento 2: Conectar mediante OpenAI (GPT-4o-mini - Máxima estabilidad)
+    # Intento 2: Conectar mediante OpenAI (GPT-4o-mini)
     if "OPENAI_API_KEY" in st.secrets and st.secrets["OPENAI_API_KEY"].strip():
         try:
             api_key = st.secrets["OPENAI_API_KEY"]
@@ -72,8 +72,8 @@ def inicializar_cliente_ia():
         except Exception as e:
             st.sidebar.warning(f"Error inicializando OpenAI: {e}")
 
-    # Si no se encuentra ninguna clave válida
-    st.error("⚠️ No se detectaron credenciales válidas en Streamlit Secrets. Por favor agrega GROQ_API_KEY o OPENAI_API_KEY en la configuración de la app.")
+    # Si no hay credenciales
+    st.error("⚠️ No se detectaron credenciales válidas en Streamlit Secrets. Agrega GROQ_API_KEY o OPENAI_API_KEY en la configuración de la app.")
     st.stop()
 
 # Conectar e informar en barra lateral
@@ -105,3 +105,14 @@ if "messages" not in st.session_state:
         {
             "role": "assistant",
             "content": "¡Hola! Soy Jarvis. Ya estoy conectado y listo para ayudarte. ¿Qué consulta o proyecto tienes para hoy?"
+        }
+    ]
+
+# Renderizar los mensajes existentes en el chat
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+# ==============================================================================
+# 4. ENTRADA DE USUARIO Y RESPUESTA DE LA IA
+# =================================
