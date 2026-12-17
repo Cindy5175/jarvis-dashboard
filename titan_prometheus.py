@@ -38,7 +38,7 @@ IDIOMAS_SOPORTADOS = {
     },
     "Portugués": {
         "codigo": "pt",
-        "nombre_prompt": "português",
+        "nombre_prompt": "português (Português)",
         "saludo": "Aqui, chefe. U.L.T.R.O.N ativo a partir do Nó Buin.",
         "sin_motor": 'Recebi "{orden}" ({modo} mode), mas nenhum motor respondeu.'
     }
@@ -76,7 +76,6 @@ def normalizar_texto_orden(texto: str) -> str:
     reemplazos = {"á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n"}
     for orig, dest in reemplazos.items():
         s = s.replace(orig, dest)
-    # Limpieza segura sin regex
     chars = [c if c.isalnum() or c.isspace() else " " for c in s]
     return " ".join("".join(chars).split())
 
@@ -235,13 +234,24 @@ def consultar_openai(prompt_sistema: str, historial: list, orden: str, temp: flo
         pass
     return None
 
+def traducir_texto(texto: str, idioma_destino: str) -> str:
+    if not texto.strip():
+        return ""
+    nombre_destino = IDIOMAS_SOPORTADOS.get(idioma_destino, {"nombre_prompt": idioma_destino})["nombre_prompt"]
+    prompt_trad = f"Traduce fielmente al {nombre_destino}. Devuelve SOLO el texto traducido, sin comentarios adicionales:\n\n{texto}"
+    
+    res = consultar_groq(prompt_trad, [], texto, 0.2)
+    if res:
+        return res
+    res = consultar_openai(prompt_trad, [], texto, 0.2)
+    return res if res else f"[Traducción no disponible: {texto}]"
+
 def responder_ia(orden: str, modo: str, idioma: str, historial: list) -> tuple[str, str]:
     lang_cod = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["codigo"]
     ctx = recolectar_contexto(orden, lang_cod) if st.session_state.enciclopedia_activa else ""
     prompt_sys = f"Eres U.L.T.R.O.N en Nodo Buin (Chile). Responde directo a la jefa. Modo: {modo}. Idioma: {idioma}. Contexto: {ctx}"
     orden_env = f"{orden}\nContexto: {ctx}" if ctx else orden
 
-    # Primero Groq, luego OpenAI como respaldo
     res = consultar_groq(prompt_sys, historial, orden_env, 0.4)
     if res:
         return res, "Groq"
@@ -275,8 +285,18 @@ def ejecutar_orden(orden: str, es_presentacion: bool = False) -> None:
     else:
         res, motor = responder_ia(txt, modo, idioma, st.session_state.mensajes[:-1])
 
+    trad = ""
+    if st.session_state.traductor_activo:
+        trad = traducir_texto(res, st.session_state.idioma_traduccion)
+
     st.session_state.ultimo_motor = motor
-    st.session_state.mensajes.append({"rol": "asistente", "emisor": "U.L.T.R.O.N", "texto": res, "motor": motor})
+    st.session_state.mensajes.append({
+        "rol": "asistente",
+        "emisor": "U.L.T.R.O.N",
+        "texto": res,
+        "traduccion": trad,
+        "motor": motor
+    })
 
 def render_sidebar(enlace: str, lat: int) -> None:
     with st.sidebar:
@@ -309,9 +329,14 @@ def render_sidebar(enlace: str, lat: int) -> None:
         st.markdown("#### 🛠️ Configuración Núcleo")
         st.session_state.modo_ultron = st.selectbox("Modo de análisis", MODOS_ULTRON, index=MODOS_ULTRON.index(st.session_state.modo_ultron))
         idiomas = list(IDIOMAS_SOPORTADOS.keys())
-        st.session_state.idioma_ultron = st.selectbox("Idioma", idiomas, index=idiomas.index(st.session_state.idioma_ultron))
+        st.session_state.idioma_ultron = st.selectbox("Idioma base", idiomas, index=idiomas.index(st.session_state.idioma_ultron))
         st.session_state.acabado = st.selectbox("Acabado visual", list(ACABADOS_ESTILO.keys()), index=list(ACABADOS_ESTILO.keys()).index(st.session_state.acabado))
         st.session_state.enciclopedia_activa = st.toggle("Enciclopedia activa", value=st.session_state.enciclopedia_activa)
+        
+        st.markdown("#### 🌐 Traducción Simultánea")
+        st.session_state.traductor_activo = st.toggle("Traductor Activo", value=st.session_state.traductor_activo)
+        if st.session_state.traductor_activo:
+            st.session_state.idioma_traduccion = st.selectbox("Traducir a:", idiomas, index=idiomas.index(st.session_state.idioma_traduccion))
 
         col1, col2 = st.columns(2)
         with col1:
@@ -387,11 +412,66 @@ def main() -> None:
                     if rol == "assistant":
                         st.caption(f"U.L.T.R.O.N · {msg.get('motor', 'IA')}")
                     st.write(txt)
+                    if msg.get("traduccion"):
+                        st.markdown(f"*Traducción ({st.session_state.idioma_traduccion}):*")
+                        st.info(msg["traduccion"])
 
-        orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
-        if orden:
-            ejecutar_orden(orden)
-            st.rerun()
+        # Módulo de entrada: Chat de texto y Botón de Voz integrado
+        c_input, c_audio = st.columns([5, 1])
+        with c_input:
+            orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
+            if orden:
+                ejecutar_orden(orden)
+                st.rerun()
+                
+        with c_audio:
+            # Botón de Voz usando Web Speech API del navegador directo
+            b_color = estilo["borde"]
+            js_audio = (
+                f"<!DOCTYPE html><html><body>"
+                f"<button id='btn-mic' style='width:100%; height:42px; border:1px solid {b_color}; "
+                f"background:#0f1115; color:#fff; font-weight:bold; border-radius:8px; cursor:pointer; "
+                f"display:flex; align-items:center; justify-content:center; gap:6px;'>"
+                f"🎙️ Hablar"
+                f"</button>"
+                f"<script>"
+                f"const btn = document.getElementById('btn-mic');"
+                f"const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;"
+                f"if (!SpeechRecognition) {{"
+                f"  btn.innerText = '🎙️ No Soportado';"
+                f"}} else {{"
+                f"  const rec = new SpeechRecognition();"
+                f"  rec.lang = 'es-CL';"
+                f"  rec.interimResults = false;"
+                f"  rec.maxAlternatives = 1;"
+                f"  btn.onclick = () => {{"
+                f"    btn.innerText = '🔴 Escuchando...';"
+                f"    btn.style.background = '#ff2a3b';"
+                f"    rec.start();"
+                f"  }};"
+                f"  rec.onresult = (e) => {{"
+                f"    const val = e.results[0][0].transcript;"
+                f"    btn.innerText = '🎙️ Listo';"
+                f"    btn.style.background = '#10b981';"
+                f"    window.parent.postMessage({{type: 'streamlit:setComponentValue', value: val}}, '*');"
+                f"  }};"
+                f"  rec.onerror = () => {{"
+                f"    btn.innerText = '🎙️ Hablar';"
+                f"    btn.style.background = '#0f1115';"
+                f"  }};"
+                f"  rec.onend = () => {{"
+                f"    btn.innerText = '🎙️ Hablar';"
+                f"    btn.style.background = '#0f1115';"
+                f"  }};"
+                f"}}"
+                f"</script></body></html>"
+            )
+            audio_text = components.html(js_audio, height=48)
+            
+            # Si el dictado capturó voz, lo ejecutamos automáticamente
+            if audio_text:
+                ejecutar_orden(audio_text)
+                st.rerun()
 
     with col_reg:
         render_registro()
