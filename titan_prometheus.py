@@ -282,8 +282,6 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     motor_tag = st.session_state.ultimo_motor.upper()
 
     borde = estilo["borde"]
-    fondo = estilo["fondo_
-    borde = estilo["borde"]
     fondo = estilo["fondo_banner"]
     acento = estilo["texto_acento"]
 
@@ -302,31 +300,6 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
         "</body></html>"
     )
     components.html(hdr_html, height=78, scrolling=False)
-
-def render_reproductor_voz(texto: str, locale: str, idx: int) -> None:
-    limpio = re.sub(r"[#*_`>]+", " ", texto or "")
-    limpio = re.sub(r"\s+", " ", limpio).strip()[:1200]
-    if not limpio:
-        return
-    texto_js = html.escape(limpio).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
-    locale_js = html.escape(locale)
-    comp_html = (
-        "<div style='display:flex;gap:8px;align-items:center;margin-top:4px;'>"
-        "<button id='btn_hablar_" + str(idx) + "' style='cursor:pointer;padding:3px 10px;border-radius:6px;"
-        "border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:0.75rem;'>🔊 Escuchar</button>"
-        "<button id='btn_callar_" + str(idx) + "' style='cursor:pointer;padding:3px 8px;border-radius:6px;"
-        "border:1px solid #334155;background:#0f172a;color:#94a3b8;font-size:0.75rem;'>⏹ Detener</button>"
-        "</div>"
-        "<script>(function(){"
-        "var b1=document.getElementById('btn_hablar_" + str(idx) + "');"
-        "var b2=document.getElementById('btn_callar_" + str(idx) + "');"
-        "if(!('speechSynthesis' in window)){if(b1)b1.style.display='none';if(b2)b2.style.display='none';return;}"
-        "if(b1)b1.onclick=function(){window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance('" + texto_js + "');"
-        "u.lang='" + locale_js + "';u.rate=1.02;window.speechSynthesis.speak(u);};"
-        "if(b2)b2.onclick=function(){window.speechSynthesis.cancel();};"
-        "})();</script>"
-    )
-    components.html(comp_html, height=34, scrolling=False)
 
 
 def render_dictado_voz(locale: str, acabado: dict) -> None:
