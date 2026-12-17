@@ -688,13 +688,10 @@ def main() -> None:
         online, latencia_ms = verificar_estado_red()
         estado_enlace = "ENLACE ONLINE" if online else "MODO CONTINGENCIA"
         locale_actual = IDIOMAS_SOPORTADOS.get(st.session_state.idioma_ultron, IDIOMAS_SOPORTADOS["Español"])["voz_locale"]
-
         render_sidebar(estado_enlace, latencia_ms)
         render_cabecera(estilo, estado_enlace)
 
         col_chat, col_reg = st.columns([2.2, 1])
-
-               col_chat, col_reg = st.columns([2.2, 1])
 
         with col_chat:
             for idx, msg in enumerate(st.session_state.mensajes):
@@ -725,4 +722,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
