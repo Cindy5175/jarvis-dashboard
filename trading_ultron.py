@@ -97,8 +97,9 @@ def aplicar_estilo_terminal() -> None:
         "padding:10px 12px;margin-bottom:8px;}"
         ".stButton>button{border-radius:7px;font-weight:700;}"
         "</style>"
-    )
-     st.markdown(css, unsafe_allow_html=True)
+     )
+    st.markdown(css, unsafe_allow_html=True)
+
 if __name__ == "__main__":
     main()
 
