@@ -302,23 +302,43 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     components.html(hdr_html, height=78, scrolling=False)
 
 
-def render_dictado_voz(locale: str, acabado: dict) -> None:
+def render_dictado_voz(locale: str, acabado: dict, texto_respuesta: str = "", idx: int = 0) -> None:
+    limpio = re.sub(r"[#*_`>]+", " ", texto_respuesta or "")
+    limpio = re.sub(r"\s+", " ", limpio).strip()[:1200]
+    texto_js = html.escape(limpio).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
+    locale_js = html.escape(locale)
     borde = acabado["borde"]
     fondo = acabado["fondo_banner"]
-    locale_js = html.escape(locale)
+
+    botones_audio = ""
+    if limpio:
+        botones_audio = (
+            "<button id='btn_hablar_" + str(idx) + "' type='button' style='cursor:pointer;padding:4px 10px;border-radius:7px;"
+            "border:1px solid " + borde + ";background:" + fondo + ";color:#f8fafc;font-size:0.76rem;font-weight:600;'>🔊 Escuchar</button>"
+            "<button id='btn_callar_" + str(idx) + "' type='button' style='cursor:pointer;padding:4px 8px;border-radius:7px;"
+            "border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:0.76rem;'>⏹ Detener</button>"
+        )
+
     comp_html = (
-        "<div style='display:flex;align-items:center;gap:8px;margin-bottom:6px;'>"
-        "<button id='btn_dictar_ultron' type='button' style='cursor:pointer;padding:5px 12px;border-radius:7px;"
-        "border:1px solid " + borde + ";background:" + fondo + ";color:#f8fafc;font-size:0.8rem;font-weight:600;'>"
-        "🎙️ Dictar orden</button>"
-        "<span id='estado_dictado' style='font-size:0.76rem;color:#94a3b8;'></span>"
-        "</div>"
+        "<div style='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;margin-bottom:4px;'>"
+        + botones_audio
+        + "<button id='btn_dictar_" + str(idx) + "' type='button' style='cursor:pointer;padding:4px 10px;border-radius:7px;"
+        "border:1px solid " + borde + ";background:#1e293b;color:#f8fafc;font-size:0.76rem;font-weight:600;'>🎙️ Dictar</button>"
+        + "<span id='estado_voz_" + str(idx) + "' style='font-size:0.75rem;color:#94a3b8;'></span>"
+        + "</div>"
         "<script>(function(){"
-        "var btn=document.getElementById('btn_dictar_ultron');"
-        "var stEl=document.getElementById('estado_dictado');"
+        "var stEl=document.getElementById('estado_voz_" + str(idx) + "');"
+        "var b1=document.getElementById('btn_hablar_" + str(idx) + "');"
+        "var b2=document.getElementById('btn_callar_" + str(idx) + "');"
+        "var b3=document.getElementById('btn_dictar_" + str(idx) + "');"
+        "if('speechSynthesis' in window){"
+        "if(b1)b1.onclick=function(){window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance('" + texto_js + "');"
+        "u.lang='" + locale_js + "';u.rate=1.02;u.onend=function(){if(stEl)stEl.textContent='';};"
+        "if(stEl)stEl.textContent='Reproduciendo...';window.speechSynthesis.speak(u);};"
+        "if(b2)b2.onclick=function(){window.speechSynthesis.cancel();if(stEl)stEl.textContent='Detenido';};"
+        "}else{if(b1)b1.style.display='none';if(b2)b2.style.display='none';}"
         "var SR=window.SpeechRecognition||window.webkitSpeechRecognition;"
-        "if(!SR){if(stEl)stEl.textContent='Dictado no soportado en este navegador';return;}"
-        "if(btn)btn.onclick=function(){"
+        "if(b3){if(!SR){b3.style.display='none';}else{b3.onclick=function(){"
         "try{var rec=new SR();rec.lang='" + locale_js + "';rec.interimResults=false;rec.maxAlternatives=1;"
         "if(stEl)stEl.textContent='Escuchando...';"
         "rec.onresult=function(ev){var txt=ev.results[0][0].transcript||'';"
@@ -326,13 +346,14 @@ def render_dictado_voz(locale: str, acabado: dict) -> None:
         "var ta=doc.querySelector('[data-testid=\"stChatInput\"] textarea');"
         "if(ta){var nativeSetter=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;"
         "nativeSetter.call(ta,txt);ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();}"
-        "if(stEl)stEl.textContent='Dictado listo: '+txt;};"
-        "rec.onerror=function(){if(stEl)stEl.textContent='No se pudo capturar audio';};"
-        "rec.start();}catch(e){if(stEl)stEl.textContent='Error de micrófono';}"
-        "};"
+        "if(stEl)stEl.textContent='Dictado: '+txt;};"
+        "rec.onerror=function(){if(stEl)stEl.textContent='Sin acceso a micrófono';};"
+        "rec.start();}catch(e){if(stEl)stEl.textContent='Error de voz';}"
+        "};}}"
         "})();</script>"
     )
     components.html(comp_html, height=38, scrolling=False)
+
 
 
 def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str) -> str:
@@ -673,7 +694,7 @@ def main() -> None:
 
         col_chat, col_reg = st.columns([2.2, 1])
 
-        with col_chat:
+             with col_chat:
             for idx, msg in enumerate(st.session_state.mensajes):
                 rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
                 texto_msg = (msg.get("texto") or "").strip()
@@ -687,13 +708,13 @@ def main() -> None:
                         st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
                         st.write(msg["traduccion"])
                     if rol_ui == "assistant" and st.session_state.voz_activa:
-                        render_reproductor_voz(texto_msg, locale_actual, idx)
+                        render_dictado_voz(locale_actual, estilo, texto_respuesta=texto_msg, idx=idx)
 
-            render_dictado_voz(locale_actual, estilo)
             orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
             if orden:
                 ejecutar_orden_usuario(orden)
                 st.rerun()
+
 
         with col_reg:
             render_registro_operativo()
