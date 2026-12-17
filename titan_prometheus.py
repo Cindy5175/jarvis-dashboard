@@ -552,14 +552,19 @@ def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temp
         return None
     return None
 
-
 def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
     prompt_completo = (system_prompt + "\n\nConsulta: " + orden).strip()
     try:
         resp = requests.post(
             "https://text.pollinations.ai/",
             headers={"Content-Type": "application/json"},
-            json={"messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": orden}], "model": "openai"},
+            json={
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": orden},
+                ],
+                "model": "openai",
+            },
             timeout=16,
         )
         if resp.status_code == 200:
@@ -568,8 +573,16 @@ def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
                 return texto
     except Exception:
         pass
+
     try:
         url = "https://text.pollinations.ai/" + quote(prompt_completo[:900]) + "?model=openai"
         resp = requests.get(url, timeout=16)
         if resp.status_code == 200:
-            texto
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+
+    return None
+
