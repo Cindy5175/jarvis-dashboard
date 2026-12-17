@@ -9,17 +9,19 @@ st.set_page_config(
 )
 
 # 1. Obtener credenciales directas de secrets
-key = st.secrets.get("GROQ_API_KEY", "")
-modelo = st.secrets.get("MODELO_DEFECTO", "llama-3.3-70b-versatile")
+key = st.secrets.get("GROQ_API_KEY", "").strip()
 base_url = "https://api.groq.com/openai/v1"
 
+# Modelo por defecto seguro para Groq
+modelo_defecto = st.secrets.get("MODELO_DEFECTO", "llama-3.3-70b-specdec").strip()
+
 if not key:
-    key = st.secrets.get("OPENAI_API_KEY", "")
-    modelo = st.secrets.get("MODELO_DEFECTO", "gpt-4o-mini")
+    key = st.secrets.get("OPENAI_API_KEY", "").strip()
+    modelo_defecto = "gpt-4o-mini"
     base_url = None
 
 if not key:
-    st.error("Por favor agrega GROQ_API_KEY o OPENAI_API_KEY en Secrets")
+    st.error("Por favor agrega GROQ_API_KEY o OPENAI_API_KEY en Secrets.")
     st.stop()
 
 # 2. Cliente de IA
@@ -30,10 +32,10 @@ else:
     client = OpenAI(api_key=key)
     proveedor = "OpenAI"
 
-# 3. Barra Lateral (Módulos de la pantalla)
+# 3. Barra Lateral
 st.sidebar.markdown("### 🔴 ULTRÓN ONLINE")
 st.sidebar.success(f"Conectado vía {proveedor}")
-st.sidebar.caption(f"Modelo: `{modelo}`")
+st.sidebar.caption(f"Modelo: `{modelo_defecto}`")
 st.sidebar.markdown("---")
 
 st.sidebar.markdown("#### ⚙️ MÓDULOS ACTIVOS")
@@ -82,16 +84,3 @@ if prompt:
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        with st.spinner("Procesando comando..."):
-            historial = [
-                {"role": msg["role"], "content": msg["content"]}
-                for msg in st.session_state.messages
-            ]
-            comp = client.chat.completions.create(
-                model=modelo,
-                messages=historial,
-                temperature=0.7
-            )
-            res = comp.choices[0].message.content
-            st.markdown(res)
-            st.session_state.messages.append({"role": "assistant", "content": res})
