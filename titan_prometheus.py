@@ -27,11 +27,7 @@ PROTOCOLO_ULTRON = (
 )
 
 FRASES_PRESENTACION = {
-    "presentate",
-    "presentate por favor",
-    "dime quien eres",
-    "quien eres",
-    "quien sos",
+    "presentate", "presentate por favor", "dime quien eres", "quien eres", "quien sos",
 }
 
 IDIOMAS_SOPORTADOS = {
@@ -56,12 +52,8 @@ IDIOMAS_SOPORTADOS = {
 }
 
 MODOS_ULTRON = [
-    "Biotecnología",
-    "Cálculo",
-    "Ingeniería",
-    "Auditoría y Estrés",
-    "Red / OSINT / Automatización",
-    "Contraste Dramático",
+    "Biotecnología", "Cálculo", "Ingeniería",
+    "Auditoría y Estrés", "Red / OSINT / Automatización", "Contraste Dramático",
 ]
 
 SALUDOS_SIMPLES = {
@@ -86,42 +78,18 @@ PROMPTS_MODOS = {
 }
 
 ACABADOS_ESTILO = {
-    "Rojo Oscuro": {
-        "borde": "#991b1b",
-        "fondo_banner": "#1f090d",
-        "texto_acento": "#f87171",
-        "boton": "#7f1d1d",
-    },
-    "Verde Esmeralda": {
-        "borde": "#10b981",
-        "fondo_banner": "#064e3b",
-        "texto_acento": "#34d399",
-        "boton": "#059669",
-    },
-    "Violeta / Ciber": {
-        "borde": "#8b5cf6",
-        "fondo_banner": "#1c1230",
-        "texto_acento": "#c4b5fd",
-        "boton": "#6d28d9",
-    },
-    "Titanio Oscuro": {
-        "borde": "#94a3b8",
-        "fondo_banner": "#1e293b",
-        "texto_acento": "#e2e8f0",
-        "boton": "#475569",
-    },
+    "Rojo Oscuro": {"borde": "#991b1b", "fondo_banner": "#1f090d", "texto_acento": "#f87171", "boton": "#7f1d1d"},
+    "Verde Esmeralda": {"borde": "#10b981", "fondo_banner": "#064e3b", "texto_acento": "#34d399", "boton": "#059669"},
+    "Violeta / Ciber": {"borde": "#8b5cf6", "fondo_banner": "#1c1230", "texto_acento": "#c4b5fd", "boton": "#6d28d9"},
+    "Titanio Oscuro": {"borde": "#94a3b8", "fondo_banner": "#1e293b", "texto_acento": "#e2e8f0", "boton": "#475569"},
 }
 
 
 def normalizar_texto_orden(texto: str) -> str:
     limpia = (texto or "").lower()
-    reemplazos = {
-        "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n",
-    }
-    for orig, dest in reemplazos.items():
+    for orig, dest in {"á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n"}.items():
         limpia = limpia.replace(orig, dest)
-    limpia = re.sub(r"[^\w\s]", " ", limpia)
-    return re.sub(r"\s+", " ", limpia).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", limpia)).strip()
 
 
 def obtener_secreto(nombre: str, defecto: str = "") -> str:
@@ -141,10 +109,11 @@ def obtener_hora_buin() -> datetime:
 
 
 def obtener_coordenadas_nodo() -> tuple[str, str, str]:
-    lat = obtener_secreto("NODO_LAT", "-33.7330")
-    lon = obtener_secreto("NODO_LON", "-70.7400")
-    nombre = obtener_secreto("NODO_NOMBRE", "Nodo Buin · RM, Chile")
-    return lat, lon, nombre
+    return (
+        obtener_secreto("NODO_LAT", "-33.7330"),
+        obtener_secreto("NODO_LON", "-70.7400"),
+        obtener_secreto("NODO_NOMBRE", "Nodo Buin · RM, Chile"),
+    )
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -167,9 +136,12 @@ def buscar_wikipedia(consulta: str, idioma_cod: str = "es") -> str:
     if not termino:
         return ""
     for lang in (idioma_cod, "es", "en"):
-        url = "https://" + lang + ".wikipedia.org/api/rest_v1/page/summary/" + termino
         try:
-            resp = requests.get(url, headers={"User-Agent": "ULTRON-NodoBuin/1.0"}, timeout=4)
+            resp = requests.get(
+                "https://" + lang + ".wikipedia.org/api/rest_v1/page/summary/" + termino,
+                headers={"User-Agent": "ULTRON-NodoBuin/1.0"},
+                timeout=4,
+            )
             if resp.status_code == 200:
                 data = resp.json()
                 extracto = (data.get("extract") or "").strip()
@@ -207,9 +179,12 @@ def consultar_precio_ticker(ticker: str) -> str:
     simbolo = quote(ticker.strip().upper())
     if not simbolo:
         return ""
-    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + simbolo + "?interval=1d&range=5d"
     try:
-        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        resp = requests.get(
+            "https://query1.finance.yahoo.com/v8/finance/chart/" + simbolo + "?interval=1d&range=5d",
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=5,
+        )
         if resp.status_code == 200:
             meta = (resp.json().get("chart", {}).get("result") or [{}])[0].get("meta", {})
             precio = meta.get("regularMarketPrice")
@@ -231,7 +206,6 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
     clave_norm = normalizar_texto_orden(limpia)
     if not limpia or clave_norm in SALUDOS_SIMPLES or clave_norm in FRASES_PRESENTACION:
         return ""
-
     partes = []
     tokens = {t.upper().strip(".,:;!?()[]{}") for t in limpia.split()}
     tickers_detectados = [t for t in TICKERS_CARTERA if t in tokens]
@@ -239,15 +213,12 @@ def recolectar_contexto_enciclopedico(orden: str, idioma_cod: str = "es") -> str
         cotizaciones = [c for c in (consultar_precio_ticker(t) for t in tickers_detectados) if c]
         if cotizaciones:
             partes.append("[Yahoo Finance]:\n" + "\n".join("- " + c for c in cotizaciones))
-
     wiki = buscar_wikipedia(limpia, idioma_cod=idioma_cod)
     if wiki:
         partes.append(wiki)
-
     web = buscar_web_duckduckgo(limpia, max_resultados=4)
     if web:
         partes.append("[DuckDuckGo]:\n" + web)
-
     return "\n\n".join(partes)
 
 
@@ -268,13 +239,9 @@ def inicializar_estado() -> None:
     for clave, valor in defaults.items():
         if clave not in st.session_state:
             st.session_state[clave] = valor
-
-    if not isinstance(st.session_state.get("mensajes"), list):
-        st.session_state["mensajes"] = []
-    if not isinstance(st.session_state.get("notas"), list):
-        st.session_state["notas"] = []
-    if not isinstance(st.session_state.get("misiones"), list):
-        st.session_state["misiones"] = []
+    for lista_key in ("mensajes", "notas", "misiones"):
+        if not isinstance(st.session_state.get(lista_key), list):
+            st.session_state[lista_key] = []
     if st.session_state.get("acabado") not in ACABADOS_ESTILO:
         st.session_state["acabado"] = "Rojo Oscuro"
     if st.session_state.get("modo_ultron") not in MODOS_ULTRON:
@@ -286,16 +253,12 @@ def inicializar_estado() -> None:
 
 
 def aplicar_colores_acabado(estilo: dict) -> None:
-    borde = estilo["borde"]
-    fondo = estilo["fondo_banner"]
-    acento = estilo["texto_acento"]
-    boton = estilo["boton"]
     css_linea = (
         "<style>"
-        ".stButton>button{border:1px solid " + borde + "!important;background-color:" + fondo + "!important;color:#f8fafc!important;}"
-        ".stButton>button:hover{background-color:" + boton + "!important;border-color:" + acento + "!important;}"
-        "[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{color:" + acento + "!important;}"
-        "[data-testid='stChatInput'] textarea{border-color:" + borde + "!important;}"
+        ".stButton>button{border:1px solid " + estilo["borde"] + "!important;background-color:" + estilo["fondo_banner"] + "!important;color:#f8fafc!important;}"
+        ".stButton>button:hover{background-color:" + estilo["boton"] + "!important;border-color:" + estilo["texto_acento"] + "!important;}"
+        "[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{color:" + estilo["texto_acento"] + "!important;}"
+        "[data-testid='stChatInput'] textarea{border-color:" + estilo["borde"] + "!important;}"
         "</style>"
     )
     st.markdown(css_linea, unsafe_allow_html=True)
@@ -307,17 +270,12 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
     enc_tag = "ENC: ON" if st.session_state.enciclopedia_activa else "ENC: OFF"
     idioma_tag = st.session_state.idioma_ultron.upper()
     motor_tag = st.session_state.ultimo_motor.upper()
-
-    borde = estilo["borde"]
-    fondo = estilo["fondo_banner"]
-    acento = estilo["texto_acento"]
-
     meta_fija = estado_enlace + " · MOTOR: " + motor_tag + " · " + idioma_tag + " · " + enc_tag + " · " + trad_tag + " · SOLO TEXTO"
     hdr_html = (
         "<!DOCTYPE html><html><body style='margin:0;padding:0;background:transparent;font-family:sans-serif;'>"
-        "<div style='border:1px solid " + borde + ";background-color:" + fondo + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
+        "<div style='border:1px solid " + estilo["borde"] + ";background-color:" + estilo["fondo_banner"] + ";border-radius:10px;padding:10px 14px;box-sizing:border-box;'>"
         "<div style='font-size:1.25rem;font-weight:800;text-align:center;color:#f8fafc;'>⚡ U.L.T.R.O.N IA</div>"
-        "<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:" + acento + ";margin-top:4px;'>"
+        "<div id='ultron-clock-line' style='font-size:0.76rem;font-weight:700;text-align:center;color:" + estilo["texto_acento"] + ";margin-top:4px;'>"
         "BUIN · " + ahora + " · " + meta_fija + "</div></div>"
         "<script>(function(){try{var el=document.getElementById('ultron-clock-line');if(!el)return;"
         "var fmt=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});"
@@ -331,8 +289,7 @@ def render_cabecera(estilo: dict, estado_enlace: str) -> None:
 
 def respuesta_coherente_contingencia(orden: str, modo: str, idioma: str) -> str:
     cfg = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])
-    limpio = normalizar_texto_orden(orden)
-    if limpio in SALUDOS_SIMPLES:
+    if normalizar_texto_orden(orden) in SALUDOS_SIMPLES:
         return cfg["saludo"]
     return cfg["sin_motor"].format(orden=orden, modo=modo)
 
@@ -342,9 +299,7 @@ def construir_prompt_cerebro(modo: str, idioma: str, contexto_extra: str = "") -
     nombre_idioma = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["nombre_prompt"]
     regla_contexto = " Usa los datos verificados entregados sin inventar cifras ni fechas." if contexto_extra else ""
     return PROMPT_ULTRON + " " + base_modo + regla_contexto + " Responde de forma directa y en " + nombre_idioma + "."
-
-
-def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+   def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
     api_key = obtener_secreto("GROQ_API_KEY")
     if not api_key:
         return None
@@ -354,4 +309,150 @@ def consultar_groq(system_prompt: str, historial: list[dict], orden: str, temper
         rol_api = "assistant" if item.get("rol") == "asistente" else "user"
         texto = (item.get("texto") or "").strip()
         if texto:
-            mensajes.append({"
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+                json={"model": modelo, "messages": mensajes, "temperature": temperatura},
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                contenido = resp.json()["choices"][0]["message"]["content"].strip()
+                if contenido:
+                    return contenido
+        except Exception:
+            continue
+    return None
+
+
+def consultar_gemini(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    modelos = [obtener_secreto("GEMINI_MODEL", "gemini-2.5-flash"), "gemini-2.0-flash"]
+    contents = []
+    for item in historial[-14:]:
+        rol_gemini = "model" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            contents.append({"role": rol_gemini, "parts": [{"text": texto}]})
+    contents.append({"role": "user", "parts": [{"text": orden}]})
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                "https://generativelanguage.googleapis.com/v1beta/models/" + modelo + ":generateContent?key=" + api_key,
+                headers={"Content-Type": "application/json"},
+                json={
+                    "system_instruction": {"parts": [{"text": system_prompt}]},
+                    "contents": contents,
+                    "generationConfig": {"temperature": temperatura},
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                candidatos = resp.json().get("candidates", [])
+                if candidatos:
+                    partes = candidatos[0].get("content", {}).get("parts", [])
+                    texto_salida = "".join(p.get("text", "") for p in partes).strip()
+                    if texto_salida:
+                        return texto_salida
+        except Exception:
+            continue
+    return None
+
+
+def consultar_openai(system_prompt: str, historial: list[dict], orden: str, temperatura: float) -> str | None:
+    api_key = obtener_secreto("OPENAI_API_KEY")
+    if not api_key:
+        return None
+    modelo = obtener_secreto("OPENAI_MODEL", "gpt-4o-mini")
+    mensajes = [{"role": "system", "content": system_prompt}]
+    for item in historial[-14:]:
+        rol_api = "assistant" if item.get("rol") == "asistente" else "user"
+        texto = (item.get("texto") or "").strip()
+        if texto:
+            mensajes.append({"role": rol_api, "content": texto})
+    mensajes.append({"role": "user", "content": orden})
+    try:
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+            json={"model": modelo, "messages": mensajes, "temperature": temperatura},
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            contenido = resp.json()["choices"][0]["message"]["content"].strip()
+            if contenido:
+                return contenido
+    except Exception:
+        return None
+    return None
+
+
+def consultar_sin_llave(system_prompt: str, orden: str) -> str | None:
+    prompt_completo = (system_prompt + "\n\nConsulta: " + orden).strip()
+    try:
+        resp = requests.post(
+            "https://text.pollinations.ai/",
+            headers={"Content-Type": "application/json"},
+            json={"messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": orden}], "model": "openai"},
+            timeout=16,
+        )
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+    try:
+        resp = requests.get("https://text.pollinations.ai/" + quote(prompt_completo[:900]) + "?model=openai", timeout=16)
+        if resp.status_code == 200:
+            texto = (resp.text or "").strip()
+            if texto and len(texto) < 4000 and not texto.lstrip().startswith("<"):
+                return texto
+    except Exception:
+        pass
+    return None
+
+
+def responder_ia(orden: str, modo: str, idioma: str, historial: list[dict]) -> tuple[str, str]:
+    idioma_cod = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["codigo"]
+    contexto_extra = recolectar_contexto_enciclopedico(orden, idioma_cod) if st.session_state.get("enciclopedia_activa", True) else ""
+    system_prompt = construir_prompt_cerebro(modo, idioma, contexto_extra)
+    orden_enriquecida = orden + "\n\n--- CONTEXTO ---\n" + contexto_extra if contexto_extra else orden
+    temperatura = 0.35 if contexto_extra else (0.4 if modo != "Contraste Dramático" else 0.25)
+
+    for fn, tag in (
+        (consultar_groq, "Groq"),
+        (consultar_gemini, "Gemini"),
+        (consultar_openai, "OpenAI"),
+        (lambda s, h, o, t: consultar_sin_llave(s, o), "Libre"),
+    ):
+        salida = fn(system_prompt, historial, orden_enriquecida, temperatura)
+        if salida:
+            return salida, (tag + "+Enc" if contexto_extra else tag)
+
+    if contexto_extra:
+        return "Datos recuperados:\n\n" + contexto_extra, "Enciclopedia"
+    return respuesta_coherente_contingencia(orden, modo, idioma), "Sin enlace"
+
+
+def traducir_texto(texto: str, idioma_destino: str, idioma_origen: str = "") -> str:
+    limpio = (texto or "").strip()
+    if not limpio or (idioma_origen and idioma_origen == idioma_destino):
+        return ""
+    nombre_destino = IDIOMAS_SOPORTADOS.get(idioma_destino, IDIOMAS_SOPORTADOS["Inglés"])["nombre_prompt"]
+    prompt_trad = "Traduce al " + nombre_destino + " con precisión y naturalidad. Devuelve solo la traducción:\n\n" + limpio
+    for fn in (consultar_groq, consultar_gemini, consultar_openai):
+        trad = fn(prompt_trad, [], limpio, 0.2)
+        if trad:
+            return trad
+    return consultar_sin_llave(prompt_trad, limpio) or ""
+ 
