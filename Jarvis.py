@@ -133,7 +133,7 @@ def leer_secreto_o_env(nombre: str, por_defecto: str = "") -> str:
     return os.environ.get(nombre, por_defecto).strip()
 
 
-API_KEY_OPENAI = leer_secreto_o_env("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, "")
+API_KEY_OPENAI = leer_secreto_o_env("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")
 client_openai = None
 motivo_openai = ""
 if not OPENAI_AVAILABLE:
