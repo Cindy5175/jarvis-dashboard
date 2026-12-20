@@ -164,50 +164,36 @@ def obtener_coordenadas_nodo() -> tuple[str, str, str]:
 
 
 def sintetizar_voz_ultron(texto: str) -> tuple[bytes | None, str]:
-    api_key = obtener_secreto("ELEVENLABS_API_KEY")
-    voice_id = obtener_secreto("ULTRON_VOICE_ID")
-    if not api_key or not voice_id:
-        return None, "Falta ELEVENLABS_API_KEY o ULTRON_VOICE_ID en Secrets."
     limpio = re.sub(r"\s+", " ", (texto or "")).strip()[:600]
     if not limpio:
         return None, "Texto vacío para síntesis."
 
-    modelos = [
-        obtener_secreto("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2"),
-        "eleven_turbo_v2_5",
-    ]
-    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
-    ultimo_error = "Sin respuesta de ElevenLabs."
+    try:
+        import asyncio
+        import edge_tts
+    except Exception:
+        return None, "Falta instalar edge-tts en requirements.txt."
 
-    for modelo in modelos:
-        if not modelo:
-            continue
-        try:
-            resp = requests.post(
-                url,
-                headers={
-                    "xi-api-key": api_key,
-                    "Content-Type": "application/json",
-                    "Accept": "audio/mpeg",
-                },
-                json={
-                    "text": limpio,
-                    "model_id": modelo,
-                    "voice_settings": {
-                        "stability": 0.62,
-                        "similarity_boost": 0.80,
-                        "style": 0.15,
-                        "use_speaker_boost": True,
-                    },
-                },
-                timeout=25,
-            )
-            if resp.status_code == 200 and resp.content:
-                return resp.content, "OK"
-            detalle = (resp.text or "").strip().replace("\n", " ")[:180]
-            ultimo_error = f"ElevenLabs HTTP {resp.status_code} ({modelo}): {detalle}"
-        except Exception as exc:
-            ultimo_error = f"Error de voz ({modelo}): {exc}"
+    voz = obtener_secreto("ULTRON_EDGE_VOICE", "es-CL-LorenzoNeural")
+    tono = obtener_secreto("ULTRON_EDGE_PITCH", "-12Hz")
+    velocidad = obtener_secreto("ULTRON_EDGE_RATE", "-8%")
+
+    async def _generar() -> bytes:
+        com = edge_tts.Communicate(limpio, voice=voz, pitch=tono, rate=velocidad)
+        chunks = []
+        async for item in com.stream():
+            if item.get("type") == "audio" and item.get("data"):
+                chunks.append(item["data"])
+        return b"".join(chunks)
+
+    try:
+        audio_bytes = asyncio.run(_generar())
+        if audio_bytes:
+            return audio_bytes, "OK"
+        return None, "Edge TTS no devolvió audio."
+    except Exception as exc:
+        return None, f"Error Edge TTS: {exc}"
+
 
     return None, ultimo_error
 
