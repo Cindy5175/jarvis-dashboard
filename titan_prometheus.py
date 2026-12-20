@@ -729,7 +729,7 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
                 idiomas_lista,
                 index=idiomas_lista.index(st.session_state.idioma_traduccion),
             )
-        col_reg, col_chat = st.columns([1, 2.2])
+              col_reg, col_chat = st.columns([1.05, 2.2])
 
         with col_reg:
             render_modulos_tacticos(estado_enlace, latencia_ms)
@@ -750,10 +750,11 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
                         st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
                         st.write(msg["traduccion"])
 
-            orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
+            orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...", key="chat_principal_ultron")
             if orden:
                 ejecutar_orden_usuario(orden)
                 st.rerun()
+
 
 def render_modulos_tacticos(estado_enlace: str, latencia_ms: int | None) -> None:
     lat, lon, nombre_nodo = obtener_coordenadas_nodo()
