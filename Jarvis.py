@@ -192,21 +192,33 @@ def buscar_web(consulta: str, max_res: int = 4) -> list[dict]:
 
 
 def consultar_llm_jarvis(prompt: str, historial: list[dict]) -> tuple[str, str]:
+    limpio = (prompt or "").strip()
+    saludos = {
+        "hola",
+        "buenas",
+        "buenos dias",
+        "buenos días",
+        "buenas tardes",
+        "buenas noches",
+        "hey",
+        "que tal",
+        "qué tal",
+    }
+    if limpio.lower().rstrip("!?. ") in saludos:
+        return saludo_dinamico(), "Local"
+
+    sistema = (
+        "Eres J.A.R.V.I.S, asistente personal en Nodo Buin, Chile. "
+        "Responde en español con elegancia, claridad y brevedad útil."
+    )
+
     groq_key = obtener_secreto("GROQ_API_KEY")
     if groq_key:
-        mensajes = [
-            {
-                "role": "system",
-                "content": (
-                    "Eres J.A.R.V.I.S, asistente personal en Nodo Buin, Chile. "
-                    "Responde con elegancia, claridad y brevedad útil."
-                ),
-            }
-        ]
+        mensajes = [{"role": "system", "content": sistema}]
         for m in historial[-10:]:
             rol = "assistant" if m.get("rol") == "asistente" else "user"
             mensajes.append({"role": rol, "content": m.get("texto", "")})
-        mensajes.append({"role": "user", "content": prompt})
+        mensajes.append({"role": "user", "content": limpio})
         try:
             resp = requests.post(
                 "https://api.groq.com/openai/v1/chat/completions",
@@ -225,6 +237,31 @@ def consultar_llm_jarvis(prompt: str, historial: list[dict]) -> tuple[str, str]:
         except Exception:
             pass
 
+    openai_key = obtener_secreto("OPENAI_API_KEY")
+    if openai_key:
+        mensajes = [{"role": "system", "content": sistema}]
+        for m in historial[-10:]:
+            rol = "assistant" if m.get("rol") == "asistente" else "user"
+            mensajes.append({"role": rol, "content": m.get("texto", "")})
+        mensajes.append({"role": "user", "content": limpio})
+        try:
+            resp = requests.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {openai_key}", "Content-Type": "application/json"},
+                json={
+                    "model": obtener_secreto("OPENAI_MODEL", "gpt-4o-mini"),
+                    "messages": mensajes,
+                    "temperature": 0.4,
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                txt = resp.json()["choices"][0]["message"]["content"].strip()
+                if txt:
+                    return txt, "OpenAI"
+        except Exception:
+            pass
+
     gemini_key = obtener_secreto("GEMINI_API_KEY")
     if gemini_key:
         try:
@@ -232,7 +269,7 @@ def consultar_llm_jarvis(prompt: str, historial: list[dict]) -> tuple[str, str]:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={gemini_key}"
             resp = requests.post(
                 url,
-                json={"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
+                json={"contents": [{"role": "user", "parts": [{"text": f"{sistema}\n\n{limpio}"}]}]},
                 timeout=20,
             )
             if resp.status_code == 200:
@@ -245,11 +282,14 @@ def consultar_llm_jarvis(prompt: str, historial: list[dict]) -> tuple[str, str]:
         except Exception:
             pass
 
-    resultados = buscar_web(prompt, max_res=2)
+    resultados = buscar_web(limpio, max_res=2)
     if resultados:
         top = resultados[0]
         return f"{top['titulo']}: {top['resumen']}", "Web"
-    return "Recibido en Nodo Buin. Configura GROQ_API_KEY o GEMINI_API_KEY para respuestas conversacionales completas.", "Local"
+    return (
+        "Sin motor LLM activo. Agrega GROQ_API_KEY, OPENAI_API_KEY o GEMINI_API_KEY en Secrets y haz Reboot app.",
+        "Local",
+    )
 
 
 def inicializar_estado() -> None:
@@ -290,26 +330,6 @@ def aplicar_estilo_stark() -> None:
             color: #93c5fd;
             font-weight: 600;
         }
-        .stark-banner {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            border: 1px solid #38bdf8;
-            background: linear-gradient(90deg, rgba(14, 116, 144, 0.25), rgba(15, 23, 42, 0.85));
-            border-radius: 14px;
-            padding: 14px 18px;
-            margin-bottom: 12px;
-        }
-        .stark-title {
-            font-size: 1.35rem;
-            font-weight: 800;
-            color: #f8fafc;
-            letter-spacing: 0.04em;
-        }
-        .stark-sub {
-            font-size: 0.85rem;
-            color: #7dd3fc;
-        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -317,28 +337,48 @@ def aplicar_estilo_stark() -> None:
 
 
 def render_banner_stark() -> None:
-    ahora = obtener_hora_buin().strftime("%d-%m-%Y · %H:%M:%S")
-    svg_stark = """
-    <div class="stark-banner">
-      <svg width="64" height="64" viewBox="0 0 100 100" aria-label="Arc Reactor">
+    fecha_hoy = obtener_hora_buin().strftime("%d-%m-%Y")
+    html_banner = f"""
+    <div style="
+        display:flex;align-items:center;gap:16px;
+        border:1px solid #38bdf8;
+        background:linear-gradient(90deg,rgba(14,116,144,0.25),rgba(15,23,42,0.85));
+        border-radius:14px;padding:12px 18px;font-family:sans-serif;color:#f8fafc;
+    ">
+      <svg width="60" height="60" viewBox="0 0 100 100" aria-label="Arc Reactor">
         <circle cx="50" cy="50" r="44" fill="#071324" stroke="#38bdf8" stroke-width="3"/>
         <polygon points="50,18 78,68 22,68" fill="none" stroke="#7dd3fc" stroke-width="3"/>
         <circle cx="50" cy="52" r="14" fill="#38bdf8" fill-opacity="0.35" stroke="#e0f2fe" stroke-width="2.5"/>
       </svg>
-      <div style="flex:1;">
-        <div class="stark-title">J.A.R.V.I.S · NODO BUIN</div>
-        <div class="stark-sub">Hora local: __HORA__ · 15 módulos tácticos · Voz Edge TTS</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:1.25rem;font-weight:800;letter-spacing:0.04em;">J.A.R.V.I.S · NODO BUIN</div>
+        <div style="font-size:0.85rem;color:#7dd3fc;">
+          Fecha: {fecha_hoy} · Hora: <span id="reloj-buin">--:--:--</span> · 15 módulos tácticos · Voz Edge TTS
+        </div>
       </div>
-      <svg width="78" height="64" viewBox="0 0 120 100" aria-label="Globo Orbital">
-        <circle cx="56" cy="50" r="30" fill="#082f49" stroke="#38bdf8" stroke-width="2"/>
-        <ellipse cx="56" cy="50" rx="30" ry="11" fill="none" stroke="#7dd3fc" stroke-width="1.2"/>
-        <ellipse cx="56" cy="50" rx="11" ry="30" fill="none" stroke="#7dd3fc" stroke-width="1.2"/>
-        <ellipse cx="56" cy="50" rx="52" ry="16" transform="rotate(-18 56 50)" fill="none" stroke="#bae6fd" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <circle cx="103" cy="34" r="5" fill="#f8fafc"/>
+      <svg width="76" height="60" viewBox="0 0 120 100" aria-label="Globo Orbital">
+        <circle cx="56" cy="50" r="28" fill="#082f49" stroke="#38bdf8" stroke-width="2"/>
+        <ellipse cx="56" cy="50" rx="28" ry="10" fill="none" stroke="#7dd3fc" stroke-width="1.2"/>
+        <ellipse cx="56" cy="50" rx="10" ry="28" fill="none" stroke="#7dd3fc" stroke-width="1.2"/>
+        <ellipse cx="56" cy="50" rx="50" ry="15" transform="rotate(-18 56 50)" fill="none" stroke="#bae6fd" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <circle cx="101" cy="34" r="5" fill="#f8fafc"/>
       </svg>
     </div>
-    """.replace("__HORA__", ahora)
-    st.markdown(svg_stark, unsafe_allow_html=True)
+    <script>
+      function tickBuin() {{
+        const el = document.getElementById("reloj-buin");
+        if (!el) return;
+        const now = new Date();
+        el.textContent = now.toLocaleTimeString("es-CL", {{
+          timeZone: "America/Santiago",
+          hour12: false
+        }});
+      }}
+      tickBuin();
+      setInterval(tickBuin, 1000);
+    </script>
+    """
+    components.html(html_banner, height=96)
 
 
 def render_modulos_jarvis() -> None:
@@ -347,7 +387,10 @@ def render_modulos_jarvis() -> None:
         clima = obtener_clima_buin()
         if clima:
             st.metric("Temperatura", f"{clima.get('temperature_2m', 'N/D')} °C")
-            st.caption(f"Humedad: {clima.get('relative_humidity_2m', 'N/D')}% · Viento: {clima.get('wind_speed_10m', 'N/D')} km/h")
+            st.caption(
+                f"Humedad: {clima.get('relative_humidity_2m', 'N/D')}% · "
+                f"Viento: {clima.get('wind_speed_10m', 'N/D')} km/h"
+            )
         else:
             st.caption("Sin lectura meteorológica disponible.")
 
@@ -411,7 +454,11 @@ def render_modulos_jarvis() -> None:
     # 6. Enlace Orbital Starlink
     with st.expander("6. 🛰️ Enlace Starlink Buin", expanded=False):
         st.caption("Coordenadas: -33.7330, -70.7400 · Región Metropolitana")
-        st.link_button("Mapa satelital OSM", "https://www.openstreetmap.org/?mlat=-33.733&mlon=-70.74#map=10/-33.733/-70.74", use_container_width=True)
+        st.link_button(
+            "Mapa satelital OSM",
+            "https://www.openstreetmap.org/?mlat=-33.733&mlon=-70.74#map=10/-33.733/-70.74",
+            use_container_width=True,
+        )
 
     # 7. Cartera
     with st.expander("7. 📈 Cartera Acciones", expanded=False):
@@ -474,6 +521,7 @@ def render_modulos_jarvis() -> None:
     # 14. Estado de Claves
     with st.expander("14. 🔑 Estado APIs", expanded=False):
         st.write("GROQ_API_KEY:", "OK" if obtener_secreto("GROQ_API_KEY") else "No configurada")
+        st.write("OPENAI_API_KEY:", "OK" if obtener_secreto("OPENAI_API_KEY") else "No configurada")
         st.write("GEMINI_API_KEY:", "OK" if obtener_secreto("GEMINI_API_KEY") else "No configurada")
         st.write("Edge TTS:", "Activo (es-CL-LorenzoNeural)")
 
