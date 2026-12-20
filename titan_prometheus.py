@@ -162,7 +162,6 @@ def obtener_coordenadas_nodo() -> tuple[str, str, str]:
     nombre = obtener_secreto("NODO_NOMBRE", "Nodo Buin · RM, Chile")
     return lat, lon, nombre
 
-
 def sintetizar_voz_ultron(texto: str) -> tuple[bytes | None, str]:
     api_key = obtener_secreto("ELEVENLABS_API_KEY")
     voice_id = obtener_secreto("ULTRON_VOICE_ID")
@@ -171,33 +170,46 @@ def sintetizar_voz_ultron(texto: str) -> tuple[bytes | None, str]:
     limpio = re.sub(r"\s+", " ", (texto or "")).strip()[:600]
     if not limpio:
         return None, "Texto vacío para síntesis."
-    modelo = obtener_secreto("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2")
+
+    modelos = [
+        obtener_secreto("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2"),
+        "eleven_turbo_v2_5",
+    ]
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
-    try:
-        resp = requests.post(
-            url,
-            headers={
-                "xi-api-key": api_key,
-                "Content-Type": "application/json",
-                "Accept": "audio/mpeg",
-            },
-            json={
-                "text": limpio,
-                "model_id": modelo,
-                "voice_settings": {
-                    "stability": 0.62,
-                    "similarity_boost": 0.80,
-                    "style": 0.15,
-                    "use_speaker_boost": True,
+    ultimo_error = "Sin respuesta de ElevenLabs."
+
+    for modelo in modelos:
+        if not modelo:
+            continue
+        try:
+            resp = requests.post(
+                url,
+                headers={
+                    "xi-api-key": api_key,
+                    "Content-Type": "application/json",
+                    "Accept": "audio/mpeg",
                 },
-            },
-            timeout=25,
-        )
-        if resp.status_code == 200 and resp.content:
-            return resp.content, "OK"
-        return None, f"ElevenLabs HTTP {resp.status_code}"
-    except Exception as exc:
-        return None, f"Error de voz: {exc}"
+                json={
+                    "text": limpio,
+                    "model_id": modelo,
+                    "voice_settings": {
+                        "stability": 0.62,
+                        "similarity_boost": 0.80,
+                        "style": 0.15,
+                        "use_speaker_boost": True,
+                    },
+                },
+                timeout=25,
+            )
+            if resp.status_code == 200 and resp.content:
+                return resp.content, "OK"
+            detalle = (resp.text or "").strip().replace("\n", " ")[:180]
+            ultimo_error = f"ElevenLabs HTTP {resp.status_code} ({modelo}): {detalle}"
+        except Exception as exc:
+            ultimo_error = f"Error de voz ({modelo}): {exc}"
+
+    return None, ultimo_error
+
 
 
 @st.cache_data(ttl=30, show_spinner=False)
