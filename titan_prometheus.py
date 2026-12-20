@@ -730,17 +730,31 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
                 index=idiomas_lista.index(st.session_state.idioma_traduccion),
             )
 
-        col1, col2 = st.columns(2)
-        with col1:
-            if st.button("Quién eres", use_container_width=True):
-                ejecutar_orden_usuario("¿Quién eres?", solicitar_presentacion=True)
-                st.rerun()
-        with col2:
-            if st.button("Limpiar chat", use_container_width=True):
-                st.session_state.mensajes = []
-                st.session_state.ultimo_audio_bytes = None
-                st.rerun()
+            col_reg, col_chat = st.columns([1, 2.2])
 
+        with col_reg:
+            render_modulos_tacticos(estado_enlace, latencia_ms)
+            st.divider()
+            render_registro_operativo()
+
+        with col_chat:
+            for msg in st.session_state.mensajes:
+                rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
+                texto_msg = (msg.get("texto") or "").strip()
+                if not texto_msg:
+                    continue
+                with st.chat_message(rol_ui):
+                    if rol_ui == "assistant":
+                        st.caption("U.L.T.R.O.N · " + str(msg.get("motor", "IA")))
+                    st.write(texto_msg)
+                    if msg.get("traduccion"):
+                        st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
+                        st.write(msg["traduccion"])
+
+            orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
+            if orden:
+                ejecutar_orden_usuario(orden)
+                st.rerun()
 
 def render_modulos_tacticos(estado_enlace: str, latencia_ms: int | None) -> None:
     lat, lon, nombre_nodo = obtener_coordenadas_nodo()
