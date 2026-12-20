@@ -374,9 +374,13 @@ def aplicar_colores_acabado(estilo: dict) -> None:
     boton = estilo["boton"]
     css_linea = (
         "<style>"
-        ".stButton>button{border:1px solid " + borde + "!important;background-color:" + fondo + "!important;color:#f8fafc!important;}"
-        ".stButton>button:hover{background-color:" + boton + "!important;border-color:" + acento + "!important;}"
+        "[data-testid='stSidebar']{border-right:1px solid " + borde + "!important;background-color:#0b0709!important;}"
         "[data-testid='stSidebar'] h4,[data-testid='stSidebar'] label{color:" + acento + "!important;}"
+        "[data-testid='stExpander']{border:1px solid " + borde + "!important;border-radius:10px!important;background-color:" + fondo + "!important;}"
+        "[data-testid='stExpander'] summary{color:#f8fafc!important;font-weight:700!important;}"
+        "[data-testid='stExpander'] summary:hover{color:" + acento + "!important;}"
+        ".stButton>button,.stLinkButton>a{border:1px solid " + borde + "!important;background-color:" + fondo + "!important;color:#f8fafc!important;}"
+        ".stButton>button:hover,.stLinkButton>a:hover{background-color:" + boton + "!important;border-color:" + acento + "!important;}"
         "[data-testid='stChatInput'] textarea{border-color:" + borde + "!important;}"
         "</style>"
     )
@@ -731,7 +735,7 @@ def render_modulos_tacticos(estado_enlace: str, latencia_ms: int | None) -> None
 
     with st.expander("👁️ Ojo de Dios · osirisai.live", expanded=False):
         st.link_button("Abrir osirisai.live en pestaña nueva", "https://osirisai.live", use_container_width=True)
-        components.iframe("https://osirisai.live", height=420, scrolling=True)
+        st.caption("osirisai.live bloquea la vista embebida en iframe; usa el botón superior para abrirlo.")
 
     with st.expander("🛰️ Enlace Satelital & Telemetría", expanded=False):
         lat_txt = f"{latencia_ms} ms" if latencia_ms is not None else "N/D"
