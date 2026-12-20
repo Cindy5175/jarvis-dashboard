@@ -339,7 +339,7 @@ def inicializar_estado() -> None:
         "traductor_activo": False,
         "idioma_traduccion": "Inglés",
         "enciclopedia_activa": True,
-        "voz_ultron_activa": True,
+        "voz_ultron_activa": False,
         "ultimo_audio_bytes": None,
         "ultimo_audio_estado": "",
         "ultimo_motor": "IA",
@@ -607,4 +607,172 @@ def ejecutar_orden_usuario(orden: str, solicitar_presentacion: bool = False) -> 
     texto_orden = (orden or "").strip()
     if not texto_orden:
         return
-    
+    modo = st.session_state.modo_ultron
+    idioma = st.session_state.idioma_ultron
+    st.session_state.mensajes.append({
+        "rol": "usuario",
+        "emisor": "Jefa",
+        "motor": "",
+        "texto": texto_orden,
+        "traduccion": "",
+        "consulta_origen": "",
+    })
+    limpia = normalizar_texto_orden(texto_orden)
+    if solicitar_presentacion or limpia in FRASES_PRESENTACION:
+        respuesta = PROTOCOLO_ULTRON
+        motor = "Sistema"
+    elif limpia in SALUDOS_SIMPLES:
+        respuesta = IDIOMAS_SOPORTADOS.get(idioma, IDIOMAS_SOPORTADOS["Español"])["saludo"]
+        motor = "Sistema"
+    else:
+        respuesta, motor = responder_ia(texto_orden, modo, idioma, st.session_state.mensajes[:-1])
+    st.session_state.ultimo_motor = motor
+    traduccion = (
+        traducir_texto(respuesta, st.session_state.idioma_traduccion, idioma)
+        if st.session_state.traductor_activo
+        else ""
+    )
+    registrar_mensaje_asistente(motor, respuesta, traduccion, texto_orden)
+
+    if st.session_state.get("voz_ultron_activa", False):
+        audio_bytes, estado_voz = sintetizar_voz_ultron(respuesta)
+        st.session_state.ultimo_audio_bytes = audio_bytes
+        st.session_state.ultimo_audio_estado = estado_voz
+
+
+def render_bloqueo_acceso() -> None:
+    clave_esperada = obtener_secreto("ACCESO_CLAVE") or obtener_secreto("ULTRON_PASS") or CLAVE_ACCESO_DEFECTO
+    st.markdown("### 🔐 Control de Acceso · Nodo Buin")
+    with st.form("form_acceso_ultron", clear_on_submit=True):
+        clave_ingresada = st.text_input("Clave de acceso", type="password")
+        if st.form_submit_button("Activar enlace"):
+            if clave_ingresada == clave_esperada:
+                st.session_state.acceso_ok = True
+                st.rerun()
+            else:
+                st.error("Clave incorrecta.")
+
+
+def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
+    with st.sidebar:
+        st.markdown("#### ⚙️ Control del Núcleo")
+        _, _, nombre_nodo = obtener_coordenadas_nodo()
+        lat_txt = " (" + str(latencia_ms) + " ms)" if latencia_ms is not None else ""
+        st.caption(nombre_nodo + " · " + estado_enlace + lat_txt)
+
+        st.session_state.modo_ultron = st.selectbox(
+            "Modo de análisis",
+            MODOS_ULTRON,
+            index=MODOS_ULTRON.index(st.session_state.modo_ultron),
+        )
+        idiomas_lista = list(IDIOMAS_SOPORTADOS.keys())
+        st.session_state.idioma_ultron = st.selectbox(
+            "Idioma",
+            idiomas_lista,
+            index=idiomas_lista.index(st.session_state.idioma_ultron),
+        )
+        acabados_lista = list(ACABADOS_ESTILO.keys())
+        st.session_state.acabado = st.selectbox(
+            "Acabado visual",
+            acabados_lista,
+            index=acabados_lista.index(st.session_state.acabado),
+        )
+
+        st.markdown("#### 🔊 Voz U.L.T.R.O.N (ElevenLabs)")
+        st.session_state.voz_ultron_activa = st.toggle(
+            "Síntesis automática de voz",
+            value=st.session_state.voz_ultron_activa,
+        )
+        tiene_voz = bool(obtener_secreto("ELEVENLABS_API_KEY") and obtener_secreto("ULTRON_VOICE_ID"))
+        st.caption("Estado ID: Configurado" if tiene_voz else "Estado ID: Falta ULTRON_VOICE_ID")
+        if st.button("🎙️ Probar voz grave", use_container_width=True):
+            audio_bytes, estado_voz = sintetizar_voz_ultron(
+                "Enlace confirmado, jefa. U.L.T.R.O.N en línea desde el Nodo Buin."
+            )
+            st.session_state.ultimo_audio_bytes = audio_bytes
+            st.session_state.ultimo_audio_estado = estado_voz
+            st.rerun()
+
+        if st.session_state.ultimo_audio_bytes:
+            st.audio(st.session_state.ultimo_audio_bytes, format="audio/mpeg")
+        elif st.session_state.ultimo_audio_estado and st.session_state.ultimo_audio_estado != "OK":
+            st.caption(st.session_state.ultimo_audio_estado)
+
+        st.markdown("#### 📚 Enciclopedia & Idioma")
+        st.session_state.enciclopedia_activa = st.toggle(
+            "Enciclopedia con circuitos (Wiki + Web)",
+            value=st.session_state.enciclopedia_activa,
+        )
+        st.session_state.traductor_activo = st.toggle(
+            "Traducción automática",
+            value=st.session_state.traductor_activo,
+        )
+        if st.session_state.traductor_activo:
+            st.session_state.idioma_traduccion = st.selectbox(
+                "Idioma destino",
+                idiomas_lista,
+                index=idiomas_lista.index(st.session_state.idioma_traduccion),
+            )
+
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("Quién eres", use_container_width=True):
+                ejecutar_orden_usuario("¿Quién eres?", solicitar_presentacion=True)
+                st.rerun()
+        with col2:
+            if st.button("Limpiar chat", use_container_width=True):
+                st.session_state.mensajes = []
+                st.session_state.ultimo_audio_bytes = None
+                st.rerun()
+
+
+def render_modulos_tacticos(estado_enlace: str, latencia_ms: int | None) -> None:
+    lat, lon, nombre_nodo = obtener_coordenadas_nodo()
+
+    with st.expander("👁️ Ojo de Dios · osirisai.live", expanded=False):
+        st.link_button("Abrir osirisai.live en pestaña nueva", "https://osirisai.live", use_container_width=True)
+        components.iframe("https://osirisai.live", height=420, scrolling=True)
+
+    with st.expander("🛰️ Enlace Satelital & Telemetría", expanded=False):
+        lat_txt = f"{latencia_ms} ms" if latencia_ms is not None else "N/D"
+        st.metric("Estado del enlace", estado_enlace, delta=lat_txt)
+        st.caption(f"{nombre_nodo} · LAT {lat} · LON {lon}")
+        st.link_button("Rastreo orbital (N2YO)", "https://www.n2yo.com", use_container_width=True)
+
+    with st.expander("🗺️ Mapas Globales (OSM)", expanded=False):
+        osm_url = f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=8/{lat}/{lon}"
+        st.link_button("Abrir mapa completo", osm_url, use_container_width=True)
+        embed_url = (
+            f"https://www.openstreetmap.org/export/embed.html"
+            f"?bbox={float(lon)-1.5}%2C{float(lat)-1.2}%2C{float(lon)+1.5}%2C{float(lat)+1.2}&layer=mapnik"
+        )
+        components.iframe(embed_url, height=280, scrolling=False)
+
+    with st.expander("🌐 Monitoreo de Eventos Mundiales", expanded=False):
+        eventos = consultar_eventos_sismicos(5)
+        if eventos:
+            for ev in eventos:
+                mag = ev.get("mag")
+                mag_txt = f"M{float(mag):.1f}" if mag is not None else "M?"
+                st.markdown(f"- **{mag_txt}** · [{ev['lugar']}]({ev['url']})")
+        else:
+            st.caption("Sin lecturas sísmicas disponibles en este momento.")
+
+
+def render_registro_operativo() -> None:
+    tab_notas, tab_misiones = st.tabs(["📝 Registro y notas", "🎯 Misiones"])
+    with tab_notas:
+        with st.form("form_nota", clear_on_submit=True):
+            nueva_nota = st.text_input("Guardar nota rápida")
+            if st.form_submit_button("Guardar nota") and nueva_nota.strip():
+                st.session_state.notas.append(nueva_nota.strip())
+        for idx, nota in enumerate(st.session_state.notas):
+            c1, c2 = st.columns([6, 1])
+            c1.write("• " + nota)
+            if c2.button("✕", key="del_nota_" + str(idx)):
+                st.session_state.notas.pop(idx)
+                st.rerun()
+
+    with tab_misiones:
+        with st.form("form_mision", clear_on_submit=True):
+            nueva_mision = st.text_input("Nueva misión o rotación
