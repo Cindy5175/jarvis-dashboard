@@ -729,8 +729,7 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
                 idiomas_lista,
                 index=idiomas_lista.index(st.session_state.idioma_traduccion),
             )
-
-            col_reg, col_chat = st.columns([1, 2.2])
+        col_reg, col_chat = st.columns([1, 2.2])
 
         with col_reg:
             render_modulos_tacticos(estado_enlace, latencia_ms)
