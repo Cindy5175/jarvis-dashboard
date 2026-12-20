@@ -669,6 +669,39 @@ def render_bloqueo_acceso() -> None:
                 st.error("Clave incorrecta.")
 
 
+def render_modulos_tacticos(estado_enlace: str, latencia_ms: int | None) -> None:
+    lat, lon, nombre_nodo = obtener_coordenadas_nodo()
+
+    with st.expander("👁️ Ojo de Dios · osirisai.live", expanded=False):
+        st.link_button("Abrir osirisai.live en pestaña nueva", "https://osirisai.live", use_container_width=True)
+        st.caption("osirisai.live bloquea la vista embebida en iframe; usa el botón superior para abrirlo.")
+
+    with st.expander("🛰️ Enlace Satelital & Telemetría", expanded=False):
+        lat_txt = f"{latencia_ms} ms" if latencia_ms is not None else "N/D"
+        st.metric("Estado del enlace", estado_enlace, delta=lat_txt)
+        st.caption(f"{nombre_nodo} · LAT {lat} · LON {lon}")
+        st.link_button("Rastreo orbital (N2YO)", "https://www.n2yo.com", use_container_width=True)
+
+    with st.expander("🗺️ Mapas Globales (OSM)", expanded=False):
+        osm_url = f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=8/{lat}/{lon}"
+        st.link_button("Abrir mapa completo", osm_url, use_container_width=True)
+        embed_url = (
+            f"https://www.openstreetmap.org/export/embed.html"
+            f"?bbox={float(lon)-1.5}%2C{float(lat)-1.2}%2C{float(lon)+1.5}%2C{float(lat)+1.2}&layer=mapnik"
+        )
+        components.iframe(embed_url, height=280, scrolling=False)
+
+    with st.expander("🌐 Monitoreo de Eventos Mundiales", expanded=False):
+        eventos = consultar_eventos_sismicos(5)
+        if eventos:
+            for ev in eventos:
+                mag = ev.get("mag")
+                mag_txt = f"M{float(mag):.1f}" if mag is not None else "M?"
+                st.markdown(f"- **{mag_txt}** · [{ev['lugar']}]({ev['url']})")
+        else:
+            st.caption("Sin lecturas sísmicas disponibles en este momento.")
+
+
 def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
     with st.sidebar:
         st.markdown("#### ⚙️ Control del Núcleo")
@@ -694,6 +727,11 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
             index=acabados_lista.index(st.session_state.acabado),
         )
 
+        st.divider()
+        st.markdown("#### 🛰️ Módulos Tácticos")
+        render_modulos_tacticos(estado_enlace, latencia_ms)
+
+        st.divider()
         st.markdown("#### 🔊 Voz U.L.T.R.O.N (ElevenLabs)")
         st.session_state.voz_ultron_activa = st.toggle(
             "Síntesis automática de voz",
@@ -742,39 +780,6 @@ def render_sidebar(estado_enlace: str, latencia_ms: int | None) -> None:
                 st.rerun()
 
 
-def render_modulos_tacticos(estado_enlace: str, latencia_ms: int | None) -> None:
-    lat, lon, nombre_nodo = obtener_coordenadas_nodo()
-
-    with st.expander("👁️ Ojo de Dios · osirisai.live", expanded=False):
-        st.link_button("Abrir osirisai.live en pestaña nueva", "https://osirisai.live", use_container_width=True)
-        st.caption("osirisai.live bloquea la vista embebida en iframe; usa el botón superior para abrirlo.")
-
-    with st.expander("🛰️ Enlace Satelital & Telemetría", expanded=False):
-        lat_txt = f"{latencia_ms} ms" if latencia_ms is not None else "N/D"
-        st.metric("Estado del enlace", estado_enlace, delta=lat_txt)
-        st.caption(f"{nombre_nodo} · LAT {lat} · LON {lon}")
-        st.link_button("Rastreo orbital (N2YO)", "https://www.n2yo.com", use_container_width=True)
-
-    with st.expander("🗺️ Mapas Globales (OSM)", expanded=False):
-        osm_url = f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=8/{lat}/{lon}"
-        st.link_button("Abrir mapa completo", osm_url, use_container_width=True)
-        embed_url = (
-            f"https://www.openstreetmap.org/export/embed.html"
-            f"?bbox={float(lon)-1.5}%2C{float(lat)-1.2}%2C{float(lon)+1.5}%2C{float(lat)+1.2}&layer=mapnik"
-        )
-        components.iframe(embed_url, height=280, scrolling=False)
-
-    with st.expander("🌐 Monitoreo de Eventos Mundiales", expanded=False):
-        eventos = consultar_eventos_sismicos(5)
-        if eventos:
-            for ev in eventos:
-                mag = ev.get("mag")
-                mag_txt = f"M{float(mag):.1f}" if mag is not None else "M?"
-                st.markdown(f"- **{mag_txt}** · [{ev['lugar']}]({ev['url']})")
-        else:
-            st.caption("Sin lecturas sísmicas disponibles en este momento.")
-
-
 def render_registro_operativo() -> None:
     tab_notas, tab_misiones = st.tabs(["📝 Registro y notas", "🎯 Misiones"])
     with tab_notas:
@@ -819,12 +824,7 @@ def main() -> None:
         render_sidebar(estado_enlace, latencia_ms)
         render_cabecera(estilo, estado_enlace)
 
-        col_reg, col_chat = st.columns([1.05, 2.2])
-
-        with col_reg:
-            render_modulos_tacticos(estado_enlace, latencia_ms)
-            st.divider()
-            render_registro_operativo()
+        col_chat, col_reg = st.columns([2.2, 1])
 
         with col_chat:
             for msg in st.session_state.mensajes:
@@ -844,6 +844,9 @@ def main() -> None:
             if orden:
                 ejecutar_orden_usuario(orden)
                 st.rerun()
+
+        with col_reg:
+            render_registro_operativo()
     except Exception as exc:
         st.error("Error en la ejecución del núcleo: " + str(exc))
 
