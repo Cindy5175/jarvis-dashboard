@@ -775,4 +775,62 @@ def render_registro_operativo() -> None:
 
     with tab_misiones:
         with st.form("form_mision", clear_on_submit=True):
-            nueva_mision = st.text_input("Nueva misión o rotación
+            nueva_mision = st.text_input("Nueva misión o rotación")
+            if st.form_submit_button("Agregar misión") and nueva_mision.strip():
+                st.session_state.misiones.append({"texto": nueva_mision.strip(), "hecha": False})
+        for idx, m in enumerate(st.session_state.misiones):
+            c1, c2 = st.columns([6, 1])
+            marcada = c1.checkbox(m["texto"], value=m["hecha"], key="mision_chk_" + str(idx))
+            st.session_state.misiones[idx]["hecha"] = marcada
+            if c2.button("✕", key="del_mision_" + str(idx)):
+                st.session_state.misiones.pop(idx)
+                st.rerun()
+
+
+def main() -> None:
+    try:
+        inicializar_estado()
+        estilo = ACABADOS_ESTILO.get(st.session_state.acabado, ACABADOS_ESTILO["Rojo Oscuro"])
+        aplicar_colores_acabado(estilo)
+
+        if not st.session_state.acceso_ok:
+            render_bloqueo_acceso()
+            return
+
+        online, latencia_ms = verificar_estado_red()
+        estado_enlace = "ENLACE ONLINE" if online else "MODO CONTINGENCIA"
+
+        render_sidebar(estado_enlace, latencia_ms)
+        render_cabecera(estilo, estado_enlace)
+
+        col_chat, col_reg = st.columns([2.2, 1])
+
+        with col_chat:
+            for msg in st.session_state.mensajes:
+                rol_ui = "assistant" if msg.get("rol") == "asistente" else "user"
+                texto_msg = (msg.get("texto") or "").strip()
+                if not texto_msg:
+                    continue
+                with st.chat_message(rol_ui):
+                    if rol_ui == "assistant":
+                        st.caption("U.L.T.R.O.N · " + str(msg.get("motor", "IA")))
+                    st.write(texto_msg)
+                    if msg.get("traduccion"):
+                        st.caption("Traducción (" + str(st.session_state.idioma_traduccion) + "):")
+                        st.write(msg["traduccion"])
+
+            orden = st.chat_input("Escribe una orden para U.L.T.R.O.N...")
+            if orden:
+                ejecutar_orden_usuario(orden)
+                st.rerun()
+
+        with col_reg:
+            render_modulos_tacticos(estado_enlace, latencia_ms)
+            st.divider()
+            render_registro_operativo()
+    except Exception as exc:
+        st.error("Error en la ejecución del núcleo: " + str(exc))
+
+
+if __name__ == "__main__":
+    main()
