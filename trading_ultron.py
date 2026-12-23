@@ -1,93 +1,70 @@
-from datetime import datetime, timedelta
 import os
-from zoneinfo import ZoneInfo
-import pandas as pd
+import time
+import hmac
+import hashlib
+import base64
 import requests
 import streamlit as st
 
-st.set_page_config(
-    page_title="T.R.A.D.I.N.G. AUTOMÁTICO — Nodo Buin",
-    page_icon="⚡",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
-
-TZ_BUIN = ZoneInfo("America/Santiago")
-CLAVE_DEFECTO = "lajefa"
-COOLDOWN_MINUTOS = 12
-MAX_PERDIDAS_SEGUIDAS = 2
-
-ESTRATEGIAS = [
-    "Arbitraje / Trend Following",
-    "Grid CLP / BTC",
-    "Momentum Solana / USDC",
-    "Scalping Conservador",
-]
-
-
-def obtener_secreto(nombre: str, defecto: str = "") -> str:
+def obtener_saldos_buda():
+    """
+    Consulta saldos reales de solo lectura en Buda.com (CLP y SOL).
+    Lee credenciales desde st.secrets (Streamlit Cloud) o variables/.env (local).
+    """
+    # 1. Cargar .env local si existe (sin fallar si no está python-dotenv)
     try:
-        if nombre in st.secrets and st.secrets[nombre] is not None:
-            return str(st.secrets[nombre]).strip().strip('"').strip("'")
-    except Exception:
-        pass
-    return str(os.getenv(nombre, defecto) or "").strip().strip('"').strip("'")
-
-
-def hora_buin() -> datetime:
-    try:
-        return datetime.now(TZ_BUIN)
-    except Exception:
-        return datetime.now()
-
-
-@st.cache_data(ttl=25, show_spinner=False)
-def obtener_precios_mercado() -> dict:
-    btc_clp = 0.0
-    sol_usd = 0.0
-    latencia_ms = 0
-
-    try:
-        t0 = datetime.now()
-        r = requests.get("https://www.buda.com/api/v2/markets/btc-clp/ticker", timeout=3.5)
-        latencia_ms = int((datetime.now() - t0).total_seconds() * 1000)
-        if r.status_code == 200:
-            last_price = ((r.json().get("ticker") or {}).get("last_price") or [None])[0]
-            if last_price is not None:
-                btc_clp = float(last_price)
+        from dotenv import load_dotenv
+        load_dotenv()
     except Exception:
         pass
 
+    api_key = os.getenv("BUDA_API_KEY") or st.secrets.get("BUDA_API_KEY", "")
+    api_secret = os.getenv("BUDA_API_SECRET") or st.secrets.get("BUDA_API_SECRET", "")
+
+    if not api_key or not api_secret:
+        return {"ok": False, "mode": "DEMO", "error": "Faltan BUDA_API_KEY o BUDA_API_SECRET"}
+
     try:
-        r2 = requests.get("https://api.binance.com/api/v3/ticker/price?symbol=SOLUSDT", timeout=3.5)
-        if r2.status_code == 200 and r2.json().get("price") is not None:
-            sol_usd = float(r2.json()["price"])
-    except Exception:
-        pass
+        # 2. Preparar firma HMAC-SHA384 exigida por Buda.com
+        url_path = "/api/v2/balances"
+        nonce = str(int(time.time() * 1000000))
+        mensaje = f"GET {url_path} {nonce}".encode("utf-8")
+        firma = hmac.new(api_secret.encode("utf-8"), mensaje, hashlib.sha384).hexdigest()
 
-    return {
-        "btc_clp": btc_clp,
-        "sol_usd": sol_usd,
-        "buda_ok": btc_clp > 0,
-        "solana_ok": sol_usd > 0,
-        "latencia_ms": latencia_ms,
-    }
+        headers = {
+            "X-SBTC-APIKEY": api_key,
+            "X-SBTC-NONCE": nonce,
+            "X-SBTC-SIGNATURE": firma,
+        }
+
+        resp = requests.get(f"https://www.buda.com{url_path}", headers=headers, timeout=10)
+        if resp.status_code != 200:
+            return {"ok": False, "mode": "ERROR", "error": f"HTTP {resp.status_code}: {resp.text}"}
+
+        data = resp.json().get("balances", [])
+        saldos = {"CLP": 0.0, "SOL": 0.0}
+        for item in data:
+            moneda = item.get("id", "").upper()
+            if moneda in saldos:
+                # available_amount viene como ["monto", "MONEDA"]
+                saldos[moneda] = float(item.get("available_amount", ["0"])[0])
+
+        return {"ok": True, "mode": "LIVE_READ_ONLY", "balances": saldos}
+    except Exception as e:
+        return {"ok": False, "mode": "ERROR", "error": str(e)}
 
 
-def aplicar_estilo() -> None:
-    css = (
-        "<style>"
-        ".stApp{background:radial-gradient(circle at top right,#111827 0%,#070a10 55%,#05070c 100%);color:#e2e8f0;}"
-        "div[data-testid='stSidebar']{background-color:#0b0f17;border-right:1px solid #1e293b;}"
-        ".banner-box{background:linear-gradient(90deg,#1a1025 0%,#0f172a 55%,#0b192c 100%);border:1px solid #334155;border-left:4px solid #38bdf8;border-radius:12px;padding:14px 18px;margin-bottom:14px;box-shadow:0 0 24px rgba(56,189,248,0.08);}"
-        ".kpi-card{background-color:#0f1420;border:1px solid #1e293b;border-top:3px solid #38bdf8;border-radius:10px;padding:11px 14px;margin-bottom:10px;box-shadow:0 4px 14px rgba(0,0,0,0.35);}"
-        ".kpi-card-red{background-color:#1a1015;border:1px solid #4c1d24;border-top:3px solid #ef4444;border-radius:10px;padding:11px 14px;margin-bottom:10px;}"
-        ".kpi-card-purple{background-color:#121024;border:1px solid #2e2658;border-top:3px solid #8b5cf6;border-radius:10px;padding:11px 14px;margin-bottom:10px;}"
-        ".kpi-title{font-size:0.72rem;color:#94a3b8;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:4px;}"
-        ".kpi-val{font-size:1.18rem;font-weight:800;color:#f8fafc;line-height:1.2;}"
-        ".kpi-val-pos{font-size:1.18rem;font-weight:800;color:#34d399;line-height:1.2;}"
-        ".kpi-val-neg{font-size:1.18rem;font-weight:800;color:#f87171;line-height:1.2;}"
-        ".kpi-sub{font-size:0.72rem;color:#94a3b8;font-weight:600;margin-top:4px;}"
-        ".card-panel{background-color:#0e131e;border:1px solid #1e293b;border-radius:11px;padding:14px 16px;margin-bottom:12px;}"
-        ".badge-ok{display:inline-block;background-color:#064e3b;color:#34d399;border:1px solid #10b981;border-radius:6px;padding:2px 8px;font-size:0.7rem;font-weight:700;margin-right:4px;margin-bottom:4px;}"
-        ".badge-warn{display:inline-block;background-color:#451a03;
+# --- BLOQUE VISUAL PARA TU NODO BUIN EN STREAMLIT ---
+def mostrar_panel_buda():
+    res = obtener_saldos_buda()
+    if res["ok"]:
+        st.success("BUDA: LIVE_READ_ONLY")
+        c1, c2 = st.columns(2)
+        c1.metric("CLP Disponible", f"${res['balances']['CLP']:,.0f} CLP")
+        c2.metric("SOL Disponible", f"{res['balances']['SOL']:.6f} SOL")
+    elif res["mode"] == "DEMO":
+        st.warning("BUDA: SIN KEY (DEMO)")
+        st.caption(res["error"])
+    else:
+        st.error(f"BUDA: {res['mode']}")
+        st.caption(res["error"])
