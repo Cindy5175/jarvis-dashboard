@@ -1,8 +1,10 @@
+from datetime import datetime
 import hashlib
 import hmac
 import json
 import os
 import time
+from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 import streamlit as st
@@ -48,6 +50,20 @@ st.markdown(
 )
 
 DEPOSITOS_FILE = "depositos_buda.json"
+
+
+def hora_chile() -> str:
+    try:
+        return datetime.now(ZoneInfo("America/Santiago")).strftime("%H:%M:%S")
+    except Exception:
+        return time.strftime("%H:%M:%S")
+
+
+def fecha_hora_chile() -> str:
+    try:
+        return datetime.now(ZoneInfo("America/Santiago")).strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def get_secret(name: str, default: str = "") -> str:
@@ -163,7 +179,7 @@ init_estado()
 st.title("🛰️ T.R.A.D.I.G Automatico")
 c_top1, c_top2, c_top3, c_top4, c_top5 = st.columns([2.2, 1, 1, 1, 1])
 with c_top1:
-    st.caption("Panel completo con indicadores en vivo · Separado de J.A.R.V.I.S.")
+    st.caption("Panel completo con indicadores en vivo · Hora Chile (Buin) · Separado de J.A.R.V.I.S.")
 with c_top2:
     auto_rt = st.toggle("Auto (ON)", value=True)
 with c_top3:
@@ -201,7 +217,7 @@ mercados = [
     ("USDT-CLP", "USDT / CLP", "card-usdt"),
 ]
 
-ahora = time.strftime("%H:%M:%S")
+ahora = hora_chile()
 fila = {"hora": ahora}
 log_parts = []
 
@@ -286,7 +302,7 @@ with d4:
     st.write("")
     if st.button("Registrar", key="ultron_dep_btn", use_container_width=True) and monto > 0:
         st.session_state.depositos_buda.insert(0, {
-            "fecha": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "fecha": fecha_hora_chile(),
             "origen": "ULTRON",
             "monto": monto,
             "moneda": moneda,
