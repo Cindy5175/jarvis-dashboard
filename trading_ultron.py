@@ -29,7 +29,12 @@ def obtener_todas_monedas_buda() -> dict:
     api_key = get_secret("BUDA_API_KEY")
     api_secret = get_secret("BUDA_API_SECRET")
     if not api_key or not api_secret:
-        return {"ok": False, "mode": "DEMO", "error": "Faltan BUDA_API_KEY o BUDA_API_SECRET", "rows": []}
+        return {
+            "ok": False,
+            "mode": "DEMO",
+            "error": "Faltan BUDA_API_KEY o BUDA_API_SECRET",
+            "rows": [],
+        }
     try:
         url_path = "/api/v2/balances"
         nonce = str(int(time.time() * 1_000_000))
@@ -61,22 +66,16 @@ def obtener_todas_monedas_buda() -> dict:
         return {"ok": False, "mode": "ERROR", "error": str(e), "rows": []}
 
 
-@st.cache_data(ttl=20)
-def obtener_velas_buda(market: str, limit: int = 30) -> pd.DataFrame:
+@st.cache_data(ttl=15)
+def obtener_precio_buda(market: str) -> float | None:
     try:
-        r = requests.get(f"https://www.buda.com/api/v2/markets/{market}/candles", params={"limit": limit}, timeout=10)
+        r = requests.get(f"https://www.buda.com/api/v2/markets/{market}/ticker", timeout=8)
         if r.status_code != 200:
-            return pd.DataFrame()
-        candles = r.json().get("candle_list", [])
-        if not candles:
-            return pd.DataFrame()
-        df = pd.DataFrame(candles, columns=["ts", "open", "high", "low", "close", "volume"])
-        df["hora"] = pd.to_datetime(df["ts"], unit="ms").dt.strftime("%H:%M")
-        for col in ["open", "high", "low", "close", "volume"]:
-            df[col] = df[col].astype(float)
-        return df.iloc[::-1].set_index("hora")
+            return None
+        last_price = r.json().get("ticker", {}).get("last_price", [None])[0]
+        return float(last_price) if last_price is not None else None
     except Exception:
-        return pd.DataFrame()
+        return None
 
 
 def init_depositos():
@@ -91,7 +90,7 @@ def panel_deposito_realizado(prefijo: str):
     with c1:
         monto = st.number_input("Monto", min_value=0.0, step=1000.0, key=f"{prefijo}_dep_monto")
     with c2:
-        moneda = st.selectbox("Moneda", ["CLP", "USDT", "BTC", "ETH", "SOL"], key=f"{prefijo}_dep_moneda")
+        moneda = st.selectbox("Moneda", ["CLP", "USDT", "BTC", "ETH", "SOL", "BCH"], key=f"{prefijo}_dep_moneda")
     with c3:
         ref = st.text_input("Referencia / Hash / Nota", placeholder="Ej: Transferencia Buda", key=f"{prefijo}_dep_ref")
     with c4:
@@ -149,20 +148,27 @@ with st.expander("Todas las monedas de Buda", expanded=True):
     else:
         st.error(f"BUDA ERROR: {bal['error']}")
 
+st.subheader("Precios y gráficos en tiempo real (Buda.com)")
+if "hist_ultron" not in st.session_state:
+    st.session_state.hist_ultron = []
+
+fila = {"hora": time.strftime("%H:%M:%S")}
 g1, g2, g3 = st.columns(3)
 for col, mercado, titulo in [
     (g1, "BTC-CLP", "BTC (CLP)"),
     (g2, "ETH-CLP", "ETH (CLP)"),
     (g3, "USDT-CLP", "USDT (CLP)"),
 ]:
+    precio = obtener_precio_buda(mercado)
+    fila[mercado] = precio
     with col:
-        df_c = obtener_velas_buda(mercado, limit=30)
-        if not df_c.empty:
-            ultimo = df_c["close"].iloc[-1]
-            st.metric(titulo, f"${ultimo:,.0f}")
-            st.line_chart(df_c[["close"]], height=220)
-        else:
-            st.info(f"{mercado}: sin velas disponibles")
+        st.metric(titulo, f"${precio:,.0f}" if precio else "—")
+        df_m = pd.DataFrame([r for r in st.session_state.hist_ultron if r.get(mercado) is not None])
+        if not df_m.empty:
+            st.line_chart(df_m.set_index("hora")[[mercado]], height=200)
+
+st.session_state.hist_ultron.append(fila)
+st.session_state.hist_ultron = st.session_state.hist_ultron[-30:]
 
 panel_deposito_realizado("ULTRON")
 
