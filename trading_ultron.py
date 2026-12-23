@@ -9,6 +9,46 @@ import streamlit as st
 
 st.set_page_config(page_title="Trading Ultron — Nodo Buin", layout="wide")
 
+# --- ESTÉTICA DARK / STARK ---
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background-color: #0b1120;
+        color: #e2e8f0;
+    }
+    .ultron-card {
+        background: linear-gradient(145deg, #111827, #0f172a);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 10px;
+    }
+    .card-btc { border: 1.5px solid #f59e0b; box-shadow: 0 0 12px rgba(245, 158, 11, 0.15); }
+    .card-eth { border: 1.5px solid #38bdf8; box-shadow: 0 0 12px rgba(56, 189, 248, 0.15); }
+    .card-sol { border: 1.5px solid #a855f7; box-shadow: 0 0 12px rgba(168, 85, 247, 0.15); }
+    .card-usdt { border: 1.5px solid #10b981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.15); }
+    .card-title { font-size: 0.9rem; font-weight: 700; letter-spacing: 0.04em; opacity: 0.9; }
+    .card-price { font-size: 1.55rem; font-weight: 800; margin: 4px 0; color: #f8fafc; }
+    .card-meta { font-size: 0.8rem; color: #94a3b8; }
+    .log-box {
+        background-color: #020617;
+        border: 1px solid #1e293b;
+        border-radius: 8px;
+        padding: 12px;
+        font-family: 'Courier New', monospace;
+        font-size: 0.8rem;
+        color: #38bdf8;
+        max-height: 220px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+DEPOSITOS_FILE = "depositos_buda.json"
+
 
 def get_secret(name: str, default: str = "") -> str:
     try:
@@ -29,12 +69,7 @@ def obtener_todas_monedas_buda() -> dict:
     api_key = get_secret("BUDA_API_KEY")
     api_secret = get_secret("BUDA_API_SECRET")
     if not api_key or not api_secret:
-        return {
-            "ok": False,
-            "mode": "DEMO",
-            "error": "Faltan BUDA_API_KEY o BUDA_API_SECRET",
-            "rows": [],
-        }
+        return {"ok": False, "mode": "DEMO", "error": "Faltan credenciales BUDA", "rows": []}
     try:
         url_path = "/api/v2/balances"
         nonce = str(int(time.time() * 1_000_000))
@@ -66,7 +101,7 @@ def obtener_todas_monedas_buda() -> dict:
         return {"ok": False, "mode": "ERROR", "error": str(e), "rows": []}
 
 
-@st.cache_data(ttl=15)
+@st.cache_data(ttl=12)
 def obtener_precio_buda(market: str) -> float | None:
     try:
         r = requests.get(f"https://www.buda.com/api/v2/markets/{market}/ticker", timeout=8)
@@ -78,99 +113,216 @@ def obtener_precio_buda(market: str) -> float | None:
         return None
 
 
-def init_depositos():
-    if "depositos_buda" not in st.session_state:
-        st.session_state.depositos_buda = []
+def calcular_rsi(series: list[float], period: int = 14) -> float | None:
+    if len(series) < 2:
+        return None
+    s = pd.Series(series, dtype=float)
+    delta = s.diff().dropna()
+    if delta.empty:
+        return 50.0
+    gain = delta.clip(lower=0).tail(period).mean()
+    loss = (-delta.clip(upper=0)).tail(period).mean()
+    if loss == 0:
+        return 100.0 if gain > 0 else 50.0
+    rs = gain / loss
+    return 100.0 - (100.0 / (1.0 + rs))
 
 
-def panel_deposito_realizado(prefijo: str):
-    init_depositos()
-    st.subheader("Depósito realizado")
-    c1, c2, c3, c4 = st.columns([1.2, 1.2, 1.6, 1])
-    with c1:
-        monto = st.number_input("Monto", min_value=0.0, step=1000.0, key=f"{prefijo}_dep_monto")
-    with c2:
-        moneda = st.selectbox("Moneda", ["CLP", "USDT", "BTC", "ETH", "SOL", "BCH"], key=f"{prefijo}_dep_moneda")
-    with c3:
-        ref = st.text_input("Referencia / Hash / Nota", placeholder="Ej: Transferencia Buda", key=f"{prefijo}_dep_ref")
-    with c4:
-        st.write("")
-        st.write("")
-        if st.button("Registrar", key=f"{prefijo}_dep_btn", use_container_width=True) and monto > 0:
-            st.session_state.depositos_buda.insert(0, {
-                "fecha": time.strftime("%Y-%m-%d %H:%M:%S"),
-                "origen": prefijo,
-                "monto": monto,
-                "moneda": moneda,
-                "ref": ref.strip(),
-            })
-
-    if st.session_state.depositos_buda:
-        st.dataframe(pd.DataFrame(st.session_state.depositos_buda), use_container_width=True, hide_index=True)
-        st.download_button(
-            "Exportar depósitos (JSON) para el otro panel",
-            data=json.dumps(st.session_state.depositos_buda, ensure_ascii=False, indent=2),
-            file_name="depositos_buda.json",
-            mime="application/json",
-            key=f"{prefijo}_dl_dep",
-        )
-    else:
-        st.caption("Sin depósitos registrados aún en esta sesión.")
-
-    uploaded = st.file_uploader("Cargar depósitos JSON (sincronizar entre apps)", type=["json"], key=f"{prefijo}_ul_dep")
-    if uploaded is not None:
+def cargar_depositos_disco() -> list:
+    if os.path.exists(DEPOSITOS_FILE):
         try:
-            data = json.load(uploaded)
-            if isinstance(data, list):
-                st.session_state.depositos_buda = data
-                st.success("Depósitos sincronizados.")
-        except Exception as e:
-            st.error(f"JSON inválido: {e}")
+            with open(DEPOSITOS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return data
+        except Exception:
+            pass
+    return []
 
 
-# --- UI TRADING ULTRON ---
-st.title("🛰️ Trading Ultron — Nodo Buin (Read-Only)")
-h1, h2, h3 = st.columns([2, 1, 1])
-with h1:
-    st.caption("App 2 de 2 · Separada de J.A.R.V.I.S.")
-with h2:
-    auto_rt = st.toggle("Auto-actualizar", value=True)
-with h3:
-    seg = st.selectbox("Segundos", [15, 30, 60], index=0, label_visibility="collapsed")
+def guardar_depositos_disco(data: list):
+    try:
+        with open(DEPOSITOS_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
+
+def init_estado():
+    if "hist_ultron" not in st.session_state:
+        st.session_state.hist_ultron = []
+    if "logs_ultron" not in st.session_state:
+        st.session_state.logs_ultron = []
+    if "depositos_buda" not in st.session_state:
+        st.session_state.depositos_buda = cargar_depositos_disco()
+
+
+init_estado()
+
+# --- CABECERA ---
+st.title("🛰️ Trading Ultron — Nodo Buin (READ-ONLY)")
+c_top1, c_top2, c_top3, c_top4, c_top5 = st.columns([2.2, 1, 1, 1, 1])
+with c_top1:
+    st.caption("Panel completo con indicadores en vivo · Separado de J.A.R.V.I.S.")
+with c_top2:
+    auto_rt = st.toggle("Auto (ON)", value=True)
+with c_top3:
+    seg = st.selectbox("Intervalo", [15, 30, 60], index=0, label_visibility="collapsed")
+with c_top4:
+    if st.button("Actualizar ahora", use_container_width=True):
+        st.cache_data.clear()
+        st.rerun()
+with c_top5:
+    if st.button("Limpiar historial", use_container_width=True):
+        st.session_state.hist_ultron = []
+        st.session_state.logs_ultron = []
+        st.rerun()
+
+# --- SALDOS BUDA ---
 bal = obtener_todas_monedas_buda()
 with st.expander("Todas las monedas de Buda", expanded=True):
+    ocultar_ceros = st.checkbox("Ocultar saldos en 0", value=False)
     if bal["ok"]:
         st.success("BUDA: LIVE_READ_ONLY")
-        st.dataframe(pd.DataFrame(bal["rows"]), use_container_width=True, hide_index=True)
+        df_bal = pd.DataFrame(bal["rows"])
+        if ocultar_ceros and not df_bal.empty:
+            df_bal = df_bal[df_bal["Total"] > 0]
+        st.dataframe(df_bal, use_container_width=True, hide_index=True)
     elif bal["mode"] == "DEMO":
         st.warning("BUDA: SIN KEY (DEMO)")
     else:
         st.error(f"BUDA ERROR: {bal['error']}")
 
-st.subheader("Precios y gráficos en tiempo real (Buda.com)")
-if "hist_ultron" not in st.session_state:
-    st.session_state.hist_ultron = []
+# --- CAPTURA DE PRECIOS EN VIVO ---
+mercados = [
+    ("BTC-CLP", "BTC / CLP", "card-btc"),
+    ("ETH-CLP", "ETH / CLP", "card-eth"),
+    ("SOL-CLP", "SOL / CLP", "card-sol"),
+    ("USDT-CLP", "USDT / CLP", "card-usdt"),
+]
 
-fila = {"hora": time.strftime("%H:%M:%S")}
-g1, g2, g3 = st.columns(3)
-for col, mercado, titulo in [
-    (g1, "BTC-CLP", "BTC (CLP)"),
-    (g2, "ETH-CLP", "ETH (CLP)"),
-    (g3, "USDT-CLP", "USDT (CLP)"),
-]:
-    precio = obtener_precio_buda(mercado)
-    fila[mercado] = precio
-    with col:
-        st.metric(titulo, f"${precio:,.0f}" if precio else "—")
-        df_m = pd.DataFrame([r for r in st.session_state.hist_ultron if r.get(mercado) is not None])
-        if not df_m.empty:
-            st.line_chart(df_m.set_index("hora")[[mercado]], height=200)
+ahora = time.strftime("%H:%M:%S")
+fila = {"hora": ahora}
+log_parts = []
+
+for code, _, _ in mercados:
+    p = obtener_precio_buda(code)
+    fila[code] = p
 
 st.session_state.hist_ultron.append(fila)
-st.session_state.hist_ultron = st.session_state.hist_ultron[-30:]
+st.session_state.hist_ultron = st.session_state.hist_ultron[-60:]
 
-panel_deposito_realizado("ULTRON")
+# --- TARJETAS CON INDICADORES Y GRÁFICOS ---
+st.subheader("Mercados en tiempo real (RSI 14 · SMA 7 · Máx / Mín)")
+cols = st.columns(4)
+
+for i, (code, label, css_class) in enumerate(mercados):
+    serie = [r[code] for r in st.session_state.hist_ultron if r.get(code) is not None]
+    precio_act = fila.get(code)
+    rsi = calcular_rsi(serie, 14)
+    sma7 = float(pd.Series(serie).tail(7).mean()) if serie else None
+    p_max = max(serie) if serie else None
+    p_min = min(serie) if serie else None
+
+    precio_str = f"${precio_act:,.0f} CLP" if precio_act is not None else "—"
+    rsi_str = f"{rsi:.1f}" if rsi is not None else "—"
+    sma_str = f"${sma7:,.0f}" if sma7 is not None else "—"
+    max_str = f"${p_max:,.0f}" if p_max is not None else "—"
+    min_str = f"${p_min:,.0f}" if p_min is not None else "—"
+
+    if precio_act is not None:
+        log_parts.append(f"{code.split('-')[0]}=${precio_act:,.0f} (RSI {rsi_str})")
+
+    with cols[i]:
+        st.markdown(
+            f"""
+            <div class="ultron-card {css_class}">
+                <div class="card-title">{label}</div>
+                <div class="card-price">{precio_str}</div>
+                <div class="card-meta">RSI(14): <b>{rsi_str}</b> | SMA7: <b>{sma_str}</b></div>
+                <div class="card-meta">Máx: {max_str} | Mín: {min_str}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        df_m = pd.DataFrame(
+            [{"hora": r["hora"], code: r[code]} for r in st.session_state.hist_ultron if r.get(code) is not None]
+        )
+        if not df_m.empty:
+            st.line_chart(df_m.set_index("hora")[[code]], height=170)
+
+if log_parts:
+    st.session_state.logs_ultron.insert(0, f"[{ahora}] " + " | ".join(log_parts))
+    st.session_state.logs_ultron = st.session_state.logs_ultron[:40]
+
+# --- CONSOLA DE LOGS Y CSV ---
+st.subheader("Registro en vivo")
+log_col, csv_col = st.columns([4, 1])
+with log_col:
+    texto_log = "\n".join(st.session_state.logs_ultron) if st.session_state.logs_ultron else "Esperando lecturas..."
+    st.markdown(f'<div class="log-box">{texto_log}</div>', unsafe_allow_html=True)
+with csv_col:
+    df_hist = pd.DataFrame(st.session_state.hist_ultron)
+    st.download_button(
+        "Descargar CSV",
+        data=df_hist.to_csv(index=False).encode("utf-8"),
+        file_name="ultron_precios_buin.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
+
+# --- DEPÓSITO REALIZADO ---
+st.divider()
+st.subheader("Depósito realizado (sincronizable con J.A.R.V.I.S.)")
+d1, d2, d3, d4, d5 = st.columns([1.1, 1.0, 1.6, 0.9, 0.9])
+with d1:
+    monto = st.number_input("Monto", min_value=0.0, step=1000.0, key="ultron_dep_monto")
+with d2:
+    moneda = st.selectbox("Moneda", ["CLP", "USDT", "BTC", "ETH", "SOL", "BCH"], key="ultron_dep_moneda")
+with d3:
+    ref = st.text_input("Referencia / Hash / Nota", placeholder="Ej: Transferencia Buda", key="ultron_dep_ref")
+with d4:
+    st.write("")
+    st.write("")
+    if st.button("Registrar", key="ultron_dep_btn", use_container_width=True) and monto > 0:
+        st.session_state.depositos_buda.insert(0, {
+            "fecha": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "origen": "ULTRON",
+            "monto": monto,
+            "moneda": moneda,
+            "ref": ref.strip(),
+        })
+        guardar_depositos_disco(st.session_state.depositos_buda)
+        st.rerun()
+with d5:
+    st.write("")
+    st.write("")
+    if st.button("Limpiar todo", key="ultron_dep_clear", use_container_width=True):
+        st.session_state.depositos_buda = []
+        guardar_depositos_disco([])
+        st.rerun()
+
+if st.session_state.depositos_buda:
+    st.dataframe(pd.DataFrame(st.session_state.depositos_buda), use_container_width=True, hide_index=True)
+    st.download_button(
+        "Exportar depósitos (JSON) para J.A.R.V.I.S.",
+        data=json.dumps(st.session_state.depositos_buda, ensure_ascii=False, indent=2),
+        file_name="depositos_buda.json",
+        mime="application/json",
+    )
+else:
+    st.caption("Sin depósitos registrados aún.")
+
+uploaded = st.file_uploader("Cargar depósitos JSON (desde J.A.R.V.I.S.)", type=["json"], key="ultron_ul_dep")
+if uploaded is not None:
+    try:
+        data = json.load(uploaded)
+        if isinstance(data, list):
+            st.session_state.depositos_buda = data
+            guardar_depositos_disco(data)
+            st.success("Depósitos sincronizados y guardados.")
+    except Exception as e:
+        st.error(f"JSON inválido: {e}")
 
 if auto_rt:
     time.sleep(seg)
