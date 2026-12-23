@@ -7,7 +7,7 @@ import pandas as pd
 import requests
 import streamlit as st
 
-st.set_page_config(page_title="Trading Ultron — Nodo Buin", layout="wide")
+st.set_page_config(page_title="T.R.A.D.I.G Automatico", layout="wide")
 
 # --- ESTÉTICA DARK / STARK ---
 st.markdown(
@@ -160,7 +160,7 @@ def init_estado():
 init_estado()
 
 # --- CABECERA ---
-st.title("🛰️ Trading Ultron — Nodo Buin (READ-ONLY)")
+st.title("🛰️ T.R.A.D.I.G Automatico")
 c_top1, c_top2, c_top3, c_top4, c_top5 = st.columns([2.2, 1, 1, 1, 1])
 with c_top1:
     st.caption("Panel completo con indicadores en vivo · Separado de J.A.R.V.I.S.")
